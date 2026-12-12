@@ -20,7 +20,7 @@ These terms are an agreement between you and CarworX Technologies (Pty) Ltd ("Ca
 
 ## 2. Our details
 
-CarworX Technologies (Pty) Ltd, a private company · registration number 2026/988609/07 · [physical address, also for legal service of documents] · [phone] · [email] · website carworx.app · [directors (office bearers), from the CIPC registration certificate]
+CarworX Technologies (Pty) Ltd, a private company · registration number 2026/988609/07 · registered office, also for legal service of documents: 7 Rossiter Street, Wellington, Western Cape, 7654 · [phone] · [email] · website carworx.app · directors: Abel Nkongolo Kabisoso, Olanrewaju Oluwatomi Kutu, Gerrard Toyin Olayemi Lewu
 
 *Basis: ECTA s43(1)(a), (b), (c), (f), (g). Applied cautiously; see OQ-L5.*
 
