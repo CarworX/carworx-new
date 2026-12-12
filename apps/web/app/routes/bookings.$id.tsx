@@ -335,6 +335,14 @@ export default function BookingPage({
           </section>
         ) : null}
 
+        {b.state === "completed" ? (
+          <p>
+            <ButtonLink href={`/bookings/${b.id}/review`} variant="outline">
+              Review this business
+            </ButtonLink>
+          </p>
+        ) : null}
+
         {b.state === "confirmed" && !picking ? (
           <p>
             <ButtonLink

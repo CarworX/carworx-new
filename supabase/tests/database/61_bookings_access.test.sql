@@ -104,7 +104,7 @@ begin execute 'select count(*) from (' || stmt || ') s' into n; return n;
 exception when insufficient_privilege then return -1; end $$;
 grant execute on all functions in schema tests to anon, authenticated, booking_contract;
 
-select plan(70);
+select plan(75);
 
 -- ===== A30 mobile: straight-line bands, provider-confirmed buffer, manual timing. Team capacity 1, day 0 =====
 select tests.act('c0000000-0000-4000-8000-000000000006'); set local role authenticated;
@@ -176,6 +176,18 @@ select is((select count(*)::int from private.booking_event where booking_id = te
 update public.bookings set during = tstzrange(now() - interval '3 hours', now() - interval '90 minutes', '[)') where id = tests.id('m1');
 select tests.act('c0000000-0000-4000-8000-000000000001'); set local role authenticated;
 do $$ begin perform public.complete_booking(tests.id('m1')); end $$;
+reset role; select tests.act('c0000000-0000-4000-8000-000000000006'); set local role authenticated;
+select is(public.booking_review_listing(tests.id('m1')), 'c5000000-0000-4000-8000-000000000002'::uuid,
+  'the completed booking links its customer to the business review');
+select ok(public.can_review('c5000000-0000-4000-8000-000000000002'),
+  'a completed booking qualifies the customer in the business review system');
+select lives_ok($$select public.upsert_review('c5000000-0000-4000-8000-000000000002', 5::smallint,
+  'Synthetic review of a completed booking', null)$$, 'the completed-booking customer can write a business review');
+reset role; select tests.act('c0000000-0000-4000-8000-000000000007'); set local role authenticated;
+select is(public.booking_review_listing(tests.id('m1')), null::uuid,
+  'another customer cannot see where to review this booking');
+select ok(not public.can_review('c5000000-0000-4000-8000-000000000002'),
+  'another customer gains no business review eligibility from this booking');
 reset role; select tests.act('c0000000-0000-4000-8000-000000000003'); set local role authenticated;
 select lives_ok($$select * from public.job_address(tests.id('m1'))$$, 'A31: still readable within 7 days of completion');
 reset role;
