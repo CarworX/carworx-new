@@ -14,7 +14,7 @@ export const SENDER = "no-reply@carworx.app";
 export const SUPPORT = "support@carworx.app";
 /**
  * Registered with CIPC on 2026-12-11 (OQ-L1 answered). The address is the
- * registered office on the CIPC record (OQ-L2, address part).
+ * registered office on the CIPC record (OQ-L2, answered 2026-12-12).
  */
 export const LEGAL = {
   name: "CarworX Technologies (Pty) Ltd",

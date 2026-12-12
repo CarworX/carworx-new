@@ -52,7 +52,7 @@ discover ─► 1 contain ─► 2 log ─► 3 assess ─► 4 notify Regulator
 > **What we've done:** [steps taken].
 > **What you can do:** [for example: change your password; watch for emails pretending to be us; if you're a mobile provider, consider changing your base point].
 > [If known: who accessed it.]
-> Questions: [privacy@ address]. You can also complain to the Information Regulator (inforegulator.org.za).
+> Questions: support@carworx.app. You can also complain to the Information Regulator (inforegulator.org.za).
 
 *Basis: s22(5)(a)–(d): consequences, measures taken, recommended steps, and "if known … the identity of the unauthorised person".*
 

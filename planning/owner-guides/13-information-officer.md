@@ -25,7 +25,7 @@ Sources, read 2026-11-10: the Regulator's [eServices Information Officers page](
 
 1. Go to <https://eservices.inforegulator.org.za> and select **Register** to create your portal login. Use your own email address and a strong, unique password with your password manager.
 2. Log in. Open **Services → Information Officers → New Registration**.
-3. **Organisation details:** name, registration number (if any), type and address. Use the same address you'll publish in the privacy notice (OQ-L2).
+3. **Organisation details:** name, registration number (if any), type and address. Use the registered office, 7 Rossiter Street, Wellington, Western Cape, 7654, the same address the privacy notice publishes.
 4. **Information Officer details:** your full name, ID number, designation (for example "Founder"), appointment date (today) and contact details.
 5. **Deputy and Admin Officers (recommended):** add one cofounder as **Admin Officer**. The portal warns that "an organisation with only one registered user risks being locked out entirely". Adding them as **Deputy Information Officer** is optional for a private body. Note the Guidance Note says "only employee(s) of a body can be designated as a Deputy Information Officer" (para 7.2).
 6. **Review and submit.** The certificate is emailed to you. You can download it again under **My Organisations → Download Certificate**.
