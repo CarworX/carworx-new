@@ -56,7 +56,7 @@ function browser(extra: Record<string, unknown> = {}) {
     SEARCH_LIMITER: allowAll(),
     CATALOGUE_DB: { connectionString: login() },
     ...extra,
-  } as unknown as typeof workerEnv & Record<string, string>);
+  });
 }
 
 describe("catalogue matches the design taxonomy", () => {
@@ -141,9 +141,10 @@ describe("public pages without JavaScript", () => {
       "/c/repairs-and-maintenance",
       "/c/glass-repair-and-replacement",
       "/c/tyres-and-wheel-alignment",
-      "/fines",
     ])
       expect(reply.body).toContain(`href="${href}"`);
+    // The fifth tile opens the fines band on this page (handoff §2), not /fines.
+    expect(reply.body).toContain('href="#fines"');
   });
 
   it("a category page lists live providers from its subcategories, never pending ones", async () => {
@@ -153,8 +154,10 @@ describe("public pages without JavaScript", () => {
     expect(reply.body).toContain(`/p/${SEED_MOBILE}`);
     expect(reply.body).not.toContain(SEED_PENDING);
     // Browsing is not location-filtered: show the region, claim no coverage.
-    expect(reply.body).toContain("Comes to you · Gauteng");
-    expect(reply.body).not.toContain("serves your area (approximate)");
+    expect(reply.body).toContain('data-where="mobile"');
+    expect(reply.body).toMatch(/Comes to you<\/b> · Gauteng/);
+    expect(reply.body).not.toContain("data-covers");
+    expect(reply.body).not.toContain("Covers your area");
     expect((await browser().send("/c/not-a-category")).status).toBe(404);
   });
 
@@ -179,9 +182,9 @@ describe("public pages without JavaScript", () => {
     expect(reply.body).toContain(`/p/${SEED_FIXED}`);
     expect(reply.body).toContain(`/p/${SEED_MOBILE}`);
     // Only results that passed the location search claim coverage.
-    expect(reply.body).toContain(
-      "Comes to you · Gauteng · serves your area (approximate)",
-    );
+    expect(reply.body).toMatch(/Comes to you<\/b> · Gauteng/);
+    expect(reply.body).toContain("data-covers");
+    expect(reply.body).toContain("Covers your area");
     expect(reply.body).not.toMatch(/26\.112233|28\.112233/);
   });
 
@@ -200,13 +203,13 @@ describe("public pages without JavaScript", () => {
   });
 
   it("name words find a business with no area, and narrow an area search", async () => {
-    const byName = await browser().send("/search?q=synthetic+MOBILE&area=");
+    const byName = await browser().send("/search?q=veldline+MOBILE&area=");
     expect(byName.status).toBe(200);
-    expect(byName.body).toContain("Businesses matching “synthetic MOBILE”");
+    expect(byName.body).toContain("Businesses matching “veldline MOBILE”");
     expect(byName.body).toContain(`/p/${SEED_MOBILE}`);
     expect(byName.body).not.toContain(`/p/${SEED_FIXED}`);
     const located = await browser().send(
-      "/search?q=fixed+provider&lat=-26.2&lng=28.04&near=Johannesburg",
+      "/search?q=highveld+spur&lat=-26.2&lng=28.04&near=Johannesburg",
     );
     expect(located.status).toBe(200);
     expect(located.body).toContain(`/p/${SEED_FIXED}`);
@@ -219,7 +222,7 @@ describe("public pages without JavaScript", () => {
   it("finds a live listing in the business claim picker and opens its claim form", async () => {
     const picker = "/provider/get-listed/claim";
     const b = browser();
-    const matches = await b.send(`${picker}?q=synthetic+MOBILE&area=ignored`);
+    const matches = await b.send(`${picker}?q=veldline+MOBILE&area=ignored`);
     const claim = `/provider/claim/${SEED_MOBILE}`;
     expect(matches.status).toBe(200);
     expect(matches.body).toContain("Find your business");
@@ -234,10 +237,10 @@ describe("public pages without JavaScript", () => {
     const signedIn = await signIn(claimant.email, undefined, claim);
     const form = await signedIn.send(claim);
     expect(form.status).toBe(200);
-    expect(form.body).toContain("Synthetic mobile provider");
+    expect(form.body).toContain("Veldline Mobile Mechanics");
     expect(form.body).toContain("Nothing transfers when you send this claim.");
 
-    const empty = await b.send(`${picker}?q=synthetic+pending`);
+    const empty = await b.send(`${picker}?q=egoli+roadside`);
     expect(empty.status).toBe(200);
     expect(empty.body).toContain("No listings found");
     expect(empty.body).not.toContain(SEED_PENDING);

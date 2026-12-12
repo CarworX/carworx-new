@@ -37,3 +37,22 @@ delete from public.listing_claims where id = 'bac10000-0000-4000-8000-0000000000
 delete from public.listing_decisions where listing_public_id = 'ca7c1000-0000-4000-8000-000000000001' and decided_by = '5eed0000-0000-4000-8000-000000000004';
 delete from public.listing_services where listing_public_id = 'ca7c1000-0000-4000-8000-000000000001' and service_slug = 'service';
 delete from public.listing_hours where listing_public_id = 'ca7c1000-0000-4000-8000-000000000001' and day = 1;
+
+delete from public.notification_preferences where user_id = '5eed0000-0000-4000-8000-000000000001';
+
+delete from public.listing_covers where object_key = 'covers/' || repeat('b', 32) || '.jpg';
+delete from private.media_deletions where object_key in
+  ('covers/' || repeat('b', 32) || '.jpg', 'covers/' || repeat('c', 32) || '.png');
+
+delete from private.data_exports where object_key = 'exports/' || repeat('d', 32) || '.json';
+
+delete from private.account_closures where user_id = '5eed0000-0000-4000-8000-000000000001';
+
+delete from public.profile_photos where object_key = 'avatars/' || repeat('e', 32) || '.jpg';
+delete from private.ownership_offers where organisation_id = '5eed0000-0000-4000-8000-0000000000a1';
+delete from private.listing_closures where listing_public_id = 'ca7c1000-0000-4000-8000-000000000003';
+
+delete from private.identity_checks where provider_session_id = 'b1900000-0000-4000-8000-000000000001';
+delete from public.fines_payments where id = 'b2000000-0000-4000-8000-000000000001';
+delete from public.reviews where id = 'b2100000-0000-4000-8000-000000000001';
+delete from private.didit_session_deletions where id = 'b2200000-0000-4000-8000-000000000001';

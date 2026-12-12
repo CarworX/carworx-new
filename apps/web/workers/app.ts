@@ -1,6 +1,11 @@
+import {
+  DIDIT_WEBHOOK_PATH,
+  dispatchDiditWebhook,
+} from "../app/routes/api.identity.didit";
+import { FINES_CALLBACK_PATH } from "../app/server/fines/sandbox.server";
+import { dispatchFinesCallback } from "../app/routes/api.fines.callback";
 import { createRequestHandler } from "react-router";
 import { produceBookingNotifications } from "../app/server/payments/notifications.server";
-import { purgeReviewData } from "../app/server/payments/reviews-retention.server";
 import {
   issueMonthlyInvoices,
   purgeOldInvoices,
@@ -13,7 +18,18 @@ import {
   reconcileSettlements,
 } from "../app/server/payments/runtime.server";
 
-import { pgClient, runRetention } from "../app/server/retention/run";
+import { mediaBucket } from "../app/server/media/cover.server";
+import {
+  makeDiditEraser,
+  purgeDiditSessions,
+} from "../app/server/retention/didit-erasure.server";
+import { finalEmailSender } from "../app/server/retention/final-email.server";
+import {
+  pgClient,
+  purgeAccounts,
+  purgeMedia,
+  runRetention,
+} from "../app/server/retention/run";
 import {
   MAIL_WEBHOOK_PATH,
   dispatchMailWebhook,
@@ -48,10 +64,23 @@ export default {
   fetch(request, env, ctx) {
     // This exact endpoint uses raw-body Svix authentication instead of a browser
     // CSRF token. All other requests retain the full T5 security boundary.
-    if (new URL(request.url).pathname === MAIL_WEBHOOK_PATH) {
+    const path = new URL(request.url).pathname;
+    if (
+      path === DIDIT_WEBHOOK_PATH ||
+      path.startsWith(DIDIT_WEBHOOK_PATH + "/")
+    ) {
+      return dispatchDiditWebhook(request, env);
+    }
+    if (
+      path === FINES_CALLBACK_PATH ||
+      path.startsWith(FINES_CALLBACK_PATH + "/")
+    ) {
+      return dispatchFinesCallback(request, env);
+    }
+    if (path === MAIL_WEBHOOK_PATH) {
       return dispatchMailWebhook(request, env);
     }
-    if (new URL(request.url).pathname === PAYMENT_WEBHOOK_PATH) {
+    if (path === PAYMENT_WEBHOOK_PATH) {
       return dispatchPaymentWebhook(request, env);
     }
     // Every request passes the T5 boundary: Origin and CSRF checks before the
@@ -60,24 +89,22 @@ export default {
       requestHandler(checked, { cloudflare: { env, ctx }, security }),
     );
   },
-  // Cron (wrangler.jsonc triggers): R-2 retention, plus draining queued
-  // mail (O5). Retention logs counts only; any failure throws, so the run is
-  // marked failed.
+  // Keep the minute mail drain separate from the daily retention job.
   async scheduled(controller, env, ctx) {
-    ctx.waitUntil(drainScheduledMail(env));
-    ctx.waitUntil(
-      (async () => {
-        await reconcilePayments(env);
-        await drainPaymentEvents(env);
-        await reconcileSettlements(env);
-      })(),
-    );
-    ctx.waitUntil(produceBookingNotifications(env));
-    if (controller.cron !== "17 1 * * *") return;
-    // D-096: last month's provider invoices, once; a no-op while the
-    // G-PAY / D-054 gate is off in the database. Kept apart from retention
-    // so it can never fail or add to the retention run, and skipped where
-    // the money lane has no MONEY_DB binding.
+    if (controller.cron === "* * * * *") {
+      ctx.waitUntil(drainScheduledMail(env));
+      ctx.waitUntil(
+        (async () => {
+          await reconcilePayments(env);
+          await drainPaymentEvents(env);
+          await reconcileSettlements(env);
+        })(),
+      );
+      ctx.waitUntil(produceBookingNotifications(env));
+      return;
+    }
+    if (controller.cron !== "17 1 * * *")
+      throw new Error("Unknown scheduled task");
     const money = (env as { MONEY_DB?: { connectionString?: unknown } })
       .MONEY_DB;
     if (typeof money?.connectionString === "string")
@@ -89,15 +116,24 @@ export default {
     const binding = (env as { RETENTION_DB?: { connectionString?: unknown } })
       .RETENTION_DB;
     const counts = await runRetention(binding, pgClient);
-    const reviewCount = await purgeReviewData(binding, pgClient);
-    const invoicePurged = await purgeOldInvoices(binding, pgClient);
-    console.log(
-      JSON.stringify({
-        event: "retention",
-        counts,
-        reviewCount,
-        invoicePurged,
-      }),
+    console.log(JSON.stringify({ event: "retention", counts }));
+    // Cover photo files (D-098): counts only in the log.
+    const media = await purgeMedia(binding, pgClient, mediaBucket(env));
+    console.log(JSON.stringify({ event: "retention_media", ...media }));
+    // Closed accounts past their 14 days (D-098): counts only in the log.
+    const accounts = await purgeAccounts(
+      binding,
+      pgClient,
+      await finalEmailSender(env),
     );
+    console.log(JSON.stringify({ event: "retention_accounts", ...accounts }));
+    const didit = await purgeDiditSessions(
+      binding,
+      pgClient,
+      makeDiditEraser(env),
+    );
+    console.log(JSON.stringify({ event: "retention_didit", ...didit }));
+    const invoicePurged = await purgeOldInvoices(binding, pgClient);
+    console.log(JSON.stringify({ event: "retention_invoices", invoicePurged }));
   },
 } satisfies ExportedHandler<Env>;

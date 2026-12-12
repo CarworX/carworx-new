@@ -11,7 +11,7 @@ import { validateEmailReport } from "../env/reports.js";
 import {
   loopbackHttp,
   nativeMailConfig,
-  nativeMessage,
+  nativeMessages,
 } from "./mail-config.js";
 
 const exec = promisify(execFile);
@@ -44,6 +44,13 @@ async function command(args, options = native) {
   return result.stdout;
 }
 
+/** Masks emails and long token-like runs before a failure message reaches the log. */
+function maskDetail(text) {
+  return text
+    .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, "[email]")
+    .replace(/[A-Za-z0-9_+/=-]{24,}/g, "[masked]");
+}
+
 function capture(templates) {
   return createServer(async (request, response) => {
     try {
@@ -60,20 +67,22 @@ function capture(templates) {
         Buffer.concat(chunks).toString("utf8"),
         request.headers,
       );
-      const message = nativeMessage(
+      const messages = nativeMessages(
         payload,
         "http://localhost:5173",
         templates,
       );
-      const result = await fetch(new URL("/api/v1/send", mail), {
-        method: "POST",
-        redirect: "error",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(message),
-        signal: AbortSignal.timeout(5_000),
-      });
-      await result.body?.cancel();
-      if (!result.ok) throw Error("Local capture failed");
+      for (const message of messages) {
+        const result = await fetch(new URL("/api/v1/send", mail), {
+          method: "POST",
+          redirect: "error",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(message),
+          signal: AbortSignal.timeout(5_000),
+        });
+        await result.body?.cancel();
+        if (!result.ok) throw Error("Local capture failed");
+      }
       response.writeHead(200, { "Content-Type": "application/json" });
       response.end("{}");
     } catch {
@@ -106,7 +115,7 @@ try {
   original = readFileSync(configPath, "utf8");
   server = capture(
     Object.fromEntries(
-      ["confirmation", "recovery"].map((name) => [
+      ["confirmation", "recovery", "email_change"].map((name) => [
         name,
         readFileSync(`supabase/templates/${name}.html`, "utf8"),
       ]),
@@ -170,6 +179,15 @@ try {
       // Publish only source-file basenames and assertion indices, never messages.
       try {
         const report = JSON.parse(readFileSync(integration, "utf8"));
+        // Job log only, masked and capped: the summary artifact stays
+        // message-free. Lets a red run show what the assertion saw.
+        for (const file of report.testResults)
+          for (const test of file.assertionResults)
+            if (test.status === "failed")
+              for (const message of test.failureMessages ?? [])
+                console.error(
+                  `integration failure: ${maskDetail(message).slice(0, 500)}`,
+                );
         statusSummary.integration_failures = report.testResults
           .map((file) => ({
             file:

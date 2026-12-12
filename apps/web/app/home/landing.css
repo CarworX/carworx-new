@@ -91,6 +91,14 @@
 .lp-loc p {
   font-size: 12px;
 }
+/* The location message: its own row under the search bar (B-05). */
+.lp-loc-msg {
+  margin: 10px auto 0;
+  max-width: 900px;
+  font-size: 13px;
+  color: var(--err);
+  text-align: center;
+}
 .lp-go {
   display: inline-flex;
   align-items: center;
@@ -471,4 +479,15 @@
   .lp-how {
     grid-template-columns: 1fr;
   }
+}
+
+/* Cover photos (finish-build PR 3, D-098). */
+.lp-cover {
+  display: block;
+  width: calc(100% + 36px);
+  margin: -18px -18px 0;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 20px 20px 0 0;
+  background: var(--canvas-2);
 }

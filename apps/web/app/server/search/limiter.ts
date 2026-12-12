@@ -34,7 +34,33 @@ export const MAP_DAILY: Window = { limit: 1_500, windowMs: 86_400_000 };
  * A person sends one or two; a script is stopped at once.
  */
 export const FORM_WINDOW: Window = { limit: 5, windowMs: 600_000 };
-export const LIMITER_TIMEOUT_MS = 300;
+const GOOGLE_NONCE_WINDOW: Window = { limit: 1, windowMs: 300_000 };
+// Remote Durable Object round trips can exceed 300 ms in staging.
+// Keep the deadline bounded and fail closed if it expires.
+export const LIMITER_TIMEOUT_MS = 1_500;
+
+/** Check-and-consume a short-lived Google button nonce across concurrent posts. */
+export async function consumeGoogleNonce(
+  namespace: LimiterNamespace | undefined,
+  nonce: string,
+): Promise<boolean> {
+  if (!namespace) return false;
+  try {
+    const digest = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(nonce),
+    );
+    const key = Array.from(new Uint8Array(digest), (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join("");
+    return (
+      (await ask(namespace, `google-nonce:${key}`, GOOGLE_NONCE_WINDOW))
+        .kind === "allowed"
+    );
+  } catch {
+    return false;
+  }
+}
 
 export interface Counter {
   start: number;
@@ -105,6 +131,7 @@ export class SearchLimiter {
         GEOCODE_DAILY,
         MAP_DAILY,
         FORM_WINDOW,
+        GOOGLE_NONCE_WINDOW,
       ].find((w) => w.limit === body.limit && w.windowMs === body.windowMs);
       if (!window) return Response.json({}, { status: 400 });
       const now = Date.now();
@@ -193,7 +220,10 @@ async function ask(
       body: JSON.stringify(window),
       signal: AbortSignal.timeout(LIMITER_TIMEOUT_MS),
     });
-  if (!response.ok) return { kind: "unavailable" };
+  if (!response.ok) {
+    console.warn("search-limiter-response:", response.status);
+    return { kind: "unavailable" };
+  }
   const body = await response.json<{
     allowed?: unknown;
     retry_after?: unknown;
@@ -211,8 +241,10 @@ export async function checkSearchLimits(
   ip: string,
   session: string,
 ): Promise<LimitResult> {
-  if (!namespace || typeof salt !== "string" || salt.length < 32)
+  if (!namespace || typeof salt !== "string" || salt.length < 32) {
+    console.warn("search-limiter-configuration-unavailable");
     return { kind: "unavailable" };
+  }
   try {
     const [ipKey, sessionKey] = await Promise.all([
       keyHash(salt, "ip", ip),
@@ -234,7 +266,12 @@ export async function checkSearchLimits(
         retryAfterSeconds: Math.max(...limited.map((r) => r.retryAfterSeconds)),
       };
     return { kind: "allowed" };
-  } catch {
+  } catch (error) {
+    console.warn(
+      error instanceof DOMException && error.name === "TimeoutError"
+        ? "search-limiter-timeout"
+        : "search-limiter-request-failed",
+    );
     return { kind: "unavailable" };
   }
 }

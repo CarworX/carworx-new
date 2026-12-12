@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import {
   createMailService,
+  createOptionalMailEnqueuer,
   readMailConfig,
   type ClaimedMail,
   type MailConfig,
   type MailDatabase,
   type MailMessage,
+  prepareMailEnvelope,
 } from "./outbox.server";
 import { receiveMailWebhook } from "./webhook.server";
 
@@ -86,6 +88,37 @@ describe("transactional email", () => {
       readMailConfig(env, { ...security, approvedRecipients: null }),
     ).toBeNull();
     expect(readMailConfig(env, { ...security, environment: null })).toBeNull();
+  });
+
+  it("uses the recipient-scoped queue gate for optional mail", async () => {
+    const state = database();
+    const recipient = "d9400000-0000-4000-8000-000000000002";
+    const key = "invite/optional";
+    let allowed = false;
+    const optional = createOptionalMailEnqueuer(
+      config,
+      {
+        async enqueueOptional(userId, ...args) {
+          expect(userId).toBe(recipient);
+          if (!allowed) return false;
+          await state.db.enqueue(...args);
+          return true;
+        },
+      },
+      () => NOW,
+    );
+    expect(await optional(recipient, key, invite)).toBe("skipped");
+    expect(state.job()).toBeNull();
+    allowed = true;
+    expect(await optional(recipient, key, invite)).toBe("queued");
+    expect(state.job()?.logical_key).toBe(key);
+
+    const unavailable = createOptionalMailEnqueuer(
+      config,
+      { enqueueOptional: () => Promise.reject(new Error("unavailable")) },
+      () => NOW,
+    );
+    expect(await unavailable(recipient, key, invite)).toBe("unavailable");
   });
 
   it("stores an authenticated ciphertext and recipient hash, never the invite or address", async () => {
@@ -250,5 +283,46 @@ describe("Resend webhook verification", () => {
         time,
       ),
     ).toBe("invalid");
+  });
+});
+
+describe("final account-deleted email (D-098)", () => {
+  const at = (ms: number) => new Date(NOW + ms).toISOString();
+  it("seals it for an approved address, up to 7 days", async () => {
+    const ready = await prepareMailEnvelope(
+      config,
+      "account-deleted/d5700000-0000-4000-8000-000000000001",
+      {
+        kind: "account_deleted",
+        to: "synthetic@example.test",
+        expiresAt: at(6 * 86_400_000),
+      },
+      () => NOW,
+    );
+    expect(ready?.template).toBe("account_deleted");
+    expect(ready?.envelope).not.toContain("synthetic@example.test");
+  });
+
+  it("refuses it beyond 7 days or for an address that is not approved", async () => {
+    for (const input of [
+      {
+        kind: "account_deleted" as const,
+        to: "synthetic@example.test",
+        expiresAt: at(8 * 86_400_000),
+      },
+      {
+        kind: "account_deleted" as const,
+        to: "someone@example.test",
+        expiresAt: at(86_400_000),
+      },
+    ])
+      expect(
+        await prepareMailEnvelope(
+          config,
+          "account-deleted/x",
+          input,
+          () => NOW,
+        ),
+      ).toBeNull();
   });
 });

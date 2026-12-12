@@ -18,6 +18,10 @@ export interface PublicListing {
   public_latitude: number | null;
   public_longitude: number | null;
   verification_labels: string[];
+  /** R2 key of the listing's cover photo (D-098), or null. */
+  cover_key?: string | null;
+  rating_avg?: number | null;
+  rating_count?: number;
 }
 
 export interface CatalogueConfig {
@@ -26,7 +30,7 @@ export interface CatalogueConfig {
 }
 
 const COLUMNS =
-  "public_id,display_name,description,metro,mode,service_slug,service_name,category_slug,category_name,public_address,public_latitude,public_longitude,verification_labels";
+  "public_id,display_name,description,metro,mode,service_slug,service_name,category_slug,category_name,public_address,public_latitude,public_longitude,verification_labels,cover_key,rating_avg,rating_count";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SLUG = /^[a-z][a-z0-9-]{0,79}$/;
 export const PAGE_SIZE = 20;
@@ -97,4 +101,63 @@ export async function listingById(
     send,
   );
   return rows[0] ?? null;
+}
+
+const COVER = /^covers\/[0-9a-f]{32}\.(?:jpg|png|webp)$/;
+
+type CardDetails = Pick<
+  PublicListing,
+  "cover_key" | "rating_avg" | "rating_count"
+>;
+
+/** Add photo and review summaries to search cards in one bounded public read. */
+export async function listingCardDetails(
+  config: CatalogueConfig,
+  ids: readonly string[],
+  send: typeof fetch = fetch,
+): Promise<Map<string, CardDetails>> {
+  const wanted = [...new Set(ids.filter((id) => UUID.test(id)))].slice(0, 100);
+  if (wanted.length === 0) return new Map();
+  try {
+    const rows = await read(
+      config,
+      new URLSearchParams({
+        select: "public_id,cover_key,rating_avg,rating_count",
+        public_id: `in.(${wanted.join(",")})`,
+      }),
+      send,
+    );
+    return new Map(
+      rows.map((r) => [
+        r.public_id,
+        {
+          cover_key:
+            r.cover_key && COVER.test(r.cover_key) ? r.cover_key : null,
+          rating_avg: r.rating_avg,
+          rating_count: r.rating_count,
+        },
+      ]),
+    );
+  } catch {
+    return new Map();
+  }
+}
+
+/** True when this key is the current cover of a live listing. */
+export async function isPublicCover(
+  config: CatalogueConfig,
+  key: string,
+  send: typeof fetch = fetch,
+): Promise<boolean> {
+  if (!COVER.test(key)) return false;
+  const rows = await read(
+    config,
+    new URLSearchParams({
+      select: "public_id",
+      cover_key: `eq.${key}`,
+      limit: "1",
+    }),
+    send,
+  );
+  return rows.length === 1;
 }

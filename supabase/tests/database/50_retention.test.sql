@@ -23,14 +23,16 @@ insert into public.listings(public_id,organisation_id,service_slug,display_name,
   ('b7200000-0000-4000-8000-000000000001','b7100000-0000-4000-8000-00000000000a','r2-svc','Synthetic listing one','Synthetic description','Gauteng','mobile','live','provider_application','synthetic-r2'),
   ('b7200000-0000-4000-8000-000000000002','b7100000-0000-4000-8000-00000000000a','r2-svc','Synthetic listing two','Synthetic description','Gauteng','mobile','live','provider_application','synthetic-r2');
 
-select plan(27);
+select plan(26);
 
 -- ===== Who may call what ====================================================
 select ok(has_function_privilege('retention_server','public.run_retention()','execute'),
   'retention_server can execute the public wrapper');
 select is_empty($$
   select r.rolname, f.sig from (values ('anon'),('authenticated'),('service_role'),('forms_server'),('catalogue_server')) r(rolname),
-    (values ('public.run_retention()'),('private.run_retention()'),('private.purge_expired_provider_records()'),('private.purge_expired_forms()')) f(sig)
+    (values ('public.run_retention()'),('private.run_retention()'),('private.purge_expired_provider_records()'),('private.purge_expired_forms()'),
+     ('public.claim_didit_deletions(integer)'),('private.claim_didit_deletions(integer)'),
+     ('public.complete_didit_deletion(uuid,uuid)'),('private.complete_didit_deletion(uuid,uuid)')) f(sig)
   where has_function_privilege(r.rolname, f.sig, 'execute')$$,
   'no API, forms or catalogue role can run any retention function');
 select ok(not has_function_privilege('retention_server','private.purge_expired_forms()','execute')
@@ -49,14 +51,17 @@ select is_empty($$select p.oid::regprocedure from pg_proc p join pg_namespace n 
   where n.nspname in ('public','private','api')
   and has_function_privilege('retention_server', p.oid, 'execute')
   and p.oid not in ('public.run_retention()'::regprocedure, 'private.run_retention()'::regprocedure,
-                    'private.purge_review_raw()'::regprocedure, 'private.purge_old_invoices()'::regprocedure)$$,
-  'retention_server can execute nothing else in public, private or api (bar the review and invoice purges)');
--- Phase 3: the daily cron also blanks expired raw review text through one
--- more no-input, definer-only entry point; pin its shape.
-select ok((select p.prosecdef and p.pronargs = 0 and 'search_path=""' = any(p.proconfig)
-             and p.prorettype = 'integer'::regtype
-           from pg_proc p where p.oid = 'private.purge_review_raw()'::regprocedure),
-  'the review purge is SECURITY DEFINER, empty search_path, no input, returns a count');
+    -- Finish-build PR 3 (D-098): R2 cover-file deletions (random keys only).
+    'public.claim_media_deletions(integer)'::regprocedure, 'private.claim_media_deletions(integer)'::regprocedure,
+    'public.confirm_media_deletions(text[])'::regprocedure, 'private.confirm_media_deletions(text[])'::regprocedure,
+    -- Finish-build PR 4b (D-098): closed accounts deleted after 14 days.
+    'public.claim_account_deletions(integer)'::regprocedure, 'private.claim_account_deletions(integer)'::regprocedure,
+    'public.finalize_account_deletion(uuid)'::regprocedure, 'private.finalize_account_deletion(uuid)'::regprocedure,
+    -- K4: acknowledge only Didit erasure work held by the retention job.
+    'public.claim_didit_deletions(integer)'::regprocedure, 'private.claim_didit_deletions(integer)'::regprocedure,
+    'public.complete_didit_deletion(uuid,uuid)'::regprocedure, 'private.complete_didit_deletion(uuid,uuid)'::regprocedure,
+     'private.purge_old_invoices()'::regprocedure)$$,
+  'retention_server can execute nothing else in public, private or api');
 select is_empty($$select rolname from pg_roles where rolname = 'retention_server'
   and not (rolcanlogin and rolconnlimit = 5 and not rolsuper and not rolbypassrls and not rolinherit and not rolcreaterole and not rolcreatedb)$$,
   'retention_server is a limited, non-inheriting login');

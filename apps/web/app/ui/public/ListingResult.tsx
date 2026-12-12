@@ -13,6 +13,54 @@ export interface ListingSummary {
   verification_labels: string[];
   /** Fixed premises in search only: 0.1 km straight-line distance. */
   distance_km?: number | null;
+  /** R2 key of the cover photo (D-098), when the listing has one. */
+  cover_key?: string | null;
+  rating_avg?: number | null;
+  rating_count?: number;
+}
+
+/** Five stars for an average, as glyphs; screen readers get the text beside them. */
+export function ratingStars(average: number): string {
+  const full = Math.min(5, Math.max(0, Math.round(average)));
+  return "★".repeat(full) + "☆".repeat(5 - full);
+}
+
+/** The rating as a line: stars (when rated) then the count, or "New" with none. */
+export function RatingLine({
+  listing,
+  className,
+}: {
+  listing: Pick<ListingSummary, "rating_avg" | "rating_count">;
+  className?: string;
+}) {
+  const text = reviewRatingText(listing);
+  if (text === null) return null;
+  const rated =
+    typeof listing.rating_avg === "number" && (listing.rating_count ?? 0) > 0;
+  return (
+    <span className={className}>
+      {rated ? (
+        <span className="rating-stars" aria-hidden="true">
+          <span className="on">
+            {"★".repeat(Math.round(listing.rating_avg ?? 0))}
+          </span>
+          <span className="off">
+            {"★".repeat(5 - Math.round(listing.rating_avg ?? 0))}
+          </span>{" "}
+        </span>
+      ) : null}
+      {text}
+    </span>
+  );
+}
+
+export function reviewRatingText({
+  rating_avg,
+  rating_count,
+}: Pick<ListingSummary, "rating_avg" | "rating_count">): string | null {
+  if (rating_count === 0) return "New";
+  if (!rating_count || typeof rating_avg !== "number") return null;
+  return `${rating_avg.toFixed(1)} out of 5 · ${String(rating_count)} ${rating_count === 1 ? "review" : "reviews"}`;
 }
 
 /**

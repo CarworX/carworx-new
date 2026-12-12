@@ -1,9 +1,8 @@
+import { SiteFooter } from "../ui/site/SiteFooter";
+import { SiteHeader } from "../ui/site/SiteHeader";
 import type { ReactNode } from "react";
 
 import { CSRF_FIELD } from "../server/security/csrf";
-
-// Plain, unstyled markup. Studio components and styles arrive with T4; these
-// pages switch to them once T4 merges.
 
 export function AuthPage({
   title,
@@ -13,9 +12,31 @@ export function AuthPage({
   children: ReactNode;
 }) {
   return (
-    <main>
-      <h1>{title}</h1>
-      {children}
+    <>
+      <div className="cx-shell-top">
+        <SiteHeader />
+      </div>
+      <AuthPanel title={title}>{children}</AuthPanel>
+      <SiteFooter />
+    </>
+  );
+}
+
+function AuthPanel({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <main className="cx-canvas auth-page">
+      <div className="auth-panel">
+        <div className="auth-card">
+          <h1>{title}</h1>
+          {children}
+        </div>
+      </div>
     </main>
   );
 }
@@ -40,9 +61,10 @@ export function Notice({
 
 export function EmailField({ defaultValue }: { defaultValue?: string }) {
   return (
-    <p>
+    <p className="cx-field">
       <label htmlFor="email">Email</label>
       <input
+        className="cx-input"
         id="email"
         name="email"
         type="email"
@@ -65,9 +87,10 @@ export function PasswordField({
   autoComplete: "current-password" | "new-password";
 }) {
   return (
-    <p>
+    <p className="cx-field">
       <label htmlFor={name}>{label}</label>
       <input
+        className="cx-input"
         id={name}
         name={name}
         type="password"

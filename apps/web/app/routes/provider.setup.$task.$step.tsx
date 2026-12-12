@@ -1,4 +1,12 @@
 import { readTeamChanges, type TeamChange } from "../team/changes";
+import { UUID } from "../server/providers/forms";
+import {
+  coverUrl,
+  mediaBucket,
+  newCoverKey,
+} from "../server/media/cover.server";
+import { cleanImage, MAX_BYTES } from "../server/media/image";
+import { PHOTO_LIMIT_TEXT, uploadTooLarge } from "../server/media/limits";
 import { data } from "react-router";
 
 import { field, parseEmail } from "../auth/forms";
@@ -9,7 +17,10 @@ import {
   assignment,
   DAYS,
   INVITE_TOKEN,
+  initials,
   inviteRole,
+  memberRole,
+  ROLE_LABEL,
   setupHref,
   staffProfile,
   TEAM_PROBLEMS,
@@ -20,17 +31,24 @@ import {
 import {
   loadTeam,
   privateHeaders,
+  teamMembers,
   teamServices,
   type StaffProfile,
   type TeamInvite,
-  type TeamMembership,
+  type TeamMemberRow,
 } from "../team/server";
 import { Button, ButtonLink } from "../ui/Button";
+import { StatusLabel } from "../ui/Chip";
 import { ChoiceTiles, PickChips } from "../ui/Choice";
 import { TextField } from "../ui/Field";
 import { StatusNote } from "../ui/Note";
 import type { Route } from "./+types/provider.setup.$task.$step";
 import { PublicShell } from "../ui/public/PublicShell";
+import {
+  inviteMailConfigured,
+  inviteMailSender,
+  type InviteMailResult,
+} from "../team/invite-mail.server";
 import "../team/setup.css";
 
 const STEPS: Record<string, readonly string[]> = {
@@ -49,6 +67,20 @@ const TITLES: Record<string, string> = {
   cover: "Cover photo",
   history: "Team changes",
 };
+
+/** "invite expires in 3 days", counted in whole days (an invite lasts 7). */
+function expiresIn(iso: string) {
+  const days = Math.ceil((Date.parse(iso) - Date.now()) / 86_400_000);
+  if (!Number.isFinite(days) || days <= 1) return "invite expires today";
+  return `invite expires in ${String(days)} days`;
+}
+
+interface CoverListing {
+  public_id: string;
+  display_name: string;
+  status: string;
+  cover: string | null;
+}
 
 export const meta: Route.MetaFunction = () => [
   { title: "Finish setup · CarworX" },
@@ -89,18 +121,11 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     .maybeSingle()
     .overrideTypes<StaffProfile | null, { merge: false }>();
   if (profile.error !== null) throwStatus(503, signedIn.headers);
-  let members: TeamMembership[] = [];
+  let members: TeamMemberRow[] = [];
   let invites: TeamInvite[] = [];
   if (params.task === "team") {
     const [people, pending] = await Promise.all([
-      signedIn.supabase
-        .from("memberships")
-        .select("id, organisation_id, user_id, role, status")
-        .eq("organisation_id", organisation.id)
-        .eq("status", "active")
-        .order("created_at")
-        .limit(100)
-        .overrideTypes<TeamMembership[], { merge: false }>(),
+      teamMembers(signedIn, organisation.id),
       signedIn.supabase
         .from("invites")
         .select("id, role, email, expires_at, used_at")
@@ -111,12 +136,43 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
         .limit(50)
         .overrideTypes<TeamInvite[], { merge: false }>(),
     ]);
-    if (people.error !== null || pending.error !== null)
-      throwStatus(503, signedIn.headers);
-    members = people.data;
+    if (pending.error !== null) throwStatus(503, signedIn.headers);
+    members = people;
     invites = pending.data;
   }
   let changes: TeamChange[] | null = [];
+  let covers: CoverListing[] = [];
+  if (params.task === "cover") {
+    const [listings, current] = await Promise.all([
+      signedIn.supabase
+        .from("listings")
+        .select("public_id, display_name, status")
+        .eq("organisation_id", organisation.id)
+        .order("created_at")
+        .limit(20)
+        .overrideTypes<
+          { public_id: string; display_name: string; status: string }[],
+          { merge: false }
+        >(),
+      signedIn.supabase
+        .from("listing_covers")
+        .select("listing_public_id, object_key")
+        .eq("organisation_id", organisation.id)
+        .overrideTypes<
+          { listing_public_id: string; object_key: string }[],
+          { merge: false }
+        >(),
+    ]);
+    if (listings.error !== null || current.error !== null)
+      throwStatus(503, signedIn.headers);
+    covers = listings.data.map((l) => ({
+      ...l,
+      cover: coverUrl(
+        current.data.find((c) => c.listing_public_id === l.public_id)
+          ?.object_key,
+      ),
+    }));
+  }
   if (params.task === "history") {
     // Narrow projection only. audit_log itself stays admin-only under RLS.
     const result: { data: unknown; error: unknown } =
@@ -135,10 +191,13 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
       members,
       invites,
       changes,
+      covers,
       inviteRole: inviteRole(
         new URL(request.url).searchParams.get("role") ?? "staff",
         membership.role,
       ),
+      // Whether an address typed on the share step is also emailed.
+      inviteMail: inviteMailConfigured(context.cloudflare.env),
     },
     { headers: signedIn.headers },
   );
@@ -150,16 +209,115 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     params,
     context,
   );
-  const form = await request.formData();
-  const intent = field(form, "intent");
   const fail = (problem: TeamProblem) =>
     data(
-      { problem, inviteUrl: null },
+      { problem, inviteUrl: null, mailed: null },
       {
         headers: signedIn.headers,
-        status: problem === "unavailable" ? 503 : 400,
+        status:
+          problem === "unavailable"
+            ? 503
+            : problem === "photo_too_large"
+              ? 413
+              : 400,
       },
     );
+  // Uploads: refuse an over-limit request before reading its body (the
+  // security boundary checks this too).
+  if (params.task === "cover" && uploadTooLarge(request))
+    return fail("photo_too_large");
+  const form = await request.formData();
+  const intent = field(form, "intent");
+  if (params.task === "cover") {
+    // Owners and managers only (staff get 404 in setup()); the database
+    // checks the role and the listing's business again.
+    const listing = field(form, "listing");
+    if (!UUID.test(listing)) return fail("invalid_input");
+    const own = await signedIn.supabase
+      .from("listings")
+      .select("public_id")
+      .eq("public_id", listing)
+      .eq("organisation_id", organisation.id)
+      .maybeSingle();
+    if (own.error !== null) return fail("unavailable");
+    if (own.data === null) return fail("not_allowed");
+    if (intent === "remove-cover") {
+      const removed = await signedIn.supabase.rpc("remove_listing_cover", {
+        p_listing: listing,
+      });
+      if (removed.error !== null) return fail(teamProblem(removed.error));
+      return throwRedirect(
+        setupHref(organisation.id, "cover"),
+        signedIn.headers,
+      );
+    }
+    if (intent !== "upload-cover") return fail("invalid_input");
+    const photo = form.get("photo");
+    if (!(photo instanceof File) || photo.size === 0)
+      return fail("photo_invalid");
+    if (photo.size > MAX_BYTES) return fail("photo_too_large");
+    // The real type comes from the bytes; every metadata block is dropped.
+    const clean = cleanImage(new Uint8Array(await photo.arrayBuffer()));
+    if (clean === null) return fail("photo_invalid");
+    const media = mediaBucket(context.cloudflare.env);
+    if (media === null) return fail("unavailable");
+    const key = newCoverKey(clean.extension);
+    try {
+      await media.put(key, clean.bytes, {
+        httpMetadata: { contentType: clean.type },
+      });
+    } catch {
+      return fail("unavailable");
+    }
+    const saved = await signedIn.supabase.rpc("set_listing_cover", {
+      p_listing: listing,
+      p_key: key,
+      p_type: clean.type,
+      p_bytes: clean.bytes.length,
+      p_width: clean.width,
+      p_height: clean.height,
+    });
+    if (saved.error !== null) {
+      // The save may have committed even though its reply was lost. Delete
+      // the file only when the database clearly does not point at it; if the
+      // check itself fails, keep it (a stray file beats a broken cover).
+      const check = await signedIn.supabase
+        .from("listing_covers")
+        .select("object_key")
+        .eq("object_key", key)
+        .maybeSingle();
+      if (check.error === null && check.data !== null)
+        return throwRedirect(
+          setupHref(organisation.id, "cover"),
+          signedIn.headers,
+        );
+      if (check.error === null) await media.delete(key).catch(() => undefined);
+      return fail(teamProblem(saved.error));
+    }
+    return throwRedirect(setupHref(organisation.id, "cover"), signedIn.headers);
+  }
+  if (params.task === "team" && intent === "set-role") {
+    // Owners only; the database checks it again, plus the last-owner rule.
+    const target = field(form, "membership");
+    const role = memberRole(field(form, "role"));
+    if (!UUID.test(target) || role === null) return fail("invalid_input");
+    if (membership.role !== "owner") return fail("not_allowed");
+    const result = await signedIn.supabase.rpc("set_member_role", {
+      p_membership: target,
+      p_role: role,
+    });
+    if (result.error !== null) return fail(teamProblem(result.error));
+    return throwRedirect(setupHref(organisation.id, "team"), signedIn.headers);
+  }
+  if (params.task === "team" && intent === "cancel-invite") {
+    const invite = field(form, "invite");
+    if (!UUID.test(invite)) return fail("invalid_input");
+    const result = await signedIn.supabase.rpc("revoke_invite", {
+      p_invite: invite,
+    });
+    if (result.error !== null) return fail(teamProblem(result.error));
+    return throwRedirect(setupHref(organisation.id, "team"), signedIn.headers);
+  }
   if (params.task === "team") {
     const role = inviteRole(field(form, "role"), membership.role);
     if (role === null) return fail("not_allowed");
@@ -185,7 +343,18 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       `/join/${result.data}`,
       signedIn.config.appOrigin,
     ).toString();
-    return data({ problem: null, inviteUrl }, { headers: signedIn.headers });
+    // The link is always shown. When an address was typed and mail is on,
+    // the same link is also emailed; the outbox keeps its approved-recipient
+    // rule, so an address outside it is simply not sent to.
+    let mailed: InviteMailResult | "off" | null = null;
+    if (email !== null) {
+      const send = await inviteMailSender(context.cloudflare.env);
+      mailed = send === null ? "off" : await send(result.data, email);
+    }
+    return data(
+      { problem: null, inviteUrl, mailed },
+      { headers: signedIn.headers },
+    );
   }
   if (params.task === "assign" || params.task === "contact") {
     const settings =
@@ -238,18 +407,56 @@ export default function TeamSetup({
                 Everyone uses their own account. Owners and managers can invite
                 staff; only owners can invite managers.
               </p>
-              <ul className="grid gap-3">
-                {d.members.map((member) => (
-                  <li
-                    key={member.id}
-                    className="rounded-xl bg-[var(--surface)] p-4"
-                  >
-                    {member.user_id === d.membership.user_id
-                      ? "You"
-                      : `Team member ${member.id.slice(0, 8)}`}{" "}
-                    · {member.role}
-                  </li>
-                ))}
+              <ul className="cx-team-list">
+                {d.members.map((member) => {
+                  const self = member.user_id === d.membership.user_id;
+                  const name = member.display_name ?? "Name not set yet";
+                  return (
+                    <li key={member.id} data-member={member.id}>
+                      <span className="cx-team-av" aria-hidden="true">
+                        {initials(member.display_name)}
+                      </span>
+                      <span className="cx-team-who">
+                        <b>{self ? `${name} (you)` : name}</b>
+                        <small>{ROLE_LABEL[member.role]}</small>
+                      </span>
+                      <StatusLabel>Active</StatusLabel>
+                      {d.membership.role === "owner" &&
+                      !self &&
+                      member.role !== "owner" ? (
+                        <form method="post" className="cx-team-role">
+                          <CsrfField token={d.csrf} />
+                          <input type="hidden" name="intent" value="set-role" />
+                          <input
+                            type="hidden"
+                            name="membership"
+                            value={member.id}
+                          />
+                          <input
+                            type="hidden"
+                            name="role"
+                            value={
+                              member.role === "staff" ? "manager" : "staff"
+                            }
+                          />
+                          <button
+                            type="submit"
+                            className="cx-tlink"
+                            aria-label={
+                              member.role === "staff"
+                                ? `Make ${name} a manager`
+                                : `Make ${name} staff`
+                            }
+                          >
+                            {member.role === "staff"
+                              ? "Make manager"
+                              : "Make staff"}
+                          </button>
+                        </form>
+                      ) : null}
+                    </li>
+                  );
+                })}
               </ul>
               {d.members.length === 100 ? (
                 <p className="type-caption">
@@ -259,17 +466,41 @@ export default function TeamSetup({
               {d.invites.length > 0 ? (
                 <section>
                   <h2 className="type-title">Pending invites</h2>
-                  <ul className="mt-3 grid gap-2">
+                  <ul className="cx-team-list mt-3">
                     {d.invites.map((invite) => (
-                      <li key={invite.id}>
-                        {invite.email ?? "One-time link"} · {invite.role} ·
-                        expires{" "}
-                        {new Date(invite.expires_at).toLocaleDateString(
-                          "en-ZA",
-                          {
-                            timeZone: "Africa/Johannesburg",
-                          },
-                        )}
+                      <li key={invite.id} data-invite={invite.id}>
+                        <span className="cx-team-av pending" aria-hidden="true">
+                          …
+                        </span>
+                        <span className="cx-team-who">
+                          <b>{invite.email ?? "One-time link"}</b>
+                          <small>
+                            {`${ROLE_LABEL[invite.role]} · ${expiresIn(invite.expires_at)}`}
+                          </small>
+                        </span>
+                        <StatusLabel tone="warn">Invited</StatusLabel>
+                        {d.membership.role === "owner" ||
+                        invite.role === "staff" ? (
+                          <form method="post" className="cx-team-role">
+                            <CsrfField token={d.csrf} />
+                            <input
+                              type="hidden"
+                              name="intent"
+                              value="cancel-invite"
+                            />
+                            <input
+                              type="hidden"
+                              name="invite"
+                              value={invite.id}
+                            />
+                            <button
+                              type="submit"
+                              className="cx-tlink cx-team-danger"
+                            >
+                              Cancel invite
+                            </button>
+                          </form>
+                        ) : null}
                       </li>
                     ))}
                   </ul>
@@ -319,6 +550,24 @@ export default function TeamSetup({
           {d.task === "team" && d.step === "share" ? (
             actionData?.inviteUrl ? (
               <>
+                {actionData.mailed === "queued" ? (
+                  <StatusNote tone="ok" title="Invite emailed">
+                    We've queued an email with this link for the address you
+                    gave. It can take a few minutes to arrive. The link works
+                    once and expires in seven days.
+                  </StatusNote>
+                ) : actionData.mailed === "not_sent" ? (
+                  <StatusNote title="No email sent">
+                    That address can't receive email from CarworX here, so
+                    nothing was sent. Share the link below privately instead.
+                  </StatusNote>
+                ) : actionData.mailed === "unavailable" ? (
+                  <StatusNote title="No email sent">
+                    We couldn't queue the email just now. The link below still
+                    works; share it privately, or make a new invite to try
+                    again.
+                  </StatusNote>
+                ) : null}
                 <StatusNote tone="ok" title="Link ready">
                   Share it privately with the person you are inviting. It works
                   once, expires in seven days, and is not shown again after
@@ -345,8 +594,9 @@ export default function TeamSetup({
                 <input type="hidden" name="role" value={d.inviteRole ?? ""} />
                 <StatusNote title="Share a one-time link">
                   Invite a {d.inviteRole ?? "team member"} using a private link.
-                  Email delivery is not available here yet; no email will be
-                  sent.
+                  {d.inviteMail
+                    ? " If you add an email address below, we'll email the link to it as well."
+                    : " Email delivery is not available here yet; no email will be sent."}
                 </StatusNote>
                 <TextField
                   label="Restrict to an email address (optional)"
@@ -502,10 +752,76 @@ export default function TeamSetup({
             </form>
           ) : null}
           {d.task === "cover" ? (
-            <StatusNote title="Photo uploads are coming later">
-              Your listing stays live without a cover photo. Uploads will open
-              after the storage and privacy review.
-            </StatusNote>
+            <>
+              <p className="type-body">
+                The first thing customers see on your listing. It shows as soon
+                as you save it. Use a JPEG, PNG or WebP photo of up to 5 MB.
+                Location and camera details are removed before it is stored.
+              </p>
+              {d.covers.length === 0 ? (
+                <StatusNote title="No listing yet">
+                  Add a cover once your business has a listing.
+                </StatusNote>
+              ) : null}
+              {d.covers.map((l) => (
+                <section
+                  key={l.public_id}
+                  className="cx-cover-item"
+                  data-cover-listing={l.public_id}
+                >
+                  <h2 className="type-title">{l.display_name}</h2>
+                  {l.cover !== null ? (
+                    <img
+                      className="cx-cover-img"
+                      src={l.cover}
+                      alt={`Cover photo of ${l.display_name}`}
+                    />
+                  ) : (
+                    <p className="type-caption text-quiet">
+                      No cover photo yet.
+                    </p>
+                  )}
+                  <form
+                    method="post"
+                    encType="multipart/form-data"
+                    className="grid gap-3"
+                  >
+                    <CsrfField token={d.csrf} />
+                    <input type="hidden" name="intent" value="upload-cover" />
+                    <input type="hidden" name="listing" value={l.public_id} />
+                    <label className="grid gap-2">
+                      <span className="type-label">
+                        {l.cover === null
+                          ? "Choose a photo"
+                          : "Replace the photo"}
+                      </span>
+                      <input
+                        type="file"
+                        name="photo"
+                        accept="image/jpeg,image/png,image/webp"
+                        required
+                      />
+                      <span className="type-caption text-quiet" data-limit>
+                        {PHOTO_LIMIT_TEXT}
+                      </span>
+                    </label>
+                    <div>
+                      <Button type="submit">Save cover photo</Button>
+                    </div>
+                  </form>
+                  {l.cover !== null ? (
+                    <form method="post">
+                      <CsrfField token={d.csrf} />
+                      <input type="hidden" name="intent" value="remove-cover" />
+                      <input type="hidden" name="listing" value={l.public_id} />
+                      <button type="submit" className="cx-tlink cx-team-danger">
+                        Remove the photo
+                      </button>
+                    </form>
+                  ) : null}
+                </section>
+              ))}
+            </>
           ) : null}
           {d.task === "history" ? (
             d.changes === null ? (

@@ -45,14 +45,24 @@ test("source config keeps local, staging and production separate without public 
   assert.equal(config.workers_dev, false);
   assert.equal(config.preview_urls, false);
   assert.equal(config.vars?.CARWORX_DEV_PAGES, undefined);
+  assert.equal(config.vars?.DIDIT_WORKFLOW_ID, undefined);
+  assert.equal(config.vars?.FINES_PROVIDER, undefined);
   assert.equal(config.vars?.CARWORX_ENV, "local");
   assert.equal(config.hyperdrive, undefined);
   // Local never runs the retention cron.
   assert.equal(config.triggers, undefined);
   assert.deepEqual(Object.keys(config.env).sort(), ["production", "staging"]);
   assert.equal(config.env.staging.name, "carworx-web-staging");
-  assert.equal(config.env.staging.vars.CARWORX_DEV_PAGES, "1");
-  assert.equal(config.env.staging.vars.CARWORX_ENV, "staging");
+  assert.deepEqual(config.env.staging.vars, {
+    CARWORX_ENV: "staging",
+    CARWORX_DEV_PAGES: "1",
+    FINES_PROVIDER: "sandbox",
+    DIDIT_WORKFLOW_ID: "0ccc342d-6da5-4a68-9c34-28101b2b727b",
+    MAIL_ENABLED: "1",
+    MAIL_DOMAIN_VERIFIED: "1",
+    MAIL_FROM: "no-reply@mail.staging.carworx.app",
+    MAIL_SENDING_DOMAIN: "mail.staging.carworx.app",
+  });
 });
 test("production config is isolated, has no dev pages and no staging controls (P-1)", () => {
   const prod = sourceConfig().env.production;
@@ -76,11 +86,16 @@ test("production config is isolated, has no dev pages and no staging controls (P
 test("staging and production bind every Hyperdrive config with distinct owner IDs (P-2, R-2)", () => {
   const { staging, production } = sourceConfig().env;
   const ids = [];
+  const shared = ["CATALOGUE_DB", "FORMS_DB", "RETENTION_DB"];
+  assert.deepEqual(
+    staging.hyperdrive.map((binding) => binding.binding),
+    [...shared, "MAIL_DB"],
+  );
+  assert.deepEqual(
+    production.hyperdrive.map((binding) => binding.binding),
+    shared,
+  );
   for (const env of [staging, production]) {
-    assert.deepEqual(
-      env.hyperdrive.map((b) => b.binding),
-      ["CATALOGUE_DB", "FORMS_DB", "RETENTION_DB"],
-    );
     for (const b of env.hyperdrive) {
       assert.deepEqual(Object.keys(b).sort(), ["binding", "id"]);
       assert.match(b.id, HYPERDRIVE_ID);
@@ -92,6 +107,23 @@ test("staging and production bind every Hyperdrive config with distinct owner ID
   // Staging is set up (2026-11-13): real IDs only, no owner placeholders left.
   for (const b of staging.hyperdrive) assert.match(b.id, /^[a-f0-9]{32}$/);
   for (const b of production.hyperdrive) assert.doesNotMatch(b.id, /STAGING/);
+});
+test("every environment binds its own MEDIA bucket for cover photos (D-098)", () => {
+  const config = sourceConfig();
+  const names = [config, config.env.staging, config.env.production].map(
+    (env) => {
+      assert.deepEqual(
+        env.r2_buckets.map((b) => b.binding),
+        ["MEDIA"],
+      );
+      return env.r2_buckets[0].bucket_name;
+    },
+  );
+  assert.deepEqual(names, [
+    "carworx-media-local",
+    "carworx-media-staging",
+    "carworx-media-production",
+  ]);
 });
 function fixture() {
   return {
@@ -357,12 +389,8 @@ test("D-073 rejects a complete D-071 record without independent approval", () =>
     assert.throws(() => verify(copy));
   }
 });
-test("staging and production run the R-2 retention cron once a day", () => {
+test("retention stays daily and only staging drains mail every minute", () => {
   const { staging, production } = sourceConfig().env;
-  // Production runs only the daily R-2 retention cron.
+  assert.deepEqual(staging.triggers, { crons: ["17 1 * * *", "* * * * *"] });
   assert.deepEqual(production.triggers, { crons: ["17 1 * * *"] });
-  // Staging also runs the Phase 3 test-mode payment, settlement and
-  // notification jobs every minute (staging-only until G-PAY); the daily
-  // retention cron stays exactly as it was.
-  assert.deepEqual(staging.triggers, { crons: ["* * * * *", "17 1 * * *"] });
 });

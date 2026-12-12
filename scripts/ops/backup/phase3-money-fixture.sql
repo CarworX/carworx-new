@@ -22,10 +22,6 @@ insert into private.payment_settlement_lines(settlement_id,provider_id,reference
 values('9900000004','9900000001','cx_bac30000000040008000000000000001',10000,300,'ACCT_BK1synthetic');
 insert into private.booking_notifications(logical_key,booking_id,recipient_id,expected_state,expires_at,state)
 values('bk1/booking-update','bac30000-0000-4000-8000-000000000003','5eed0000-0000-4000-8000-000000000001','completed',now()+interval '1 hour','suppressed');
-insert into private.booking_reviews(id,booking_id,organisation_id,author_id,stars,published_text,state,moderated_at)
-values('bac30000-0000-4000-8000-000000000005','bac30000-0000-4000-8000-000000000003','5eed0000-0000-4000-8000-0000000000a1','5eed0000-0000-4000-8000-000000000001',5,'Synthetic workshop review.','published',now());
-insert into private.review_moderation(review_id,decision,moderator_id)
-values('bac30000-0000-4000-8000-000000000005','published','5eed0000-0000-4000-8000-000000000004');
 
 insert into private.notification_cursor(source,event_id) select 'payment',id from private.payment_event where booking_id='bac30000-0000-4000-8000-000000000003';
 -- D-096 provider invoices (gate and VAT switch stay off in the fixture).

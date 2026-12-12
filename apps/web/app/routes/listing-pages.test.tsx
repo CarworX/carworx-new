@@ -36,6 +36,9 @@ function renderListing(extra: Record<string, unknown> = {}) {
         <Page
           loaderData={{
             listing,
+            reviews: [],
+            sort: "recent",
+            eligibility: "sign_in",
             hours: [{ day: 1, opens: "08:00", closes: "17:00" }],
             today: 1,
             status: openStatus([], new Date("2026-11-16T08:00:00Z")),
@@ -112,6 +115,9 @@ describe("/p/:publicId: the preview listing view", () => {
           <Page
             loaderData={{
               listing,
+              reviews: [],
+              sort: "recent",
+              eligibility: "sign_in",
               hours: [],
               today: 1,
               status: openStatus([], new Date("2026-11-16T08:00:00Z")),
@@ -179,7 +185,7 @@ describe("/c/:category in the preview's search markup", () => {
     const h = render({ items: [listing], next: null, unavailable: false });
     expect(h).toMatch(/class="chip active" href="\/c\/wash-and-detailing"/);
     expect(h).toContain(`href="/p/${ID}"`);
-    expect(h).toContain("1 listed");
+    expect(h).toContain("1 business listed");
     expect(h).toMatch(/<form[^>]*action="\/search"/);
     expect(h).not.toContain("serves your area");
   });

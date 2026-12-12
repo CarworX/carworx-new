@@ -2,6 +2,8 @@
 .cx-setup-hub,
 .cx-setup-flow {
   display: grid;
+  /* minmax(0, 1fr): a wide child (a file input) must not widen the page. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   max-width: 880px;
 }
@@ -106,6 +108,7 @@
 
 .cx-setup-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px;
   background: var(--surface);
   border-radius: var(--radius-xl);
@@ -121,4 +124,76 @@
   .cx-setup-card {
     padding: 20px;
   }
+}
+
+/* Team list (finish-build PR 1): avatar, name and role, status, action. */
+.cx-team-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cx-team-list > li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+.cx-team-av {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--surface);
+  font: 500 15px var(--font-sans);
+}
+.cx-team-av.pending {
+  background: var(--canvas-2);
+  color: var(--muted);
+}
+.cx-team-who {
+  display: grid;
+  min-width: 0;
+}
+.cx-team-who b {
+  font-weight: 500;
+  overflow-wrap: break-word;
+}
+.cx-team-who small {
+  color: var(--muted);
+}
+.cx-team-role {
+  grid-column: 2 / -1;
+  justify-self: start;
+}
+.cx-team-danger {
+  color: var(--err);
+}
+
+/* Cover photo (finish-build PR 3). */
+.cx-cover-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.cx-cover-item .grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+.cx-cover-item input[type="file"] {
+  width: 100%;
+  min-width: 0;
+}
+.cx-cover-img {
+  width: 100%;
+  max-width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--radius-lg);
+  background: var(--canvas-2);
 }

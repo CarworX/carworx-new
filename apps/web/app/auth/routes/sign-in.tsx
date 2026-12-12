@@ -5,23 +5,24 @@ import {
   FAILURE_MESSAGES,
   type AuthFailure,
 } from "../errors";
-import { field, parseEmail } from "../forms";
+import { useState, useSyncExternalStore } from "react";
+import { signedInDestination } from "../after-sign-in.server";
+import { field, isTicked, parseEmail } from "../forms";
 import { throwRedirect } from "../http.server";
 import { authRequest, getSignedIn } from "../session.server";
-import {
-  RETURN_COOKIE,
-  serializeAppCookie,
-} from "../../server/security/cookies";
-import { appUrl, safeReturnTo } from "../../server/security/redirect";
+import { safeReturnTo } from "../../server/security/redirect";
+import { GoogleButton } from "../GoogleButton";
+import { exchangeGoogle, googleButton, startGoogle } from "../google.server";
+import { ConsentCheckbox } from "../../ui/Field";
 import { AuthPage, CsrfField, EmailField, Notice, PasswordField } from "../ui";
 import type { Route } from "./+types/sign-in";
 
 export const meta: Route.MetaFunction = () => [{ title: "Sign in · CarworX" }];
 
-/** Google: basic scopes only (D-042, PLAN §9.1). */
-export const GOOGLE_SCOPES = "openid email profile";
+type Problem =
+  AuthFailure | "oauth_denied" | "oauth_failed" | "consent_required";
 
-type Problem = AuthFailure | "oauth_denied" | "oauth_failed";
+const subscribe = () => () => undefined;
 
 const MESSAGES: Record<Problem, string> = {
   ...FAILURE_MESSAGES,
@@ -29,6 +30,8 @@ const MESSAGES: Record<Problem, string> = {
     "Google sign-in was cancelled. You can try again, or use your email and password.",
   oauth_failed:
     "We couldn't finish signing you in with Google. Try again, or use your email and password.",
+  consent_required:
+    "Tick the box to agree to the terms and privacy notice before signing in with Google.",
 };
 
 const QUERY_PROBLEMS = new Set<Problem>([
@@ -55,38 +58,51 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       signedIn.headers,
     );
   }
-  return {
-    csrf: context.security.csrfToken,
-    returnTo: url.searchParams.get("returnTo") ?? "",
-    problem: queryProblem(url),
-  };
+  const headers = new Headers();
+  const google = await googleButton(context.cloudflare.env, headers);
+  return data(
+    {
+      csrf: context.security.csrfToken,
+      returnTo: url.searchParams.get("returnTo") ?? "",
+      problem: queryProblem(url),
+      google,
+    },
+    { headers },
+  );
 }
+
+export const headers: Route.HeadersFunction = ({ loaderHeaders }) =>
+  loaderHeaders;
 
 export async function action({ request, context }: Route.ActionArgs) {
   const form = await request.formData();
   const auth = authRequest(request, context.security);
-  const returnTo = safeReturnTo(field(form, "returnTo"), auth.config.appOrigin);
+  // "" when nothing safe was asked for: the destination is then decided by
+  // who the person is, after sign-in (signedInDestination).
+  const requested = safeReturnTo(
+    field(form, "returnTo"),
+    auth.config.appOrigin,
+    "",
+  );
 
-  if (field(form, "intent") === "google") {
-    const { data: oauth, error } = await auth.supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        // Exact allowlisted URL; the return path rides in a cookie instead of
-        // a query string so Supabase's redirect allowlist can stay exact.
-        redirectTo: appUrl(auth.config.appOrigin, "/auth/callback"),
-        scopes: GOOGLE_SCOPES,
-        skipBrowserRedirect: true,
-      },
-    });
-    if (error !== null) {
-      return fail("oauth_failed", { status: 502, headers: auth.headers });
-    }
-    auth.headers.append(
-      "Set-Cookie",
-      serializeAppCookie(RETURN_COOKIE, returnTo, { maxAge: 600 }),
+  const intent = field(form, "intent");
+  if (intent === "google" || intent === "google-id") {
+    // Same rule as sign-up, server side for no-JS: the terms box must be ticked.
+    if (!isTicked(form, "consent"))
+      return fail("consent_required", { status: 400 });
+    const response =
+      intent === "google"
+        ? await startGoogle(auth, requested)
+        : await exchangeGoogle(
+            request,
+            context.cloudflare.env,
+            auth,
+            form.get("googleCredential"),
+            requested,
+          );
+    return (
+      response ?? fail("oauth_failed", { status: 502, headers: auth.headers })
     );
-    // The boundary only lets this through to Supabase's /auth/v1/authorize.
-    return redirect(oauth.url, { headers: auth.headers });
   }
 
   const email = parseEmail(form);
@@ -107,7 +123,8 @@ export async function action({ request, context }: Route.ActionArgs) {
   }
   // Admin pages ask for the TOTP step-up themselves (aal2), wherever the
   // user lands first.
-  return redirect(returnTo, { headers: auth.headers });
+  const destination = requested || (await signedInDestination(auth.supabase));
+  return redirect(destination, { headers: auth.headers });
 }
 
 export default function SignIn({
@@ -115,6 +132,15 @@ export default function SignIn({
   actionData,
 }: Route.ComponentProps) {
   const problem = actionData?.problem ?? loaderData.problem;
+  const hydrated = useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false,
+  );
+  const [agreed, setAgreed] = useState(false);
+  // Off until the page loads in the browser, so no-JS users still reach the
+  // server check (B-10).
+  const gated = hydrated && !agreed;
   return (
     <AuthPage title="Sign in">
       {problem !== undefined && (
@@ -129,11 +155,23 @@ export default function SignIn({
           </Link>
         </p>
       )}
-      <Form method="post">
+      <Form id="google-sign-in" method="post" reloadDocument>
         <CsrfField token={loaderData.csrf} />
         <input type="hidden" name="returnTo" value={loaderData.returnTo} />
-        <input type="hidden" name="intent" value="google" />
-        <button type="submit">Continue with Google</button>
+        <ConsentCheckbox
+          name="consent"
+          onChange={(checked) => {
+            setAgreed(checked);
+          }}
+        >
+          I agree to the CarworX terms of use and privacy notice.
+        </ConsentCheckbox>
+        <GoogleButton
+          formId="google-sign-in"
+          options={loaderData.google}
+          requireConsent
+          disabled={gated}
+        />
       </Form>
       <Form method="post">
         <CsrfField token={loaderData.csrf} />
@@ -141,7 +179,9 @@ export default function SignIn({
         <input type="hidden" name="intent" value="password" />
         <EmailField />
         <PasswordField autoComplete="current-password" />
-        <button type="submit">Sign in</button>
+        <button className="cx-btn primary wide" type="submit">
+          Sign in
+        </button>
       </Form>
       <p>
         <Link to="/auth/forgot-password">Forgot your password?</Link>

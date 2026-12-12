@@ -5,13 +5,14 @@
   "compatibility_date": "2026-11-01",
   "workers_dev": false,
   "preview_urls": false,
-  "vars": { "CARWORX_ENV": "local" },
+  "vars": { "CARWORX_ENV": "local", "EMAIL_CHANGE_ENABLED": "1" },
   "durable_objects": {
     "bindings": [{ "name": "SEARCH_LIMITER", "class_name": "SearchLimiter" }],
   },
   "migrations": [
     { "tag": "search-limiter-v1", "new_sqlite_classes": ["SearchLimiter"] },
   ],
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "carworx-media-local" }],
 
   "env": {
     "staging": {
@@ -19,12 +20,24 @@
       "workers_dev": false,
       "preview_urls": false,
       "version_metadata": { "binding": "STAGING_WORKER_VERSION" },
-      "vars": { "CARWORX_ENV": "staging", "CARWORX_DEV_PAGES": "1" },
+      "vars": {
+        "CARWORX_ENV": "staging",
+        "CARWORX_DEV_PAGES": "1",
+        "FINES_PROVIDER": "sandbox",
+        "DIDIT_WORKFLOW_ID": "0ccc342d-6da5-4a68-9c34-28101b2b727b",
+        "MAIL_ENABLED": "1",
+        "MAIL_DOMAIN_VERIFIED": "1",
+        "MAIL_FROM": "no-reply@mail.staging.carworx.app",
+        "MAIL_SENDING_DOMAIN": "mail.staging.carworx.app",
+      },
       "durable_objects": {
         "bindings": [
           { "name": "SEARCH_LIMITER", "class_name": "SearchLimiter" },
         ],
       },
+      "r2_buckets": [
+        { "binding": "MEDIA", "bucket_name": "carworx-media-staging" },
+      ],
       "hyperdrive": [
         {
           "binding": "CATALOGUE_DB",
@@ -38,8 +51,12 @@
           "binding": "RETENTION_DB",
           "id": "1f71d98c48984e25ba23c8d72365494d",
         },
+        {
+          "binding": "MAIL_DB",
+          "id": "013f9baf14b948b4aea61d744aec2e20",
+        },
       ],
-      "triggers": { "crons": ["* * * * *", "17 1 * * *"] },
+      "triggers": { "crons": ["17 1 * * *", "* * * * *"] },
     },
     "production": {
       "name": "carworx-web-production",
@@ -51,6 +68,9 @@
           { "name": "SEARCH_LIMITER", "class_name": "SearchLimiter" },
         ],
       },
+      "r2_buckets": [
+        { "binding": "MEDIA", "bucket_name": "carworx-media-production" },
+      ],
       "hyperdrive": [
         {
           "binding": "CATALOGUE_DB",

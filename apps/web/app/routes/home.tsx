@@ -1,15 +1,30 @@
 import { useState } from "react";
 import { data } from "react-router";
 
+import { OFFICIAL_LINKS } from "../fines/official-links";
 import { CATEGORIES, topCategoryOf } from "../catalogue/taxonomy";
 import homeCss from "../home/home.css?url";
 import { INTRO_GATE } from "../home/introGate";
 import landingCss from "../home/landing.css?url";
 import markup from "../home/preview.html?raw";
+import { CustomerHome } from "../home/CustomerHome";
 import { homeCatalogue, type HomeCatalogue } from "../server/catalogue/home";
 import type { PublicListing } from "../server/catalogue/public";
+import { readViewer } from "../ui/site/viewer.server";
+import { throwRedirect } from "../auth/http.server";
+import {
+  readTermsStateForRequest,
+  TERMS_PATH,
+} from "../auth/terms-gate.server";
+import { SiteFooter } from "../ui/site/SiteFooter";
+import { SiteHeader } from "../ui/site/SiteHeader";
 import { UseMyLocation } from "../sites/UseMyLocation";
+import { LocationPicker } from "../sites/LocationPicker";
 import { SERVICES } from "../ui/services";
+import { ListingCard } from "../sites/ListingCard";
+import coverCss from "../sites/cover.css?url";
+import panelCss from "../home/for-businesses.css?url";
+import panelHtml from "../home/for-businesses-panel.html?raw";
 import type { Route } from "./+types/home";
 
 /**
@@ -28,54 +43,23 @@ function cut(start: string, end: string, from = 0): string {
   if (a < 0 || b < 0) throw new Error(`home markup: ${start} not found`);
   return markup.slice(a, b);
 }
-function section(id: string): string {
-  const at = markup.indexOf(`id="${id}"`);
-  const start = markup.lastIndexOf("<section", at);
-  const end = markup.indexOf("</section>", at) + "</section>".length;
-  if (at < 0 || start < 0 || end < at) throw new Error(`home markup: ${id}`);
-  return markup.slice(start, end);
-}
 /**
  * Icons, the preview intro, the header and the menu sheet. The header links
  * are the mockup's (the timeline they pointed to is gone).
  */
 const HEAD = (() => {
-  const head = markup.slice(0, markup.indexOf('<main id="top">'));
-  const links = /<nav class="links" aria-label="Sections">[\s\S]*?<\/nav>/;
-  const how = /href="#how"(\s*)>How it works/;
-  if (!links.test(head) || !how.test(head))
-    throw new Error("home markup: header links not found");
-  return head
-    .replace(
-      links,
-      '<nav class="links" aria-label="Main navigation"><a href="/search">Find a service</a><a href="/fines">Fines &amp; admin</a><a href="/provider/get-listed/business">For businesses</a></nav>',
-    )
-    .replace(how, 'href="/search"$1>Find a service');
+  // Icon sprite only: the mockup intro (B-01/B-09) and the mockup header are
+  // gone; the shared SiteHeader replaces the header (redesign A1).
+  const head = markup.slice(0, markup.indexOf('<header class="nav">'));
+  return head.replace(/<div id="intro"[\s\S]*$/, "");
 })();
 /** The hero's floating objects, as drawn in the preview. */
 const FLOATS = cut('<div class="floats"', '<div class="hero-copy">');
-// The business band's two switches were buttons with aria-selected and no
-// role; as tabs they pass the accessibility audit (Lighthouse a11y >= 95).
-const KEPT = ["glimpse", "fines", "business"]
-  .map(section)
-  .join("\n")
-  .replace(
-    '<div class="ptabs" id="dtabs">',
-    '<div class="ptabs" id="dtabs" role="tablist" aria-label="Dashboard view">',
-  )
-  .replace(
-    '<div class="ptabs" id="ctabs">',
-    '<div class="ptabs" id="ctabs" role="tablist" aria-label="Chart range">',
-  )
-  .replace(
-    /<button aria-selected="(true|false)" data-(p|r)=/g,
-    '<button role="tab" aria-selected="$1" data-$2=',
-  );
-const FOOTER = markup.slice(markup.indexOf("</main>") + "</main>".length);
-
 export const links: Route.LinksFunction = () => [
   { rel: "stylesheet", href: homeCss },
   { rel: "stylesheet", href: landingCss },
+  { rel: "stylesheet", href: coverCss },
+  { rel: "stylesheet", href: panelCss },
 ];
 
 export const meta: Route.MetaFunction = () => [
@@ -87,18 +71,30 @@ export const meta: Route.MetaFunction = () => [
   },
 ];
 
-export async function loader({ context }: Route.LoaderArgs) {
+export async function loader({ request, context }: Route.LoaderArgs) {
   const config = context.security.config;
   const catalogue: HomeCatalogue | null = config
     ? await homeCatalogue(config)
     : null;
+  // Signed in, the page carries the visitor's first name: never shared-cached.
+  const viewer = await readViewer(request, config).catch(() => null);
+  // Signed in with pending account terms: the consent page comes first (B-10 2b).
+  if (
+    viewer !== null &&
+    (await readTermsStateForRequest(request, config)) === "pending"
+  )
+    throwRedirect(`${TERMS_PATH}?returnTo=%2F`);
   return data(
-    { catalogue },
+    { catalogue, viewer },
     {
       headers: {
         // Public catalogue data only, nothing personal: browsers may keep it
         // briefly. A failed read is not cached.
-        "Cache-Control": catalogue ? "public, max-age=300" : "no-store",
+        "Cache-Control": viewer
+          ? "private, no-store"
+          : catalogue
+            ? "public, max-age=300"
+            : "no-store",
       },
     },
   );
@@ -118,6 +114,15 @@ function objectFor(categorySlug: string): string {
 
 export default function Home({ loaderData }: Route.ComponentProps) {
   const catalogue = loaderData.catalogue;
+  // Signed in, the customer home replaces the landing (redesign A4, C3).
+  if (loaderData.viewer) {
+    return (
+      <CustomerHome
+        firstName={loaderData.viewer.firstName}
+        listings={catalogue?.listings ?? []}
+      />
+    );
+  }
   return (
     <>
       {/* First-visit intro (owner, 14 Nov): runs before the page paints, once
@@ -132,6 +137,9 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       <script dangerouslySetInnerHTML={{ __html: INTRO_GATE }} />
       <script src="/intro/intro.js" async />
       <div className="cx-home cx-landing" suppressHydrationWarning>
+        <div className="cx-shell-top">
+          <SiteHeader />
+        </div>
         {/* Static, generated markup from the repository; no user input. */}
         <div
           className="lp-contents"
@@ -147,7 +155,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             />
             <div className="hero-copy">
               <span className="badge" data-hero>
-                <i></i>Pilot · CarworX fee R0
+                <i></i>Free to browse · Free to list
               </span>
               <h1 id="h-hero">
                 <span className="ln">
@@ -170,17 +178,10 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           <Categories catalogue={catalogue} />
           <Businesses catalogue={catalogue} />
           <HowItWorks />
-          <div
-            className="lp-contents"
-            suppressHydrationWarning
-            dangerouslySetInnerHTML={{ __html: KEPT }}
-          />
+          <FinesBand />
+          <ForBusinesses />
         </main>
-        <div
-          className="lp-contents"
-          suppressHydrationWarning
-          dangerouslySetInnerHTML={{ __html: FOOTER }}
-        />
+        <SiteFooter />
       </div>
       <script src="/home/home.js" defer />
     </>
@@ -188,6 +189,9 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 }
 
 function HeroSearch() {
+  // The location message gets its own row under the bar (B-05); it never
+  // sits inside .lp-loc, so a long sentence can't squeeze the search bar.
+  const [locError, setLocError] = useState<string | null>(null);
   return (
     <div data-hero>
       <form
@@ -208,19 +212,17 @@ function HeroSearch() {
             placeholder="Service or business name, e.g. “tyre fitment”"
           />
         </label>
-        <label className="lp-fld lp-where">
-          <b>Where?</b>
-          <input
-            name="area"
-            maxLength={80}
-            autoComplete="address-level2"
-            placeholder="Suburb, town or postcode"
-          />
-        </label>
+        <div className="lp-fld lp-where">
+          <label htmlFor="home-location">
+            <b>Where?</b>
+          </label>
+          <LocationPicker id="home-location" />
+        </div>
         <input type="hidden" name="lat" defaultValue="" />
         <input type="hidden" name="lng" defaultValue="" />
+        <input type="hidden" name="near" defaultValue="" />
         <div className="lp-loc">
-          <UseMyLocation formId="home-search" />
+          <UseMyLocation formId="home-search" onError={setLocError} />
         </div>
         <button className="lp-go" type="submit">
           Search{" "}
@@ -229,13 +231,17 @@ function HeroSearch() {
           </span>
         </button>
       </form>
+      {locError ? (
+        <p className="lp-loc-msg" role="alert">
+          {locError}
+        </p>
+      ) : null}
       <p className="lp-free">
         <span>
           <em>✓ Free to browse</em> · no account needed
         </span>
         <span>
-          <span aria-hidden="true">🔒 </span>Sign in only to book or send an
-          enquiry
+          <span aria-hidden="true">🔒 </span>Sign in only to send an enquiry
         </span>
       </p>
     </div>
@@ -245,14 +251,13 @@ function HeroSearch() {
 function Categories({ catalogue }: { catalogue: HomeCatalogue | null }) {
   const fines = SERVICES.find((s) => s.key === "fines")?.object ?? "";
   return (
-    <section className="lp-sec" aria-labelledby="h-cats">
+    <section className="lp-sec" id="services" aria-labelledby="h-cats">
       <div className="wrap">
         <div className="lp-head">
           <div>
-            <span className="lp-eyebrow">Browse by category</span>
+            <span className="lp-eyebrow">Find a service</span>
             <h2 id="h-cats">What does your car need?</h2>
           </div>
-          <a href="/search">All services →</a>
         </div>
         <ul className="lp-cats">
           {CATEGORIES.map((c, i) => (
@@ -270,11 +275,11 @@ function Categories({ catalogue }: { catalogue: HomeCatalogue | null }) {
             </li>
           ))}
           <li>
-            <a className="lp-cat" href="/fines">
+            <a className="lp-cat" href="#fines">
               <small>05</small>
               <img src={fines} alt="" width={46} height={46} />
               <h3>Fines &amp; Vehicle Admin</h3>
-              <p>Guides, free</p>
+              <p>Check and pay fines</p>
             </a>
           </li>
         </ul>
@@ -347,9 +352,9 @@ function Businesses({ catalogue }: { catalogue: HomeCatalogue | null }) {
           </p>
         ) : (
           <>
-            <div className="lp-grid">
+            <div className="cx-lgrid">
               {shown.map((l) => (
-                <BusinessCard key={l.public_id} listing={l} />
+                <ListingCard key={l.public_id} listing={l} />
               ))}
             </div>
             {filter !== "all" ? (
@@ -367,51 +372,6 @@ function Businesses({ catalogue }: { catalogue: HomeCatalogue | null }) {
         )}
       </div>
     </section>
-  );
-}
-
-function BusinessCard({ listing: l }: { listing: PublicListing }) {
-  const where = l.mode === "mobile" ? `Comes to you · ${l.metro}` : l.metro;
-  return (
-    <article className="lp-card">
-      <div className="lp-top">
-        <img src={objectFor(l.category_slug)} alt="" width={44} height={44} />
-        <div>
-          <h3>{l.display_name}</h3>
-          <p className="lp-where">{where}</p>
-        </div>
-      </div>
-      {l.verification_labels.length > 0 || l.mode !== "fixed" ? (
-        <div className="lp-tags">
-          {l.verification_labels.map((label) => (
-            <span key={label} className="lp-tag">
-              {label}
-            </span>
-          ))}
-          {l.mode !== "fixed" ? (
-            <span className="lp-tag grey">Mobile</span>
-          ) : null}
-        </div>
-      ) : null}
-      <div className="lp-svc">
-        <div>
-          {l.service_name}
-          <span>{l.mode === "fixed" ? "Workshop" : "Comes to you"}</span>
-        </div>
-        <div>
-          {topCategoryOf(l.category_slug)?.label ?? l.category_name}
-          <span>Free to enquire</span>
-        </div>
-      </div>
-      <div className="lp-acts">
-        <a className="lp-btn" href={`/p/${l.public_id}`}>
-          View business →
-        </a>
-        <span className="lp-lock">
-          <span aria-hidden="true">🔒 </span>Enquire after sign in
-        </span>
-      </div>
-    </article>
   );
 }
 
@@ -443,13 +403,150 @@ function HowItWorks() {
           </li>
           <li>
             <span className="lp-n">03</span>
-            <h3>Book or enquire</h3>
-            <p>
-              Accepted within 2 business hours. Paid to the business directly.
-            </p>
+            <h3>Send an enquiry</h3>
+            <p>The business replies to you directly. You pay them directly.</p>
             <span className="lp-badge">Signed in</span>
           </li>
         </ol>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Fines (redesign A2, C4). Signed-out only: a signed-in visitor gets the
+ * customer home instead (see the loader's viewer), so this band never shows
+ * a fine count.
+ */
+function FinesBand() {
+  const fines = SERVICES.find((s) => s.key === "fines")?.object ?? "";
+  return (
+    <section className="lp-sec" id="fines" aria-labelledby="h-fines">
+      <div className="wrap">
+        <div className="lp-head">
+          <div>
+            <span className="lp-eyebrow">Fines &amp; Vehicle Admin</span>
+            <h2 className="h2" id="h-fines">
+              <span className="ln">
+                <span>A fine on the windscreen?</span>
+              </span>
+              <span className="ln grey">
+                <span>Check it and pay it here.</span>
+              </span>
+            </h2>
+          </div>
+          <img src={fines} alt="" width={72} height={72} />
+        </div>
+        <p className="lede">
+          See the traffic fines linked to your ID number and pay them in one
+          place, with a receipt you can keep.
+        </p>
+        <ol className="lp-how">
+          <li>
+            <span className="lp-n">1</span>
+            <h3>Confirm it&rsquo;s you, once</h3>
+            <p>
+              Photograph your ID and take a quick selfie on our verification
+              partner&rsquo;s secure screen. Usually done in under a minute.
+            </p>
+          </li>
+          <li>
+            <span className="lp-n">2</span>
+            <h3>See every fine on your ID</h3>
+            <p>
+              Amount, issuer, due date and any discount, in plain words. No more
+              hunting across municipal sites.
+            </p>
+          </li>
+          <li>
+            <span className="lp-n">3</span>
+            <h3>Pay securely, get a receipt</h3>
+            <p>
+              You pay on our payment partner&rsquo;s secure checkout. We show
+              &ldquo;Paid&rdquo; only once the issuer confirms it.
+            </p>
+          </li>
+        </ol>
+        <section aria-labelledby="official-h" className="cx-official">
+          <h3 id="official-h">Prefer to check yourself?</h3>
+          <p>
+            You can check with the official sites directly. Type the address
+            yourself rather than following a link in a message.
+          </p>
+          <ul>
+            {OFFICIAL_LINKS.map((l) => (
+              <li key={l.href}>
+                <a href={l.href} rel="noopener noreferrer">
+                  {l.name}
+                </a>{" "}
+                <span className="type-caption">
+                  (official site, opens {new URL(l.href).hostname})
+                </span>
+                <p className="type-body-sm">{l.runBy}</p>
+                <p className="type-body-sm">{l.use}</p>
+                <p className="type-caption">Link checked {l.checked}.</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <div className="biz-cta">
+          <a className="pill" href="/auth/sign-in?returnTo=%2Ffines%2Fmine">
+            <span>Sign in to see your fines</span>
+          </a>
+          <small>Free to check. You pay only the fine.</small>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * For businesses (redesign A2, C4): the free-to-list copy and the static
+ * dashboard panel (rd- rules in for-businesses.css). No fee wording.
+ */
+function ForBusinesses() {
+  const wash = SERVICES.find((s) => s.key === "wash")?.object ?? "";
+  return (
+    <section className="lp-sec" id="business" aria-labelledby="h-biz">
+      <div className="wrap">
+        <div className="biz-head">
+          <div>
+            <span className="lp-eyebrow">For businesses</span>
+            <h2 className="h2" id="h-biz">
+              <span className="ln">
+                <span>Free to list.</span>
+              </span>
+              <span className="ln grey">
+                <span>Paid directly.</span>
+              </span>
+            </h2>
+            <p className="lede">
+              Washes, workshops, glass fitters, tyre shops and mobile teams.
+              Customers find you and send enquiries, and every payment goes
+              straight to you.
+            </p>
+          </div>
+          <ul className="perks">
+            <li>Free to list</li>
+            <li>Checked by our team</li>
+            <li>Enquiries to your inbox</li>
+            <li>Add your team</li>
+          </ul>
+        </div>
+        {/* Static, generated markup from the repository; no user input. */}
+        <div
+          dangerouslySetInnerHTML={{
+            __html: panelHtml.replace("__WASH_OBJECT__", wash),
+          }}
+        />
+        <div className="biz-cta">
+          <a className="pill" href="/provider/get-listed/business">
+            <span>List your business free</span>
+          </a>
+          <small>
+            Free to list. Our team checks every business before it goes live.
+          </small>
+        </div>
       </div>
     </section>
   );

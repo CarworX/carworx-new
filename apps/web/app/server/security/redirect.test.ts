@@ -25,6 +25,15 @@ describe("safeReturnTo", () => {
     "/bookings/0b0b5f4e-2f8c-4b55-9a52-6a5f3c7d1e20/review",
     "/checkout/0b0b5f4e-2f8c-4b55-9a52-6a5f3c7d1e20",
     "/provider/bookings",
+    "/fines/mine",
+    "/fines/mine?payment=0b0b5f4e-2f8c-4b55-9a52-6a5f3c7d1e20",
+    "/fines/verify",
+    "/fines/GP-2026-118452",
+    "/provider/reviews",
+    "/provider/reviews?tab=all",
+    "/auth/terms",
+    "/admin/reviews",
+    "/admin/reviews/0b0b5f4e-2f8c-4b55-9a52-6a5f3c7d1e20",
   ])("accepts %s", (path) => {
     expect(safeReturnTo(path, APP)).toBe(path);
   });
@@ -59,12 +68,12 @@ describe("safeReturnTo", () => {
     "",
     "account",
   ])("rejects %j", (hostile) => {
-    expect(safeReturnTo(hostile, APP)).toBe("/account");
+    expect(safeReturnTo(hostile, APP)).toBe("/");
   });
 
   it("rejects non-strings and very long values", () => {
-    expect(safeReturnTo(null, APP)).toBe("/account");
-    expect(safeReturnTo(["/admin"], APP)).toBe("/account");
-    expect(safeReturnTo(`/account?${"a".repeat(600)}`, APP)).toBe("/account");
+    expect(safeReturnTo(null, APP)).toBe("/");
+    expect(safeReturnTo(["/admin"], APP)).toBe("/");
+    expect(safeReturnTo(`/account?${"a".repeat(600)}`, APP)).toBe("/");
   });
 });

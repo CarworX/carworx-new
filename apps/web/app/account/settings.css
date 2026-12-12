@@ -59,3 +59,58 @@
 .cx-account-work li p {
   color: var(--muted);
 }
+
+/* Leave a business (finish-build PR 1): outlined, error-coloured. */
+.cx-account-leave {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  margin-top: 24px;
+  padding-top: 24px;
+  border-top: 1px solid var(--hair);
+}
+.cx-account-leave p {
+  color: var(--muted);
+}
+.cx-account-leave .cx-btn.danger {
+  border-color: var(--err);
+  color: var(--err);
+}
+
+/* Download my data (finish-build PR 4a, D-098). */
+.cx-account-line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  padding-block: 12px;
+  border-top: 1px solid var(--hair);
+}
+.cx-account-line > div {
+  display: grid;
+  gap: 4px;
+  max-width: 52ch;
+}
+.cx-account-line p {
+  color: var(--muted);
+}
+.cx-account-sub {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--hair);
+}
+
+/* Delete my account (finish-build PR 4b, D-098). */
+.cx-account-facts {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 1.2em;
+  color: var(--muted);
+  list-style: disc;
+}
+.cx-account-box .cx-btn.danger {
+  border-color: var(--err);
+  color: var(--err);
+}

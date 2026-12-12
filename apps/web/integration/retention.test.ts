@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { sql, sqlRows, stack } from "./harness";
+import { sql, sqlRows, stack, workerEnv } from "./harness";
 
 /**
  * R-2: the built Worker's daily cron, run as the real scoped retention_server
@@ -57,10 +57,22 @@ describe("R-2 retention cron (built Worker)", () => {
         await worker()
       ).scheduled(
         { cron: "17 1 * * *", scheduledTime: Date.now() },
-        { RETENTION_DB: { connectionString: login() } },
+        { RETENTION_DB: { connectionString: login() }, MEDIA: workerEnv.MEDIA },
         ctx,
       );
-      expect(log).toHaveBeenCalledTimes(1);
+      // Each stage logs only its event name and aggregate results.
+
+      expect(log).toHaveBeenCalledTimes(4);
+      const diditLine = String(log.mock.calls[3]?.[0]);
+      expect(JSON.parse(diditLine)).toEqual({
+        event: "retention_didit",
+        erased: 0,
+        retry: 0,
+        configured: false,
+      });
+      const mediaLine = String(log.mock.calls[1]?.[0]);
+      expect(JSON.parse(mediaLine)).toMatchObject({ event: "retention_media" });
+      expect(mediaLine).not.toMatch(/covers\/|example\.test|postgres:/);
       const line = String(log.mock.calls[0]?.[0]);
       const parsed = JSON.parse(line) as {
         event: string;
@@ -89,15 +101,12 @@ describe("R-2 retention cron (built Worker)", () => {
 
   it("fails the cron run without the binding or with the wrong login", async () => {
     const w = await worker();
-    // The Worker now also has a staging minute cron (Phase 3 payments and
-    // notifications); retention runs only on its own daily schedule.
-    const daily = { cron: "17 1 * * *", scheduledTime: Date.now() };
-    await expect(w.scheduled(daily, {}, ctx)).rejects.toThrow(
+    await expect(w.scheduled({ cron: "17 1 * * *" }, {}, ctx)).rejects.toThrow(
       "retention run failed: binding_missing",
     );
     await expect(
       w.scheduled(
-        daily,
+        { cron: "17 1 * * *" },
         {
           RETENTION_DB: {
             connectionString: login("retention_server", "wrong"),

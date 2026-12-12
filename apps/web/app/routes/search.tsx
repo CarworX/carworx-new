@@ -4,8 +4,10 @@ import { CATEGORIES, findCategory } from "../catalogue/taxonomy";
 import { cataloguePage } from "../server/search/catalogue-page.server";
 import type { PageModel } from "../server/search/page";
 import { ListingCard } from "../sites/ListingCard";
+import { listingCardDetails } from "../server/catalogue/public";
 import { SITES_LINKS, SitesShell } from "../sites/SitesShell";
 import { UseMyLocation } from "../sites/UseMyLocation";
+import { LocationPicker } from "../sites/LocationPicker";
 import type { Route } from "./+types/search";
 
 const STATUS: Partial<Record<PageModel["kind"], number>> = {
@@ -20,6 +22,18 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     request,
     context.cloudflare.env,
   );
+  const config = context.security.config;
+  if (config && (model.kind === "results" || model.kind === "browse")) {
+    const groups = [model.body.fixed, model.body.mobile, model.body.all];
+    const items = groups.flatMap(
+      (group): { public_id: string }[] => group?.items ?? [],
+    );
+    const details = await listingCardDetails(
+      config,
+      items.map((item) => item.public_id),
+    );
+    for (const item of items) Object.assign(item, details.get(item.public_id));
+  }
   const headers = new Headers({ "Cache-Control": "private, no-store" });
   if (cookie) headers.append("Set-Cookie", cookie);
   if (model.kind === "rate_limited")
@@ -99,7 +113,6 @@ export default function SearchPage({ loaderData: m }: Route.ComponentProps) {
 }
 
 function SearchCard({ m }: { m: PageModel }) {
-  const area = "area" in m && m.kind !== "choose" ? m.area : "";
   const words = "q" in m ? (m.q ?? "") : "";
   return (
     <form className="card" id="search-form" method="get" action="/search">
@@ -125,16 +138,10 @@ function SearchCard({ m }: { m: PageModel }) {
       <p className="muted small">
         {m.kind === "results"
           ? `Leave empty to keep searching near ${m.near || "your location"}. Not stored.`
-          : "Suburb, town or postcode. Optional, used only for this search, not stored."}
+          : "Street address, suburb, town or postcode. Optional, used for this search."}
       </p>
       <div className="searchbox">
-        <input
-          name="area"
-          id="location"
-          defaultValue={area}
-          maxLength={80}
-          autoComplete="address-level2"
-        />
+        <LocationPicker id="location" />
         <button className="btn" type="submit">
           Search →
         </button>
@@ -155,9 +162,11 @@ function SearchCard({ m }: { m: PageModel }) {
         name="lng"
         defaultValue={m.kind === "results" ? m.lng : ""}
       />
-      {m.kind === "results" ? (
-        <input type="hidden" name="near" value={m.near} />
-      ) : null}
+      <input
+        type="hidden"
+        name="near"
+        defaultValue={m.kind === "results" ? m.near : ""}
+      />
       <UseMyLocation formId="search-form" />
     </form>
   );
@@ -444,10 +453,6 @@ function Summary({ m }: { m: PageModel }) {
         <strong>
           {m.kind === "results" ? `Within ${String(m.radius)} km` : "—"}
         </strong>
-      </div>
-      <div>
-        <span>Cost to search</span>
-        <strong>R0</strong>
       </div>
       <hr className="rule" />
       <p className="muted small">

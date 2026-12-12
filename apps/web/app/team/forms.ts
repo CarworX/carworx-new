@@ -1,3 +1,4 @@
+import { PHOTO_TOO_LARGE } from "../server/media/limits";
 import { field, isTicked } from "../auth/forms";
 
 export type TeamRole = "owner" | "manager" | "staff";
@@ -19,6 +20,17 @@ export function inviteRole(value: string, actor: TeamRole) {
       ? "manager"
       : null;
 }
+
+/** Role changes are between manager and staff only; owners change by transfer. */
+export function memberRole(value: string) {
+  return value === "manager" || value === "staff" ? value : null;
+}
+
+export const ROLE_LABEL: Record<TeamRole, string> = {
+  owner: "Owner",
+  manager: "Manager",
+  staff: "Staff",
+};
 
 export function assignment(form: FormData) {
   const mode = field(form, "assignMode");
@@ -70,6 +82,9 @@ export type TeamProblem =
   | "invite_limit"
   | "invite_invalid"
   | "already_member"
+  | "last_owner"
+  | "photo_invalid"
+  | "photo_too_large"
   | "unavailable";
 
 export const TEAM_PROBLEMS: Record<TeamProblem, string> = {
@@ -81,6 +96,11 @@ export const TEAM_PROBLEMS: Record<TeamProblem, string> = {
     "This invite cannot be used. It may have expired, been used, or belong to another email address. Ask the business for a new invite.",
   already_member:
     "You already belong to this business. Open your business home.",
+  photo_invalid:
+    "Use a JPEG, PNG or WebP photo (not animated), at most 6000 pixels on each side.",
+  photo_too_large: PHOTO_TOO_LARGE,
+  last_owner:
+    "A business needs at least one owner. Transfer ownership to someone first.",
   unavailable: "This is temporarily unavailable. Please try again.",
 };
 
@@ -90,6 +110,7 @@ export function teamProblem(error: {
 }): TeamProblem {
   if (error.message === "invite_limit") return "invite_limit";
   if (error.message === "already_member") return "already_member";
+  if (error.message === "last_owner") return "last_owner";
   if (error.message === "invite_invalid") return "invite_invalid";
   if (error.code === "42501") return "not_allowed";
   if (error.code === "22023") return "invalid_input";
@@ -98,4 +119,15 @@ export function teamProblem(error: {
 
 export function setupHref(org: string, task: string, step = "start") {
   return `/provider/setup/${task}/${step}?org=${encodeURIComponent(org)}`;
+}
+
+/** Initials for the round avatar, from a display name. */
+export function initials(name: string | null) {
+  const words = (name ?? "").trim().split(/\s+/u).filter(Boolean);
+  const graphemes = new Intl.Segmenter("en-ZA", { granularity: "grapheme" });
+  const letters = words.slice(0, 2).map((w) => {
+    const first = graphemes.segment(w)[Symbol.iterator]().next();
+    return first.done ? "" : first.value.segment.toLocaleUpperCase("en-ZA");
+  });
+  return letters.join("") || "…";
 }

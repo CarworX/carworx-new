@@ -1,12 +1,20 @@
 import { redirect } from "react-router";
 
+import {
+  GOOGLE_TERMS_COOKIE,
+  recordAccountTerms,
+} from "../account-terms.server";
+import { signedInDestination } from "../after-sign-in.server";
 import { authRequest } from "../session.server";
 import {
   RETURN_COOKIE,
   readCookie,
   serializeAppCookie,
 } from "../../server/security/cookies";
-import { safeReturnTo } from "../../server/security/redirect";
+import {
+  DEFAULT_AFTER_SIGN_IN,
+  safeReturnTo,
+} from "../../server/security/redirect";
 import type { Route } from "./+types/callback";
 
 /**
@@ -20,34 +28,52 @@ import type { Route } from "./+types/callback";
 export async function loader({ request, context }: Route.LoaderArgs) {
   const url = new URL(request.url);
   const auth = authRequest(request, context.security);
-  const returnTo = safeReturnTo(
+  // "" when no safe returnTo was asked for: decided after sign-in (B-14).
+  const requested = safeReturnTo(
     readCookie(request, RETURN_COOKIE),
     auth.config.appOrigin,
+    "",
   );
   auth.headers.append(
     "Set-Cookie",
     serializeAppCookie(RETURN_COOKIE, "", { maxAge: 0 }),
   );
+  const termsVersion = readCookie(request, GOOGLE_TERMS_COOKIE);
+  auth.headers.append(
+    "Set-Cookie",
+    serializeAppCookie(GOOGLE_TERMS_COOKIE, "", { maxAge: 0 }),
+  );
+  const signup = readCookie(request, "__Host-cx-google-signup") === "1";
+  if (signup)
+    auth.headers.append(
+      "Set-Cookie",
+      serializeAppCookie("__Host-cx-google-signup", "", { maxAge: 0 }),
+    );
+  const failure = (error: string) => {
+    const query = new URLSearchParams({ error });
+    if (requested !== "" && requested !== DEFAULT_AFTER_SIGN_IN)
+      query.set("returnTo", requested);
+    return redirect(`/auth/sign-${signup ? "up" : "in"}?${query}`, {
+      headers: auth.headers,
+    });
+  };
 
   const providerError = url.searchParams.get("error");
   if (providerError !== null) {
     const problem =
       providerError === "access_denied" ? "oauth_denied" : "oauth_failed";
-    return redirect(`/auth/sign-in?error=${problem}`, {
-      headers: auth.headers,
-    });
+    return failure(problem);
   }
   const code = url.searchParams.get("code");
   if (code === null || code.length === 0 || code.length > 512) {
-    return redirect("/auth/sign-in?error=oauth_failed", {
-      headers: auth.headers,
-    });
+    return failure("oauth_failed");
   }
   const { error } = await auth.supabase.auth.exchangeCodeForSession(code);
   if (error !== null) {
-    return redirect("/auth/sign-in?error=oauth_failed", {
-      headers: auth.headers,
-    });
+    return failure("oauth_failed");
   }
-  return redirect(returnTo, { headers: auth.headers });
+  if (!(await recordAccountTerms(auth, termsVersion)))
+    return new Response(null, { status: 503, headers: auth.headers });
+  const destination = requested || (await signedInDestination(auth.supabase));
+  return redirect(destination, { headers: auth.headers });
 }

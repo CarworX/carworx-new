@@ -71,11 +71,11 @@ describe("/ home: browse first (D-097)", () => {
     expect(tag).toContain('method="get"');
     expect(tag).toContain('action="/search"');
     expect(form).toContain('name="q"');
-    expect(form).toContain('name="area"');
-    expect(form).not.toMatch(/name="area"[^>]*required/);
+    expect(form).toContain('id="home-location"');
+    expect(form).not.toContain('name="area"');
     expect(html).toContain("What do you need?");
     expect(html).toContain("Free to browse");
-    expect(html).toContain("Sign in only to book or send an enquiry");
+    expect(html).toContain("Sign in only to send an enquiry");
     expect(html.indexOf('class="lp-search"')).toBeLessThan(
       html.indexOf("What does your car need?"),
     );
@@ -92,7 +92,8 @@ describe("/ home: browse first (D-097)", () => {
       const tile = new RegExp(`href="/c/${slug}".*?</a>`).exec(html)?.[0];
       expect(tile).toContain(words);
     }
-    expect(html).toContain('href="/fines"');
+    // The fifth tile points at the fines band on this page, not the fines pages.
+    expect(html).toContain('href="#fines"');
   });
 
   it("lists live businesses without an account, with the sign-in hint", () => {
@@ -102,11 +103,19 @@ describe("/ home: browse first (D-097)", () => {
       `href="/p/${catalogue.listings[0]?.public_id ?? ""}"`,
     );
     expect(html).toContain("Shine Studio");
-    expect(html).toContain("Comes to you · Gauteng");
-    expect(html).toContain("Enquire after sign in");
+    expect(html).toContain("Comes to you");
+    expect(html).toContain('class="cx-lcard"');
     // No location filter: never a coverage claim or a distance.
     expect(text).not.toContain("serves your area");
     expect(text).not.toContain("straight-line");
+  });
+
+  it("has one intro: the brand intro, not the mockup one (B-01, B-09)", () => {
+    expect(html).toContain('id="cx-intro"');
+    expect(html).toContain("/intro/intro.js");
+    expect(html).not.toContain('id="intro"');
+    expect(html).not.toContain('class="intro-sub"');
+    expect(html).not.toContain('class="intro-skip"');
   });
 
   it("keeps the page when the catalogue can't be read", () => {
@@ -116,25 +125,39 @@ describe("/ home: browse first (D-097)", () => {
     expect(h).toContain("See businesses");
   });
 
-  it("keeps the hero objects, intro, app glimpse and bands; drops the timeline and quote", () => {
+  it("keeps the hero objects, the fines and business bands; drops the glimpse and the timeline", () => {
     for (const keep of [
-      'id="intro"',
       'class="floats"',
       'class="obj o-note"',
       'class="obj o-timer"',
-      'id="glimpse"',
       'id="fines"',
       'id="business"',
       "Look first. Sign up when you're ready.",
     ])
       expect(html).toContain(keep);
     for (const gone of [
+      'id="glimpse"',
+      'class="gcard"',
       'id="how"',
       'id="quote-sec"',
       'class="keys"',
       'id="start"',
     ])
       expect(html).not.toContain(gone);
+  });
+
+  it("keeps the official fines links as a fallback in the fines band (D-003)", () => {
+    expect(html).toContain("Prefer to check yourself?");
+    expect(html).toContain('href="https://rtmc.co.za/"');
+    expect(html).toContain('href="https://www.rtia.co.za/"');
+    expect(html).toContain("Link checked 2026-11-11.");
+  });
+
+  it("uses the free-to-list copy: no pilot, R0 or CarworX fee wording (B-12)", () => {
+    expect(html).toContain("Free to browse · Free to list");
+    expect(html).toContain("Free to list.");
+    expect(html).toContain("Paid directly.");
+    expect(text).not.toMatch(/pilot|R0|CarworX fee/i);
   });
 
   it("has no demo, mock, concept or fictional wording", () => {
@@ -146,23 +169,42 @@ describe("/ home: browse first (D-097)", () => {
     const hrefs = [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1] ?? "");
     for (const href of hrefs)
       expect(href).toMatch(
-        /^(#[a-z0-9-]+|\/(search(\?category=[a-z-]+)?|fines|support|privacy|terms|auth\/sign-in|auth\/sign-up|provider\/get-listed\/business|c\/[a-z-]+|p\/[0-9a-f-]{36}))$/,
+        /^(https:\/\/(rtmc\.co\.za|www\.rtia\.co\.za)\/|\/|#[a-z0-9-]+|\/(search(\/location|\?category=[a-z-]+)?|fines|fines\/mine|account|provider|support|privacy|terms|auth\/sign-in(\?returnTo=%2Ffines%2Fmine)?|auth\/sign-up|provider\/get-listed\/business|c\/[a-z-]+|p\/[0-9a-f-]{36})|\/#(services|fines|business))$/,
       );
   });
 
-  it("puts Sign in and Sign up in the header and in the menu sheet", () => {
+  it("puts Sign in and Sign up in the shared header and in its menu sheet", () => {
     const header = html.slice(
-      html.indexOf('<header class="nav"'),
+      html.indexOf("<header"),
       html.indexOf("</header>"),
     );
     expect(header).toContain('href="/auth/sign-in"');
     expect(header).toContain('href="/auth/sign-up"');
-    const sheet = html.slice(html.indexOf('id="menu"'));
+    const sheet = html.slice(html.indexOf('class="cx-sheet"'));
     expect(sheet).toContain('href="/auth/sign-up"');
   });
 
+  it("uses the shared header's section links, with no mockup nav or All services", () => {
+    const header = html.slice(
+      html.indexOf("<header"),
+      html.indexOf("</header>"),
+    );
+    expect(header).toContain('href="/#services"');
+    expect(header).toContain('href="/#fines"');
+    expect(header).toContain('href="/#business"');
+    expect(html).not.toContain("All services");
+  });
+
+  it("keeps business information public and sends the application button to get listed", () => {
+    expect(html).toContain('href="/#business"');
+    expect(html).toContain('id="business"');
+    expect(html).toMatch(
+      /href="\/provider\/get-listed\/business"[\s\S]{0,100}List your business free/,
+    );
+  });
+
   it("loads its stylesheets and script on this route only", () => {
-    expect(links()).toHaveLength(2);
+    expect(links()).toHaveLength(4);
     expect(html).toContain('<script src="/home/home.js" defer="">');
     const js = readFileSync(
       new URL("../../public/home/home.js", import.meta.url),

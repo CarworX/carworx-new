@@ -41,6 +41,67 @@ do $$ begin
       values ('00000000-0000-4000-8000-0000000000b1', 'email.bounced')$q$;
   end if;
 end $$;
+
+-- Persisted preferences must survive the same restore as the account.
+insert into public.notification_preferences(user_id, optional_email) values
+  ('5eed0000-0000-4000-8000-000000000001', true);
+
+-- Cover photos (finish-build PR 3, D-098): one cover row and one queued
+-- deletion, so both tables are really restored. Synthetic keys only.
+insert into public.listing_covers(listing_public_id, organisation_id, object_key, content_type, bytes, width, height)
+  select l.public_id, l.organisation_id, 'covers/' || repeat('b', 32) || '.jpg', 'image/jpeg', 1024, 640, 360
+  from public.listings l where l.public_id = 'ca7c1000-0000-4000-8000-000000000001';
+insert into private.media_deletions(object_key, reason)
+  values ('covers/' || repeat('c', 32) || '.png', 'replaced');
+
+-- Data exports (finish-build PR 4a, D-098): one pending export row, so the
+-- table is really restored. Synthetic key and token hash only.
+insert into private.data_exports(user_id, object_key, token_hash)
+  values ('5eed0000-0000-4000-8000-000000000001', 'exports/' || repeat('d', 32) || '.json',
+    extensions.digest('bk1-synthetic-export-token', 'sha256'));
+
+-- Account closures (finish-build PR 4b, D-098): one closing account, so the
+-- table is really restored. The synthetic seed customer, synthetic dates.
+insert into private.account_closures(user_id)
+  values ('5eed0000-0000-4000-8000-000000000001');
+
+-- Profile fields (finish-build PR 6, D-098): one profile photo row, so the
+-- table is really restored. Synthetic key, synthetic seed customer.
+insert into public.profile_photos(user_id, object_key, content_type, bytes, width, height)
+  values ('5eed0000-0000-4000-8000-000000000001', 'avatars/' || repeat('e', 32) || '.jpg', 'image/jpeg', 1024, 256, 256);
+
+-- Business tab (finish-build PR 5, D-098): one open ownership offer and one
+-- closed listing, so both tables are really restored. Synthetic rows only.
+insert into private.ownership_offers(organisation_id, from_user, to_membership, to_user)
+  select m.organisation_id, '5eed0000-0000-4000-8000-000000000001', m.id, m.user_id
+  from public.memberships m
+  where m.user_id = '5eed0000-0000-4000-8000-000000000002' and m.organisation_id = '5eed0000-0000-4000-8000-0000000000a1';
+insert into private.listing_closures(listing_public_id, organisation_id)
+  select l.public_id, l.organisation_id from public.listings l
+  where l.public_id = 'ca7c1000-0000-4000-8000-000000000003';
+
+-- K2: one synthetic identity outcome to verify export and restore.
+insert into private.identity_checks(user_id, provider_session_id, status, attempt)
+  values ('5eed0000-0000-4000-8000-000000000001', 'b1900000-0000-4000-8000-000000000001', 'in_review', 1);
+
+-- K3: one unpaid synthetic checkout to verify export and restore.
+insert into public.fines_payments(id,user_id,notice_ids,cents,provider_ref)
+  values ('b2000000-0000-4000-8000-000000000001','5eed0000-0000-4000-8000-000000000001',
+    array['GP-2026-118452'],45000,'sandbox:b2000000-0000-4000-8000-000000000001');
+
+-- K5: synthetic review, business reply and report for recovery coverage.
+insert into public.reviews(id,listing_public_id,organisation_id,author_id,author_display,rating,body)
+  values ('b2100000-0000-4000-8000-000000000001','ca7c1000-0000-4000-8000-000000000001',
+    '5eed0000-0000-4000-8000-0000000000a1','5eed0000-0000-4000-8000-000000000003','Mila W.',4,'Synthetic review for the recovery drill.');
+insert into public.review_replies(review_id,author_id,body)
+  values ('b2100000-0000-4000-8000-000000000001','5eed0000-0000-4000-8000-000000000001','Synthetic business reply.');
+insert into public.review_reports(review_id,reporter_id,reason)
+  values ('b2100000-0000-4000-8000-000000000001','5eed0000-0000-4000-8000-000000000002','Synthetic report for the recovery drill.');
+
+-- K4: a queued synthetic request survives restore until Didit has confirmed erasure.
+insert into private.didit_session_deletions(id,provider_session_id)
+  values ('b2200000-0000-4000-8000-000000000001','b2210000-0000-4000-8000-000000000001');
+
 -- Phase 3 bookings (#99): one synthetic row per bookings table.
 insert into public.resources(id, organisation_id, kind, name) values
   ('b0c00000-0000-4000-8000-000000000001','5eed0000-0000-4000-8000-0000000000a1','bay','Synthetic Bay');

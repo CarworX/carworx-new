@@ -1,4 +1,5 @@
 import { SetupHub } from "../team/Hub";
+import { teamMembers } from "../team/server";
 import { mailtoHref } from "../ui/mailto";
 import { data, Link } from "react-router";
 
@@ -222,6 +223,33 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   for (const d of decisions.data)
     if (!latest.has(d.listing_public_id)) latest.set(d.listing_public_id, d);
 
+  // Listings their owner closed (finish-build PR 5): shown as "Closed", not
+  // "Needs changes". Sending one for review again is the usual draft path.
+  const closedIds = new Set<string>();
+  for (const result of await Promise.all(
+    controlled.map((org) => db.rpc("closed_listings", { p_org: org })),
+  )) {
+    if (result.error !== null) throwStatus(503, signedIn.headers);
+    for (const row of (result.data ?? []) as { listing_public_id: string }[])
+      closedIds.add(row.listing_public_id);
+  }
+
+  // Cover photo task status (D-098): which of my businesses have one.
+  const coverRows = await db
+    .from("listing_covers")
+    .select("organisation_id")
+    .in("organisation_id", controlled)
+    .overrideTypes<{ organisation_id: string }[], { merge: false }>();
+  if (coverRows.error !== null) throwStatus(503, signedIn.headers);
+  const covered = new Set(coverRows.data.map((c) => c.organisation_id));
+
+  // Real names for the owner's "People with access" list (members only).
+  const names = new Map<string, string | null>();
+  for (const rows of await Promise.all(
+    owned.map((org) => teamMembers(signedIn, org)),
+  ))
+    for (const r of rows) names.set(r.user_id, r.display_name);
+
   const page = actionable.data.slice(0, CLAIMS_PAGE);
   const last = page.at(-1);
   const lastEnquiry = enquiries.data.slice(0, CLAIMS_PAGE).at(-1);
@@ -238,10 +266,17 @@ export async function loader({ request, context }: Route.LoaderArgs) {
         role: mine.data.find((m) => m.organisation_id === o.id)?.role,
         listings: listings.data
           .filter((l) => l.organisation_id === o.id)
-          .map((l) => ({ ...l, decision: latest.get(l.public_id) ?? null })),
+          .map((l) => ({
+            ...l,
+            decision: latest.get(l.public_id) ?? null,
+            closed: closedIds.has(l.public_id),
+          })),
         members: owned.includes(o.id)
-          ? members.data.filter((m) => m.organisation_id === o.id)
+          ? members.data
+              .filter((m) => m.organisation_id === o.id)
+              .map((m) => ({ ...m, name: names.get(m.user_id) ?? null }))
           : [],
+        hasCover: covered.has(o.id),
         hasTeam: members.data.some(
           (m) =>
             m.organisation_id === o.id &&
@@ -447,6 +482,7 @@ export default function Provider({
             hoursListing={org.hoursListing}
             configuredHours={org.configuredHours}
             hasTeam={org.hasTeam}
+            hasCover={org.hasCover}
           />
           {org.listings.map((l) => (
             <article
@@ -466,9 +502,15 @@ export default function Provider({
                         : "warn"
                   }
                 >
-                  {STATUS_COPY[l.status]}
+                  {l.closed ? "Closed" : STATUS_COPY[l.status]}
                 </StatusLabel>
               </div>
+              {l.closed ? (
+                <p className="type-body" data-closed>
+                  You closed this listing, so it isn't in search. Send it for
+                  review below to bring it back.
+                </p>
+              ) : null}
               <p className="type-body">
                 {l.mode === "fixed"
                   ? "Customers visit your workshop."
@@ -476,7 +518,7 @@ export default function Provider({
                     ? "Customers visit your workshop, and you also go to them. Your service distance stays private."
                     : "You go to customers. Your base and distance stay private."}
               </p>
-              {l.decision?.reason ? (
+              {l.decision?.reason && !l.closed ? (
                 <p className="type-body" data-decision={l.decision.decision}>
                   <b>Admin note:</b> {l.decision.reason}
                 </p>
@@ -541,7 +583,10 @@ export default function Provider({
                     <span>
                       {m.user_id === uid
                         ? "You"
-                        : `Team member ${m.id.slice(0, 8)}`}{" "}
+                        : (m.name ??
+                          (m.status === "active"
+                            ? "Name not set yet"
+                            : "Former member"))}{" "}
                       · {m.role} ·{" "}
                       {m.status === "active" ? "active" : "removed"}
                     </span>

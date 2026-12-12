@@ -8,12 +8,26 @@ export default [
   route("healthz", "routes/healthz.ts"),
   // P2-2 server search (Claude 19). JSON only; no page yet (P2-3).
   route("api/search", "routes/api.search.ts"),
+  route("api/location", "routes/api.location.ts"),
   // P2-3 public pages (Claude 20). Server-rendered; work without JavaScript.
   route("search", "routes/search.tsx"),
+  route("search/location", "routes/search.location.tsx"),
   route("search/map", "routes/search.map.ts"),
   route("c/:category", "routes/c.$category.tsx"),
   route("p/:publicId", "routes/p.$publicId.tsx"),
+  route("p/:publicId/review", "routes/p.$publicId.review.tsx"),
+  route(
+    "p/:publicId/reviews/:reviewId/report",
+    "routes/p.$publicId.reviews.$reviewId.report.tsx",
+  ),
+  // Finish-build PR 3 (D-098): cover photos from the R2 bucket MEDIA.
+  route("media/covers/:file", "routes/media.covers.$file.ts"),
   route("fines", "routes/fines.tsx"),
+  route("fines/mine", "routes/fines.mine.tsx"),
+  // A6: confirm your ID before your fines show (K2 Didit session, decided by webhook).
+  route("fines/verify", "routes/fines.verify.tsx"),
+  // A6: one notice on this ID: its details and a single payment.
+  route("fines/:id", "routes/fines.$id.tsx"),
   // P2-5 visitor forms (Claude 22). The enquiry form lives on /p/:publicId.
   route("demand", "routes/demand.tsx"),
   route("support", "routes/support.tsx"),

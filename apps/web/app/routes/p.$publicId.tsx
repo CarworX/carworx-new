@@ -11,7 +11,15 @@ import {
 } from "../catalogue/hours";
 import { topCategoryOf } from "../catalogue/taxonomy";
 import { CsrfField } from "../auth/ui";
+import { createRequestSupabase } from "../auth/supabase.server";
 import { getSignedIn, hasSessionCookie } from "../auth/session.server";
+import {
+  canReview,
+  listReviews,
+  parseReviewSort,
+  sortReviews,
+} from "../server/reviews/reviews.server";
+import { ReviewsSection } from "../sites/Reviews";
 import { CatalogueUnavailable, listingById } from "../server/catalogue/public";
 import { forgetDraft, keepDraft, readDraft } from "../server/forms/draft";
 import { NOTICE_VERSION, parseEnquiry } from "../server/forms/parse";
@@ -24,9 +32,12 @@ import {
 } from "../server/forms/submit";
 import { UUID } from "../server/providers/forms";
 import { EnquiryGate, useEnquiryDraft } from "../sites/EnquiryGate";
+import coverCss from "../sites/cover.css?url";
 import gateCss from "../sites/gate.css?url";
 import { SITES_LINKS, SitesShell } from "../sites/SitesShell";
+import { RatingLine, reviewRatingText } from "../ui/public/ListingResult";
 import { HumanCheck } from "../ui/public/HumanCheck";
+import { rememberView } from "../home/recent";
 import type { Route } from "./+types/p.$publicId";
 
 function unavailable(): never {
@@ -80,8 +91,32 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     ? await getSignedIn(request, context.security)
     : null;
   const sender = signedIn?.user.email ? { email: signedIn.user.email } : null;
+  // Reviews (B-23): read through RLS as the visitor. Signed out, the anonymous
+  // client sees only visible reviews; signed in, the account's client does.
+  const sort = parseReviewSort(new URL(request.url).searchParams.get("sort"));
+  const reviewClient =
+    signedIn?.supabase ?? createRequestSupabase(request, config).supabase;
+  const loaded = await listReviews(reviewClient, params.publicId, sort);
+  const reviews = loaded.ok ? sortReviews(loaded.value, sort) : null;
+  let eligibility: "write" | "message_first" | "sign_in" | "unavailable" =
+    "sign_in";
+  if (signedIn) {
+    const can = await canReview(signedIn.supabase, params.publicId);
+    eligibility = can.ok
+      ? can.value
+        ? "write"
+        : "message_first"
+      : "unavailable";
+  }
   return data(
     {
+      reviews,
+      sort,
+      eligibility,
+      aggregate: {
+        average: listing.rating_avg ?? null,
+        count: listing.rating_count ?? 0,
+      },
       listing,
       hours: opening,
       today: localClock(now).day,
@@ -160,6 +195,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 export const links: Route.LinksFunction = () => [
   ...SITES_LINKS,
   { rel: "stylesheet", href: gateCss },
+  { rel: "stylesheet", href: coverCss },
 ];
 
 /** The preview's listing view (app.js `listing()`), with the real listing. */
@@ -167,7 +203,16 @@ export default function ListingPage({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { listing, hours, today, status } = loaderData;
+  const {
+    listing,
+    hours,
+    today,
+    status,
+    reviews,
+    sort,
+    eligibility,
+    aggregate,
+  } = loaderData;
   const category = topCategoryOf(listing.category_slug);
   const mode =
     listing.mode === "fixed"
@@ -176,8 +221,14 @@ export default function ListingPage({
         ? "Workshop · also comes to you"
         : "Comes to you";
   const now = statusText(status);
+  const rating = reviewRatingText(listing);
   return (
     <SitesShell>
+      <RecordView
+        id={listing.public_id}
+        name={listing.display_name}
+        service={listing.service_name}
+      />
       <a className="back" href={category ? `/c/${category.slug}` : "/search"}>
         ← {category ? category.label : "Find a service"}
       </a>
@@ -186,7 +237,26 @@ export default function ListingPage({
         {listing.metro}
       </div>
       <h1 className="title">{listing.display_name}</h1>
+      {listing.cover_key ? (
+        <img
+          className="cover-photo"
+          src={`/media/${listing.cover_key}`}
+          alt={`Cover photo of ${listing.display_name}`}
+          data-cover
+        />
+      ) : null}
       <p className="lead">{listing.description}</p>
+      {rating && (
+        <p className="muted">
+          <RatingLine listing={listing} />
+          {listing.rating_count ? (
+            <>
+              {" · "}
+              <a href="#reviews">Read reviews</a>
+            </>
+          ) : null}
+        </p>
+      )}
       <div className="bar">
         {listing.verification_labels.map((label) => (
           <span key={label} className="tag green">
@@ -325,6 +395,22 @@ export default function ListingPage({
               Is this your business? Claim this listing
             </a>
           </p>
+          {reviews === null ? (
+            <section id="reviews" className="card" aria-labelledby="reviews-h">
+              <h2 id="reviews-h">Reviews</h2>
+              <p role="alert">We couldn&apos;t load the reviews just now.</p>
+            </section>
+          ) : (
+            <ReviewsSection
+              reviews={reviews}
+              csrf={loaderData.csrf}
+              aggregate={aggregate}
+              business={listing.display_name}
+              sort={sort}
+              pathname={`/p/${listing.public_id}`}
+              eligibility={eligibility}
+            />
+          )}
         </div>
         <aside className="card" id="enquiry" aria-labelledby="enquiry-h">
           <span className="eyebrow">Send a message</span>
@@ -556,4 +642,20 @@ function EnquiryForm({
       </button>
     </form>
   );
+}
+
+/** Notes this listing in "Recently viewed" (this browser only, C3). */
+function RecordView({
+  id,
+  name,
+  service,
+}: {
+  id: string;
+  name: string;
+  service: string;
+}) {
+  useEffect(() => {
+    rememberView({ id, name, service });
+  }, [id, name, service]);
+  return null;
 }

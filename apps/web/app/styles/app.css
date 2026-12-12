@@ -6,6 +6,8 @@
 @import "./studio.css";
 @import "./states.css";
 @import "./site.css";
+@import "./shell.css";
+@import "./auth.css";
 
 @layer base {
   html {

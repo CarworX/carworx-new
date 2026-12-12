@@ -1,3 +1,9 @@
+import { isHostedDiditSession } from "../identity/hosted-url";
+import {
+  MAX_UPLOAD_REQUEST,
+  PHOTO_TOO_LARGE,
+  uploadTooLarge,
+} from "../media/limits";
 import { COOKIE_PREFIX, isCompliantSetCookie, readCookies } from "./cookies";
 import { ConfigError, readServerConfig, type ServerConfig } from "./config";
 import { CSRF_FIELD, csrfTokenMatches, issueCsrfToken } from "./csrf";
@@ -24,11 +30,20 @@ import { CSRF_FIELD, csrfTokenMatches, issueCsrfToken } from "./csrf";
  */
 export const PRIVATE_NO_STORE = "private, no-store";
 export const MAX_FORM_BYTES = 64 * 1024;
+/**
+ * The one exception to MAX_FORM_BYTES: photo uploads (the cover photo, PR 3,
+ * and the profile photo, PR 6; D-098), multipart only, on these exact paths. 5 MB of file plus the
+ * normal form allowance (server/media/limits.ts). It must state its
+ * Content-Length, which is checked before any of the body is read. Origin
+ * and CSRF checks are unchanged.
+ */
+export const MAX_UPLOAD_BYTES = MAX_UPLOAD_REQUEST;
+const UPLOAD_PATHS = /^\/(?:provider\/setup\/cover\/start|account\/profile)$/;
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 const PERSONAL_PATHS = /^\/(?:auth|account|admin|org|provider|join)(?:[/.]|$)/;
 /** Personal URLs that carry a secret in the path: never sent as a referrer. */
-const TOKEN_PATHS = /^\/join\/[^/]+/;
+const TOKEN_PATHS = /^\/(?:join|account\/data)\/[^/]+/;
 
 export interface SecurityContext {
   /**
@@ -107,13 +122,21 @@ export async function checkMutation(
   ) {
     return { ok: false, reason: "content-type" };
   }
-  const length = Number(request.headers.get("Content-Length") ?? "0");
-  if (!Number.isFinite(length) || length > MAX_FORM_BYTES) {
+  const upload =
+    mediaType === "multipart/form-data" &&
+    UPLOAD_PATHS.test(new URL(request.url).pathname);
+  // An upload must say how big it is, and fit, before we read any of it.
+  if (upload && uploadTooLarge(request)) {
     return { ok: false, reason: "too-large" };
   }
-  // Read at most MAX_FORM_BYTES + 1, then stop: a body without Content-Length
+  const limit = upload ? MAX_UPLOAD_BYTES : MAX_FORM_BYTES;
+  const length = Number(request.headers.get("Content-Length") ?? "0");
+  if (!Number.isFinite(length) || length > limit) {
+    return { ok: false, reason: "too-large" };
+  }
+  // Read at most limit + 1, then stop: a body without Content-Length
   // (chunked) must not be buffered whole before the limit applies.
-  const body = await readBounded(request.clone().body, MAX_FORM_BYTES);
+  const body = await readBounded(request.clone().body, limit);
   if (body === null) return { ok: false, reason: "too-large" };
   let form: FormData;
   try {
@@ -132,6 +155,7 @@ export async function checkMutation(
 }
 
 function isAllowedRedirect(
+  request: Request,
   location: string,
   appOrigin: string,
   config: ServerConfig | undefined,
@@ -143,6 +167,13 @@ function isAllowedRedirect(
     return false;
   }
   if (url.origin === appOrigin) return true;
+  if (
+    config?.environment === "staging" &&
+    request.method === "POST" &&
+    /^\/fines(?:\/|$)/.test(new URL(request.url).pathname) &&
+    isHostedDiditSession(url)
+  )
+    return true;
   return (
     config !== undefined &&
     url.origin === config.supabaseUrl &&
@@ -179,7 +210,10 @@ export function finalizeResponse(
     return plain(500, "Internal error");
   }
   const location = headers.get("Location");
-  if (location !== null && !isAllowedRedirect(location, appOrigin, config)) {
+  if (
+    location !== null &&
+    !isAllowedRedirect(request, location, appOrigin, config)
+  ) {
     return plain(500, "Internal error");
   }
   const outgoing = new Response(response.body, {
@@ -208,7 +242,15 @@ export function finalizeResponse(
         ? "same-origin"
         : "strict-origin-when-cross-origin",
   );
-  headers.set("Cross-Origin-Opener-Policy", "same-origin");
+  const googlePage =
+    /^\/auth\/sign-(?:in|up)$/.test(path) &&
+    headers
+      .get("Content-Security-Policy")
+      ?.includes("https://accounts.google.com/gsi/client");
+  headers.set(
+    "Cross-Origin-Opener-Policy",
+    googlePage ? "same-origin-allow-popups" : "same-origin",
+  );
   if (!headers.has("Content-Security-Policy")) {
     headers.set(
       "Content-Security-Policy",
@@ -251,7 +293,15 @@ export async function withSecurityBoundary(
   }
   if (config !== undefined) {
     const check = await checkMutation(request, config);
-    if (!check.ok) return plain(403, "Forbidden");
+    if (!check.ok)
+      return check.reason === "too-large"
+        ? plain(
+            413,
+            UPLOAD_PATHS.test(new URL(request.url).pathname)
+              ? PHOTO_TOO_LARGE
+              : "That form is too large.",
+          )
+        : plain(403, "Forbidden");
   }
   const csrf = issueCsrfToken(request);
   const response = await handle(request, { config, csrfToken: csrf.token });
