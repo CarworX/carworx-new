@@ -16,11 +16,11 @@
 
 ## 1. About these terms
 
-These terms are an agreement between you and [CarworX legal name, OQ-L1] ("CarworX", "we"). By creating an account or applying to list a business, you accept them. You can browse without an account.
+These terms are an agreement between you and CarworX Technologies (Pty) Ltd ("CarworX", "we"). By creating an account or applying to list a business, you accept them. You can browse without an account.
 
 ## 2. Our details
 
-[Full legal name and legal status] · [physical address, also for legal service of documents] · [phone] · [email] · website carworx.app · [registration number and office bearers, once registered (D-049)]
+CarworX Technologies (Pty) Ltd, a private company · registration number 2026/988609/07 · [physical address, also for legal service of documents] · [phone] · [email] · website carworx.app · [directors (office bearers), from the CIPC registration certificate]
 
 *Basis: ECTA s43(1)(a), (b), (c), (f), (g). Applied cautiously; see OQ-L5.*
 

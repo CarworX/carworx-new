@@ -8,7 +8,7 @@
 
 | | |
 |---|---|
-| Responsible party | [CarworX: legal name and status, OQ-L1] |
+| Responsible party | CarworX Technologies (Pty) Ltd, a private company registered in South Africa, registration number 2026/988609/07 |
 | Address | [physical address, OQ-L2] |
 | Email | [privacy@ address, OQ-L2] |
 | Information Officer | [owner's name], registered with the Information Regulator on [date] |

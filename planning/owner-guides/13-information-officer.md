@@ -16,7 +16,7 @@ Sources, read 2026-11-10: the Regulator's [eServices Information Officers page](
 
 ## Before you start: one decision
 
-**Which organisation do you register? (OQ-L1)** The company isn't registered yet (D-049). Under POPIA a "private body" includes "a natural person who carries or has carried on any trade, business or profession" (POPIA s1). For that kind of body, the Information Officer is the natural person, or someone they authorise (Guidance Note, para 5.1). The portal form asks for the organisation's "registered name, registration number, type, and address".
+**Which organisation do you register? (OQ-L1, answered 2026-12-11)** Register the company: CarworX Technologies (Pty) Ltd, a private company, registration number 2026/988609/07 (CIPC, 11 December 2026). The portal form asks for the organisation's "registered name, registration number, type, and address". For a company, the head of the body is the Information Officer unless they authorise someone else (POPIA s1, "information officer"; Guidance Note, para 5.1).
 
 - **If the company is registered by then:** register the company, with yourself as Information Officer.
 - **If not:** pick the portal's organisation type that fits a business run by individuals, and use CarworX as the name. **If no type fits, stop and tell Claude** what types the form offers. Don't guess. You can update or re-register when the company exists. The portal has **Name Changes** and **Organisation Deregistration** for that.

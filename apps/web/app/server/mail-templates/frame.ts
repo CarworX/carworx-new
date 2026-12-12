@@ -12,10 +12,13 @@ import { esc } from "./format";
 
 export const SENDER = "no-reply@carworx.app";
 export const SUPPORT = "support@carworx.app";
-/** OQ-L2: the owner has not supplied these yet. */
+/**
+ * Registered with CIPC on 2026-12-11 (OQ-L1 answered). The address still
+ * waits on OQ-L2.
+ */
 export const LEGAL = {
-  name: "CarworX (Pty) Ltd",
-  registration: "[registration number, OQ-L2]",
+  name: "CarworX Technologies (Pty) Ltd",
+  registration: "Reg. no. 2026/988609/07",
   address: "[physical address, OQ-L2]",
 };
 
