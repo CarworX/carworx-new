@@ -48,4 +48,3 @@ Sources, read 2026-11-10: the Regulator's [eServices Information Officers page](
 4. **Information Officer details:** your full name, ID number, designation (for example "Founder"), appointment date (today) and contact details.
 5. **Deputy and Admin Officers (recommended):** add one cofounder as **Admin Officer**. The portal warns that "an organisation with only one registered user risks being locked out entirely". Adding them as **Deputy Information Officer** is optional for a private body. Note the Guidance Note says "only employee(s) of a body can be designated as a Deputy Information Officer" (para 7.2).
 6. **Review and submit.** The certificate is emailed to you. You can download it again under **My Organisations → Download Certificate**.
-
