@@ -12,7 +12,8 @@
 | Address | 7 Rossiter Street, Wellington, Western Cape, 7654 (registered office; also the postal address) |
 | Email | support@carworx.app |
 | Phone | +27 66 557 3945 |
-| Information Officer | [owner's name], registered with the Information Regulator on [date] |
+| Information Officer | Olanrewaju Oluwatomi Kutu, registered with the Information Regulator on 15 December 2026, registration number 2026-075104 |
+| Deputy Information Officer | Gerrard Toyin Olayemi Lewu, registered on the same date |
 
 *Basis: POPIA s18(1)(b) (name and address); s55(2) (officers act only after registration).*
 

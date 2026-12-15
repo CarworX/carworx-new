@@ -1,5 +1,7 @@
 # 13. Register as Information Officer with the Information Regulator
 
+> **Done 2026-12-15.** CarworX Technologies t/a CarworX is registered with the Information Regulator, registration number 2026-075104. Information Officer: Olanrewaju Oluwatomi Kutu. Deputy Information Officer: Gerrard Toyin Olayemi Lewu. Both appointed 2026-12-15. This replaces the plan below that the owner would be the Information Officer (D-043). The privacy notice, incident plan and G-PROD checklist (E9) carry these details.
+
 **Why:** you are CarworX's Information Officer (D-043). POPIA says officers "must take up their duties … only after the responsible party has registered them with the Regulator" (POPIA s55(2)). G-PROD requires it (PLAN §18). The Regulator's portal says: "Registration is not optional."
 
 **When:** before G-PROD. It doesn't depend on any code. Registering early is better, because the breach-report portal only works for registered officers (incident plan, step 4).
