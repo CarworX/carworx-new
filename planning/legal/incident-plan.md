@@ -6,8 +6,8 @@
 
 | Role | Who | Does |
 |---|---|---|
-| **Incident lead** | The owner, as Information Officer (D-043) | Decides, notifies the Regulator and the people affected, holds all production access |
-| **Deputy** | [a cofounder, if registered as Deputy Information Officer or Admin Officer, see guide 13] | Acts when the owner can't be reached |
+| **Incident lead** | Olanrewaju Kutu, Information Officer (registered with the Information Regulator 2026-12-15, registration number 2026-075104) | Decides, notifies the Regulator and the people affected |
+| **Deputy** | Gerrard Lewu, the owner, Deputy Information Officer (registered the same date) | Acts when the Information Officer can't be reached; holds all production access, so does steps 1 to 3 |
 | **Agents** (Claude, Codex) | Repository only | Read code and logs the owner shares, write fixes as PRs, draft notices. **No production access** (PLAN §12) |
 
 ## 2. What counts as an incident
@@ -32,8 +32,8 @@ discover ─► 1 contain ─► 2 log ─► 3 assess ─► 4 notify Regulator
 | 1. **Contain** | Revoke or rotate the exposed secret (section 5); take the affected route off by deploying the last good version; pause a listing | Owner | s19(1) |
 | 2. **Log** | Start an incident record: time found, who found it, what's affected. Keep it private; no secret values | Owner | s17 (documentation) |
 | 3. **Assess** | Which people, what data, from when to when, who accessed it if known | Owner, with agents on code and logs | s22(5) needs these facts |
-| 4. **Notify the Regulator** | On the **eServices portal**, *Services → Security Compromises → Submit New Report*. It's mandatory to use the portal since 1 April 2025. Report "as soon as reasonably practicable based on the information at hand", then update it | Owner (only registered officers can submit) | s22(1)(a), (2); Breach portal notice; Breach steps guide |
-| 5. **Notify people** | **In writing**, by email to their last known address, and on the website if many are affected. Keep the website notice up for 30–90 days | Owner; agents draft | s22(1)(b), (4)(b), (c); fact sheet "Thirty to ninety days is a general rule of thumb" |
+| 4. **Notify the Regulator** | On the **eServices portal**, *Services → Security Compromises → Submit New Report*. It's mandatory to use the portal since 1 April 2025. Report "as soon as reasonably practicable based on the information at hand", then update it | Information Officer, or the Deputy if they can't be reached (only registered officers can submit) | s22(1)(a), (2); Breach portal notice; Breach steps guide |
+| 5. **Notify people** | **In writing**, by email to their last known address, and on the website if many are affected. Keep the website notice up for 30–90 days | Information Officer; agents draft | s22(1)(b), (4)(b), (c); fact sheet "Thirty to ninety days is a general rule of thumb" |
 | 6. **Fix** | A reviewed PR; exact-head CI; owner-run release | Agents, owner | — |
 | 7. **Review** | Within 2 weeks: what failed, what changes, update this plan | Owner, agents | s19(2)(d): safeguards "continually updated" |
 
@@ -52,7 +52,7 @@ discover ─► 1 contain ─► 2 log ─► 3 assess ─► 4 notify Regulator
 > **What we've done:** [steps taken].
 > **What you can do:** [for example: change your password; watch for emails pretending to be us; if you're a mobile provider, consider changing your base point].
 > [If known: who accessed it.]
-> Questions: [privacy@ address]. You can also complain to the Information Regulator (inforegulator.org.za).
+> Questions: support@carworx.app. You can also complain to the Information Regulator (inforegulator.org.za).
 
 *Basis: s22(5)(a)–(d): consequences, measures taken, recommended steps, and "if known … the identity of the unauthorised person".*
 

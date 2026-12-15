@@ -39,12 +39,14 @@ describe("every template, with synthetic data", () => {
       );
       expect(r.html).not.toMatch(/\.svg|width="1" height="1"|http:\/\//);
       expect(r.html).not.toMatch(/<script|javascript:/i);
-      // Footer: sender, replies, legal placeholders, privacy.
+      // Footer: sender, replies, company name, number and registered
+      // office, privacy.
       for (const s of [
         "no-reply@carworx.app",
         "support@carworx.app",
-        "CarworX (Pty) Ltd",
-        "OQ-L2",
+        "CarworX Technologies (Pty) Ltd",
+        "Reg. no. 2026/988609/07",
+        "7 Rossiter Street, Wellington, Western Cape, 7654",
         `${SAMPLE_ORIGIN}/privacy`,
       ])
         expect(r.html).toContain(s);

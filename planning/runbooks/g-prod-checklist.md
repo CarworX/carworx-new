@@ -12,9 +12,9 @@
 
 | | Count |
 |---|---|
-| ✅ Done | 0 |
+| ✅ Done | 1 |
 | 🟡 Drafted | 14 |
-| 🔴 Open | 11 |
+| 🔴 Open | 10 |
 | ⛔ Blocked | 6 |
 | **Total** | **31** |
 
@@ -70,7 +70,7 @@ legal approved ─► IO registered ─► D-060 checks ─► repo gaps fixed �
 | E6 | Probing residual risk accepted in writing | PLAN §6.2 | Claude assesses, owner accepts | Signed acceptance in `probing-risk.md` | 🟡 #58 |
 | E7 | Provider onboarding shows the probing notice (M1) and records that it was shown | PLAN §6.2 | Bundle A | Merged PR plus a test | 🟡 Onboarding shows the probing notice and stores `probing_notice_ack_at` and its version (#84); the dedicated test is still to add |
 | E8 | Incident plan approved and the tabletop drill done | PLAN §9.4 | Claude drafts, owner approves and drills | Signed plan; drill timings recorded here | 🟡 #58 |
-| E9 | Information Officer registered with the Information Regulator | D-043, PLAN §18 | Owner ([guide 13](../owner-guides/13-information-officer.md)) | Registration date and certificate number | 🔴 Waits on OQ-L1 |
+| E9 | Information Officer registered with the Information Regulator | D-043, D-100, PLAN §18 | Owner ([guide 13](../owner-guides/13-information-officer.md)) | Registration date and certificate number | ✅ Registered 2026-12-15, registration number 2026-075104. Information Officer Olanrewaju Kutu, Deputy Gerrard Lewu |
 | E10 | Codex's independent cross-check of E1–E8 (D-045) | D-045 | Codex | `REVIEW:` record on the legal PR | 🔴 Codex unavailable (D-080) |
 
 ## F. Owner design checks (D-060, guide 9)
