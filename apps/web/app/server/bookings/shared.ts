@@ -13,6 +13,8 @@ export type BookingProblem =
   | "not_allowed"
   | "not_found"
   | "offer_unavailable"
+  | "mobile_quote_unavailable"
+  | "refund_already_requested"
   | "too_soon"
   | "capacity_full"
   | "outside_hours"
@@ -33,6 +35,10 @@ export const BOOKING_PROBLEM_TEXT: Record<BookingProblem, string> = {
   not_allowed: "You can't do that.",
   not_found: "We couldn't find that.",
   offer_unavailable: "This service can't be booked right now.",
+  mobile_quote_unavailable:
+    "Mobile quotes are unavailable online. Send an enquiry to the business.",
+  refund_already_requested:
+    "A refund has already been requested for this payment.",
   too_soon:
     "That time is too soon. The business needs time to accept and you need time to pay. Pick a later time.",
   capacity_full: "That time has just been taken. Pick another time.",

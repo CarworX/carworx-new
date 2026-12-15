@@ -239,7 +239,15 @@ export default function Book({ loaderData, actionData }: Route.ComponentProps) {
           </ul>
         </section>
 
-        {offer?.pricing === "quote" ? (
+        {offer?.pricing === "quote" && offer.listing_mode === "mobile" ? (
+          <StatusNote title="Mobile quotes are unavailable online">
+            <ButtonLink href={`/p/${listingId}#enquiry`}>
+              Send an enquiry
+            </ButtonLink>
+          </StatusNote>
+        ) : null}
+
+        {offer?.pricing === "quote" && offer.listing_mode !== "mobile" ? (
           <Form method="post" className="grid gap-3">
             <h2 className="type-label">2. Describe the work</h2>
             <CsrfField token={csrf} />
@@ -260,8 +268,9 @@ export default function Book({ loaderData, actionData }: Route.ComponentProps) {
               />
             </div>
             <p className="type-caption">
-              The business sends a quote with a price. You approve that exact
-              quote before anything is booked or paid.
+              {offer.listing_mode === "both"
+                ? "This quote is for work at the business location."
+                : "The business sends a quote with a price before you book or pay."}
             </p>
             <div>
               <Button type="submit" variant="primary">

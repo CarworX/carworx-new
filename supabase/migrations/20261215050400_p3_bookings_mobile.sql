@@ -47,7 +47,7 @@ create table public.booking_assignments (
   booking_id uuid not null references public.bookings(id) on delete cascade,
   membership_id uuid not null references public.memberships(id) on delete cascade,
   organisation_id uuid not null,
-  assigned_by uuid not null references auth.users(id),
+  assigned_by uuid references auth.users(id) on delete set null,
   assigned_at timestamptz not null default now(),
   primary key (booking_id, membership_id)
 );

@@ -16,7 +16,7 @@ create table private.payment_accounts(
 );
 create table private.payment_attempts(
  id uuid primary key default gen_random_uuid(), hold_id uuid not null unique,
- booking_id uuid not null, customer_id uuid not null references auth.users(id),
+ booking_id uuid not null, customer_id uuid references auth.users(id) on delete set null,
  organisation_id uuid not null references public.organisations(id),
  quote_version_id uuid, amount_minor bigint not null check(amount_minor between 1 and 9007199254740991),
  currency text not null default 'ZAR' check(currency='ZAR'), mode text not null default 'test' check(mode='test'),
@@ -98,7 +98,7 @@ begin
     values(p_hold,s.booking_id,p_customer,s.organisation_id,s.quote_version_id,s.amount_minor,s.currency,v_code,s.expires_at)
     returning * into a;
  end if;
- if a.customer_id<>p_customer or a.amount_minor<>s.amount_minor or a.currency<>s.currency
+ if a.customer_id is distinct from p_customer or a.amount_minor<>s.amount_minor or a.currency<>s.currency
    or a.quote_version_id is distinct from s.quote_version_id then raise exception 'payment_snapshot_changed' using errcode='P0001'; end if;
  if a.state='initialising' and a.lease_until<=clock_timestamp() then
    update private.payment_attempts set state='reconcile',lease_until=null where id=a.id returning * into a;
@@ -164,20 +164,32 @@ begin
  insert into private.payment_event(booking_id,kind) values(a.booking_id,case when p_outcome='hold_expired' then 'paid_after_expiry' else 'paid' end);
  update private.payment_inbox set state='applied',applied_at=clock_timestamp() where event_key=p_key;
 end $$;
+-- Hold the paid attempt's row lock until the caller reserves the refund.
+create function private.refundable_minor(p_booking uuid)
+returns bigint language plpgsql security definer set search_path='' as $$
+declare a private.payment_attempts; v_reserved bigint;
+begin
+ select * into a from private.payment_attempts where booking_id=p_booking and state='paid'
+ order by created_at,id limit 1 for update;
+ if not found then raise exception 'payment_not_paid' using errcode='P0001'; end if;
+ select coalesce(sum(amount_minor),0) into v_reserved from private.payment_refunds
+  where attempt_id=a.id and state<>'failed';
+ return greatest(0,a.amount_minor-v_reserved);
+end $$;
+revoke all on function private.refundable_minor(uuid) from public,anon,authenticated,service_role;
+
 create function private.request_refund(p_booking uuid,p_amount_minor bigint,p_reason text,p_actor text)
 returns uuid language plpgsql security definer set search_path='' as $$
-declare a private.payment_attempts; r private.payment_refunds; v_reserved bigint;
+declare a private.payment_attempts; r private.payment_refunds;
 begin
- select * into a from private.payment_attempts where booking_id=p_booking and state='paid' order by created_at limit 1 for update;
+ select * into a from private.payment_attempts where booking_id=p_booking and state='paid' order by created_at,id limit 1 for update;
  if not found then raise exception 'payment_not_paid' using errcode='P0001'; end if;
  select * into r from private.payment_refunds where attempt_id=a.id and actor=p_actor;
  if found then
   if r.amount_minor<>p_amount_minor or r.reason<>p_reason then raise exception 'refund_key_conflict' using errcode='P0001'; end if;
   return r.id;
  end if;
- select coalesce(sum(amount_minor),0) into v_reserved from private.payment_refunds
-  where attempt_id=a.id and state not in('failed');
- if p_amount_minor is null or p_amount_minor<=0 or p_amount_minor>a.amount_minor-v_reserved then
+ if p_amount_minor is null or p_amount_minor<=0 or p_amount_minor>private.refundable_minor(p_booking) then
   raise exception 'refund_amount_invalid' using errcode='P0001'; end if;
  insert into private.payment_refunds(attempt_id,amount_minor,reason,actor)
  values(a.id,p_amount_minor,p_reason,p_actor) returning * into r;

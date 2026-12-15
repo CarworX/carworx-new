@@ -90,7 +90,7 @@ begin
    select id,customer_id,organisation_id,state into b from public.bookings where id=e.booking_id;
    if found and e.occurred_at>now()-interval '24 hours' then
     expiry:=e.occurred_at+interval '24 hours';
-    for target in select b.customer_id as user_id union
+    for target in select b.customer_id as user_id where b.customer_id is not null union
      select user_id from public.memberships where organisation_id=b.organisation_id and status='active' and role in('owner','manager') loop
      insert into private.booking_notifications(logical_key,booking_id,recipient_id,expected_state,expires_at)
      values('p3/'||src||'/'||e.id||'/'||target.user_id,b.id,target.user_id,b.state,expiry) on conflict do nothing;

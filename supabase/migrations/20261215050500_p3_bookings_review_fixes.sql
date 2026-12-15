@@ -119,6 +119,9 @@ begin
       when b.state = 'paid_after_expiry' then b.amount_minor
       else 0 end;
   end if;
+  if v_refund > 0 and to_regprocedure('private.refundable_minor(uuid)') is not null then
+    execute 'select private.refundable_minor($1)' into v_refund using b.id;
+  end if;
   update public.bookings set state = 'cancelled', cancelled_at = now(), cancelled_by = v_actor, updated_at = now()
   where id = b.id;
   perform private.booking_log(b.id, 'cancelled', jsonb_build_object('by', v_actor, 'refund_minor', v_refund));

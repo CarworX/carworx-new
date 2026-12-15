@@ -368,3 +368,9 @@ Owner requested page-by-page plans for business setup, staff, accounts and admin
 - 2026-11-24 16:24 UTC — Codex: implemented D-098 account notification settings, own-row RLS and recipient-scoped optional queueing. Added Worker, pgTAP and mail tests. Hosted acceptance and design comparisons remain open. Agent: codex
 
 - 2026-12-12 UTC, Codex, PR #102. Integrated main 7559620 into Phase 3, ordered the Phase 3 migration chain after customer_home_search, and consolidated booking reviews into directory reviews. Local backup coverage and environment contract checks passed (24 tests). GitHub CI and the exact-head Claude staging review are tracked on #102.
+
+## 2026-12-15 04:28 UTC — Codex Phase 3 review fixes and staging RLS ACL
+
+- #202 merged at `2a8ee23`. Staging's migration ledger recorded the merged `revoke_auto_rls_execute` SQL at `20261215042332`. Client EXECUTE is revoked, service_role EXECUTE is retained, and `ensure_rls` remains enabled. Security advisors 0028 and 0029 cleared.
+- #102 detaches Phase 3 account references and removes booking notes and addresses at account purge, serializes the late-payment choices, limits eligible cancellation refunds to the unreserved balance, and blocks mobile-only quote bookings. The 15 pending migrations now sort after the staging ledger version. The booking pgTAP suite covers the four findings.
+- #201 review requested changes to guide 13 at `f9e4f49`. D-043 needs a superseding decision for the registered roles. [Review](https://github.com/CarworX/carworx-new/pull/201#pullrequestreview-6344422836)

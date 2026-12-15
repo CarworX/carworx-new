@@ -170,7 +170,18 @@ begin
   select * into b from public.bookings where id = p_booking for update;
   if not found or b.state <> 'paid_after_expiry' then raise exception 'wrong_state' using errcode = 'P0001'; end if;
   -- Called by the customer (app) or by the money lane (booking_contract).
-  if auth.uid() is not null and auth.uid() <> b.customer_id then raise exception 'not_allowed' using errcode = '42501'; end if;
+  if b.customer_id is null or (auth.uid() is not null and auth.uid() is distinct from b.customer_id) then
+    raise exception 'not_allowed' using errcode = '42501';
+  end if;
+  -- The booking lock also serializes the customer's refund choice. Lock paid
+  -- attempts before checking refund reservations made by operations.
+  perform from private.payment_attempts where booking_id = b.id and state = 'paid'
+    order by id for update;
+  if exists (
+    select from private.payment_refunds r
+    join private.payment_attempts a on a.id = r.attempt_id
+    where a.booking_id = b.id and r.state <> 'failed'
+  ) then raise exception 'refund_already_requested' using errcode = 'P0001'; end if;
   v_new := tstzrange(p_starts_at, p_starts_at + (upper(b.during) - lower(b.during)), '[)');
   if not exists (select 1 from public.resources r join public.service_offers so on so.id = b.offer_id
                  where r.id = p_resource and r.organisation_id = b.organisation_id and r.kind = so.resource_kind) then

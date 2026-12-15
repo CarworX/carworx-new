@@ -69,3 +69,36 @@ begin
   returning page into v_page;
   return v_page;
 end $$;
+
+-- Keep the directory account purge compatible with Phase 3 retention.
+create or replace function private.finalize_account_deletion(p_user uuid) returns boolean
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if p_user is null then perform private.bad_input(); end if;
+  perform from private.account_closures c
+    where c.user_id = p_user and c.delete_after <= now() and c.claimed_at is not null for update;
+  if not found then return false; end if;
+  update public.enquiries set sender_name = 'Deleted account',
+    sender_email = 'deleted-account@carworx.invalid', sender_user_id = null
+    where sender_user_id = p_user;
+  -- Their export files go to the R2 deletion queue before the rows cascade.
+  insert into private.media_deletions(object_key, reason)
+    select d.object_key, 'export_expired' from private.data_exports d where d.user_id = p_user
+    on conflict (object_key) do nothing;
+  -- Invites they made or used would block the delete (no-action foreign keys).
+  delete from public.invites where created_by = p_user or used_by = p_user;
+  -- Queue provider erasure before the local identity rows cascade. Payments
+  -- keep their receipts and lose their account link through their own FK.
+  insert into private.didit_session_deletions(provider_session_id)
+    select i.provider_session_id from private.identity_checks i where i.user_id = p_user
+    on conflict (provider_session_id) do nothing;
+  -- Remove customer-entered contact details and location. The nullable
+  -- Phase 3 FKs detach account IDs while preserving operational and money rows.
+  delete from private.booking_addresses a using public.bookings b
+    where a.booking_id = b.id and b.customer_id = p_user;
+  update public.bookings set customer_note = null, suburb = null, distance_km = null
+    where customer_id = p_user;
+  update public.quotes set customer_note = null where customer_id = p_user;
+  delete from auth.users where id = p_user;
+  return true;
+end $$;

@@ -103,10 +103,13 @@ create function public.refund_late_payment(p_booking uuid) returns uuid
 language plpgsql security definer set search_path='' as $$
 declare a private.payment_attempts;
 begin
+ -- The rebooking and cancellation paths lock the booking first as well.
+ perform from public.bookings where id=p_booking and customer_id=auth.uid()
+  and state='paid_after_expiry' for update;
+ if not found then raise exception 'not_allowed' using errcode='42501'; end if;
  select * into a from private.payment_attempts where booking_id=p_booking and customer_id=auth.uid() and state='paid'
- order by created_at limit 1 for update;
+ order by created_at,id limit 1 for update;
  if not found or not exists(select from private.payment_cases where attempt_id=a.id and kind='late_payment' and status='open')
- or not exists(select from public.bookings where id=p_booking and state='paid_after_expiry')
  then raise exception 'not_allowed' using errcode='42501'; end if;
  return private.request_refund(p_booking,a.amount_minor,'Late payment refund','late:'||p_booking::text);
 end $$;

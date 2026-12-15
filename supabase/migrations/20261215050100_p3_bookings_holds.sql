@@ -8,7 +8,7 @@ create table public.bookings (
   id uuid primary key default gen_random_uuid(),
   public_id uuid not null unique default gen_random_uuid(),
   organisation_id uuid not null references public.organisations(id),
-  customer_id uuid not null references auth.users(id),
+  customer_id uuid references auth.users(id) on delete set null,
   offer_id uuid not null references public.service_offers(id),
   -- Requested interval, including the offer's buffer (and travel, C5).
   during tstzrange not null check (not isempty(during) and lower_inc(during) and not upper_inc(during)),

@@ -50,7 +50,7 @@ interface Booking {
   quote_version_id: string | null;
   customer_note: string | null;
   cancelled_by: string | null;
-  customer_id: string;
+  customer_id: string | null;
 }
 interface Slot {
   resource_id: string;

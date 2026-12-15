@@ -12,7 +12,7 @@ create table public.quotes (
   id uuid primary key default gen_random_uuid(),
   public_id uuid not null unique default gen_random_uuid(),
   organisation_id uuid not null references public.organisations(id),
-  customer_id uuid not null references auth.users(id),
+  customer_id uuid references auth.users(id) on delete set null,
   offer_id uuid not null references public.service_offers(id),
   -- Set for a change quote: extra work on an already-paid booking.
   parent_booking_id uuid references public.bookings(id),
@@ -39,7 +39,7 @@ create table public.quote_versions (
   valid_until timestamptz not null,
   note text check (note is null or length(note) <= 1000),
   state text not null default 'issued' check (state in ('issued','superseded','approved','paid','expired')),
-  issued_by uuid not null references auth.users(id),
+  issued_by uuid references auth.users(id) on delete set null,
   issued_at timestamptz not null default now(),
   approved_at timestamptz,
   unique (quote_id, version),
@@ -56,8 +56,9 @@ create function private.quote_version_guard() returns trigger
 language plpgsql set search_path = '' as $$
 begin
   if tg_op = 'DELETE' then raise exception 'immutable' using errcode = 'P0001'; end if;
-  if (new.lines, new.total_minor, new.currency, new.duration_minutes, new.valid_until, new.note, new.version, new.quote_id, new.issued_by, new.issued_at)
-     is distinct from (old.lines, old.total_minor, old.currency, old.duration_minutes, old.valid_until, old.note, old.version, old.quote_id, old.issued_by, old.issued_at) then
+  if (new.lines, new.total_minor, new.currency, new.duration_minutes, new.valid_until, new.note, new.version, new.quote_id, new.issued_at)
+     is distinct from (old.lines, old.total_minor, old.currency, old.duration_minutes, old.valid_until, old.note, old.version, old.quote_id, old.issued_at)
+     or (new.issued_by is not null and new.issued_by is distinct from old.issued_by) then
     raise exception 'immutable' using errcode = 'P0001';
   end if;
   if old.state = 'paid' and new.state <> 'paid' then raise exception 'immutable' using errcode = 'P0001'; end if;
@@ -76,10 +77,11 @@ language plpgsql volatile security definer set search_path = '' as $$
 declare o record; v_id uuid;
 begin
   if auth.uid() is null then raise exception 'not_allowed' using errcode = '42501'; end if;
-  select so.* into o from public.service_offers so
+  select so.*, l.mode as listing_mode into o from public.service_offers so
     join public.listings l on l.public_id = so.listing_public_id and l.status = 'live'
   where so.id = p_offer and so.active and so.pricing = 'quote';
   if not found then raise exception 'offer_unavailable' using errcode = 'P0001'; end if;
+  if o.listing_mode = 'mobile' then raise exception 'mobile_quote_unavailable' using errcode = 'P0001'; end if;
   if p_diagnostic_booking is not null and not exists (
     select 1 from public.bookings where id = p_diagnostic_booking and customer_id = auth.uid() and organisation_id = o.organisation_id
   ) then raise exception 'not_found' using errcode = 'P0001'; end if;
@@ -141,7 +143,7 @@ begin
   select * into v from public.quote_versions where id = p_version for update;
   if not found then raise exception 'not_found' using errcode = 'P0001'; end if;
   select * into q from public.quotes where id = v.quote_id for update;
-  if q.customer_id is distinct from auth.uid() then raise exception 'not_allowed' using errcode = '42501'; end if;
+  if q.customer_id is null or q.customer_id is distinct from auth.uid() then raise exception 'not_allowed' using errcode = '42501'; end if;
   if v.state <> 'issued' then raise exception 'version_not_current' using errcode = 'P0001'; end if;
   if v.valid_until <= now() then
     update public.quote_versions set state = 'expired' where id = v.id;
@@ -152,6 +154,11 @@ begin
   end if;
   select * into o from public.service_offers where id = q.offer_id;
   if q.parent_booking_id is null then
+    -- The quote flow creates a workshop booking. Recheck the current listing
+    -- mode in case it changed after the quote was requested.
+    if exists (
+      select 1 from public.listings l where l.public_id = o.listing_public_id and l.mode = 'mobile'
+    ) then raise exception 'mobile_quote_unavailable' using errcode = 'P0001'; end if;
     if p_starts_at is null or p_starts_at < now() + interval '15 minutes' then
       raise exception 'too_soon' using errcode = 'P0001';
     end if;
@@ -241,7 +248,7 @@ declare q record;
 begin
   select * into q from public.quotes where id = p_quote for update;
   if not found then raise exception 'not_found' using errcode = 'P0001'; end if;
-  if q.customer_id is distinct from auth.uid() then
+  if q.customer_id is null or q.customer_id is distinct from auth.uid() then
     perform private.require_org_manager(q.organisation_id);
     update public.quotes set state = 'withdrawn', updated_at = now() where id = q.id and state in ('requested','quoted');
   else

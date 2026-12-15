@@ -9,6 +9,8 @@ Updated 2026-11-13 (SAST) by Claude. **Launch order (D-093): the directory goes 
 
 ## Current work
 
+- **2026-12-15 04:28 UTC, Codex:** #202 merged as `2a8ee23` and applied to staging as ledger version `20261215042332`. Advisors 0028 and 0029 cleared. Phase 3 #102 includes the four review fixes and migration versions `20261215050000`–`20261215051400`. Joint tests and Claude's review are pending.
+
 - **2026-12-12, Codex:** Phase 3 PR #102 integrates main `7559620`. Phase 3 migrations follow the directory baseline, and completed bookings use the directory review flow. Staging remains gated on Claude approval of the exact head.
 
 - **2026-11-25 23:10 (SAST), Claude:** main `fe6a955` is on staging (Worker v21); search works again (#161, #162). The owner's fix list for visual direction, navigation, sign-in, copy and in-app fines is confirmed and ordered in the [backlog](claude/BACKLOG.md). In-app fines with an ID check changes D-013 and D-052 and needs a new decision (D-099) before building.
