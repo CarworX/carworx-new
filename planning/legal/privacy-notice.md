@@ -8,10 +8,12 @@
 
 | | |
 |---|---|
-| Responsible party | [CarworX: legal name and status, OQ-L1] |
-| Address | [physical address, OQ-L2] |
-| Email | [privacy@ address, OQ-L2] |
-| Information Officer | [owner's name], registered with the Information Regulator on [date] |
+| Responsible party | CarworX Technologies (Pty) Ltd, a private company registered in South Africa, registration number 2026/988609/07 |
+| Address | 7 Rossiter Street, Wellington, Western Cape, 7654 (registered office; also the postal address) |
+| Email | support@carworx.app |
+| Phone | +27 66 557 3945 |
+| Information Officer | Olanrewaju Oluwatomi Kutu, registered with the Information Regulator on 15 December 2026, registration number 2026-075104 |
+| Deputy Information Officer | Gerrard Toyin Olayemi Lewu, registered on the same date |
 
 *Basis: POPIA s18(1)(b) (name and address); s55(2) (officers act only after registration).*
 
@@ -107,9 +109,9 @@ You can:
 - withdraw consent you gave, without affecting earlier processing;
 - complain to the Information Regulator.
 
-**How to ask.** It's free. Use whichever is easiest for you: email [privacy@ address], post or hand delivery to [address], or [WhatsApp or SMS number]. You can use the Regulator's Form 1 (objection) or Form 2 (correction or deletion), or just tell us in your own words. If you ask by phone, we record the call and give you the recording or a transcript on request, free. We'll ask for proof of identity before releasing anything, and we aim to tell you **in writing within 30 days** of your request what we did about a correction or deletion request.
+**How to ask.** It's free. Use whichever is easiest for you: email support@carworx.app, post or hand delivery to 7 Rossiter Street, Wellington, Western Cape, 7654, or phone +27 66 557 3945. You can use the Regulator's Form 1 (objection) or Form 2 (correction or deletion), or just tell us in your own words. If you ask by phone, we record the call and give you the recording or a transcript on request, free. We'll ask for proof of identity before releasing anything, and we aim to tell you **in writing within 30 days** of your request what we did about a correction or deletion request.
 
-*Basis: POPIA s5 (rights); s11(2)(b), (3), (4) (withdrawal and objection); s23(1) (access, "free of charge" confirmation, "adequate proof of identity"); s24 (correction and deletion); s18(1)(h)(iii)–(v). Regulations (as amended 2025): reg 2.1–2.3 (objections free, on a form "substantially similar to Form 1", "by hand, fax, post, email, SMS, or WhatsApp and or in any manner expedient"); reg 2.5 and 3.5 (telephone requests "electronically recorded" and made available, including a transcription); reg 3.2–3.4 (correction or deletion free, Form 2); reg 3.6 (the responsible party must "within thirty (30) days of receipt of the outcome of the request" notify the data subject in writing of the action taken). The regulation counts from the *outcome*, not the request, so "within 30 days of your request" above is CarworX's own **service commitment**, stricter than the regulation, not a quote of it. The channels in brackets wait on OQ-L2.*
+*Basis: POPIA s5 (rights); s11(2)(b), (3), (4) (withdrawal and objection); s23(1) (access, "free of charge" confirmation, "adequate proof of identity"); s24 (correction and deletion); s18(1)(h)(iii)–(v). Regulations (as amended 2025): reg 2.1–2.3 (objections free, on a form "substantially similar to Form 1", "by hand, fax, post, email, SMS, or WhatsApp and or in any manner expedient"); reg 2.5 and 3.5 (telephone requests "electronically recorded" and made available, including a transcription); reg 3.2–3.4 (correction or deletion free, Form 2); reg 3.6 (the responsible party must "within thirty (30) days of receipt of the outcome of the request" notify the data subject in writing of the action taken). The regulation counts from the *outcome*, not the request, so "within 30 days of your request" above is CarworX's own **service commitment**, stricter than the regulation, not a quote of it. The channels come from OQ-L2, answered 2026-12-12.*
 
 ## 10. The Information Regulator
 
