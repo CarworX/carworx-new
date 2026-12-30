@@ -188,7 +188,7 @@ export function ReviewItem({
               : ""}
           </small>
         </div>
-        <Stars rating={review.rating} />
+        <RatedStars rating={review.rating} />
       </header>
       <p>{review.body}</p>
       {review.reply ? (

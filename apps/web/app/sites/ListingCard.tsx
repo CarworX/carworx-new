@@ -183,21 +183,22 @@ export function illustrationFor(categorySlug: string): string | null {
 export function ListingCard({
   listing,
   matched = false,
-  hours = [],
+  hours,
   now = new Date(),
 }: {
   listing: ListingSummary;
   matched?: boolean;
-  /** The listing's opening hours when the read has them; none yet in search results. */
-  hours?: readonly HoursRow[];
+  /** Opening hours; [] is "not listed", absent means unknown (no status). */
+  hours?: readonly HoursRow[] | undefined;
+  /** Pass the loader's time so server and browser render the same status. */
   now?: Date;
 }) {
   const illustration = illustrationFor(listing.category_slug);
   const tint = tintFor(listing.public_id);
   const rating = reviewRatingText(listing);
-  const status = cardStatus(hours, now);
+  const status = hours ? cardStatus(hours, now) : null;
   const day = localClock(now).day;
-  const extra = hoursChip(hours);
+  const extra = hours ? hoursChip(hours) : null;
   const distance = distanceText(listing);
   const checks = listing.verification_labels;
   // The same rules as whereText: a mobile provider never gets a distance, and
@@ -240,9 +241,11 @@ export function ListingCard({
               </span>
             </>
           )}
-          <span className="status-on-photo">
-            <StatusPill status={status} day={day} />
-          </span>
+          {status ? (
+            <span className="status-on-photo">
+              <StatusPill status={status} day={day} />
+            </span>
+          ) : null}
         </span>
         <span className="body">
           <span className="nm">

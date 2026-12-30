@@ -21,6 +21,7 @@ import { SiteHeader } from "../ui/site/SiteHeader";
 import { UseMyLocation } from "../sites/UseMyLocation";
 import { LocationPicker } from "../sites/LocationPicker";
 import { SERVICES } from "../ui/services";
+import { cardHours } from "../server/catalogue/card-hours";
 import { ListingCard } from "../sites/ListingCard";
 import coverCss from "../sites/cover.css?url";
 import panelCss from "../home/for-businesses.css?url";
@@ -73,9 +74,20 @@ export const meta: Route.MetaFunction = () => [
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const config = context.security.config;
-  const catalogue: HomeCatalogue | null = config
+  const found: HomeCatalogue | null = config
     ? await homeCatalogue(config)
     : null;
+  const hours = await cardHours(
+    context.cloudflare.env,
+    found?.listings.map((l) => l.public_id) ?? [],
+  );
+  const catalogue: HomeCatalogue | null = found && {
+    ...found,
+    listings: found.listings.map((l) => ({
+      ...l,
+      hours: hours.get(l.public_id),
+    })),
+  };
   // Signed in, the page carries the visitor's first name: never shared-cached.
   const viewer = await readViewer(request, config).catch(() => null);
   // Signed in with pending account terms: the consent page comes first (B-10 2b).
@@ -85,7 +97,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   )
     throwRedirect(`${TERMS_PATH}?returnTo=%2F`);
   return data(
-    { catalogue, viewer },
+    { catalogue, viewer, now: new Date().toISOString() },
     {
       headers: {
         // Public catalogue data only, nothing personal: browsers may keep it
@@ -120,6 +132,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       <CustomerHome
         firstName={loaderData.viewer.firstName}
         listings={catalogue?.listings ?? []}
+        now={new Date(loaderData.now)}
       />
     );
   }
@@ -176,7 +189,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             </div>
           </section>
           <Categories catalogue={catalogue} />
-          <Businesses catalogue={catalogue} />
+          <Businesses now={new Date(loaderData.now)} catalogue={catalogue} />
           <HowItWorks />
           <FinesBand />
           <ForBusinesses />
@@ -305,7 +318,13 @@ function matches(l: PublicListing, f: Filter) {
   return topCategoryOf(l.category_slug)?.key === f;
 }
 
-function Businesses({ catalogue }: { catalogue: HomeCatalogue | null }) {
+function Businesses({
+  catalogue,
+  now,
+}: {
+  catalogue: HomeCatalogue | null;
+  now: Date;
+}) {
   const [filter, setFilter] = useState<Filter>("all");
   const shown = (catalogue?.listings ?? []).filter((l) => matches(l, filter));
   return (
@@ -354,7 +373,12 @@ function Businesses({ catalogue }: { catalogue: HomeCatalogue | null }) {
           <>
             <div className="cx-lgrid">
               {shown.map((l) => (
-                <ListingCard key={l.public_id} listing={l} />
+                <ListingCard
+                  key={l.public_id}
+                  listing={l}
+                  hours={l.hours}
+                  now={now}
+                />
               ))}
             </div>
             {filter !== "all" ? (

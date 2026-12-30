@@ -19,7 +19,9 @@ export async function cataloguePage(request: Request, bindings: unknown) {
   const connection = env.CATALOGUE_DB?.connectionString;
   const search =
     typeof connection === "string" && connection.length > 0
-      ? (await import("./db")).createCatalogueSearch(connection)
+      ? (await import("./db")).createCatalogueSearch(connection, {
+          withHours: true,
+        })
       : undefined;
   return buildSearchPage(request, {
     cursorKey: env.SEARCH_CURSOR_KEY,

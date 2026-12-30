@@ -110,7 +110,12 @@ export function CustomerHome({
             </div>
             <div className="cx-rail">
               {nearby.map((l) => (
-                <ListingCard key={l.public_id} listing={l} />
+                <ListingCard
+                  key={l.public_id}
+                  listing={l}
+                  hours={l.hours}
+                  now={now}
+                />
               ))}
             </div>
           </section>
@@ -128,7 +133,12 @@ export function CustomerHome({
             </div>
             <div className="cx-rail">
               {mobile.map((l) => (
-                <ListingCard key={l.public_id} listing={l} />
+                <ListingCard
+                  key={l.public_id}
+                  listing={l}
+                  hours={l.hours}
+                  now={now}
+                />
               ))}
             </div>
           </section>

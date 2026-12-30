@@ -7,6 +7,7 @@ import {
   type PublicListing,
 } from "../server/catalogue/public";
 import { topCategoryOf } from "../catalogue/taxonomy";
+import { cardHours } from "../server/catalogue/card-hours";
 import { ListingCard } from "../sites/ListingCard";
 import { SITES_LINKS, SitesShell } from "../sites/SitesShell";
 import { SERVICES } from "../ui/services";
@@ -20,7 +21,12 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
   }
   const config = context.security.config;
   const after = new URL(request.url).searchParams.get("after");
-  const none = { category, items: [] as PublicListing[], next: null };
+  const none = {
+    category,
+    items: [] as PublicListing[],
+    next: null,
+    now: new Date().toISOString(),
+  };
   if (!config)
     return data(
       { ...none, unavailable: true },
@@ -28,8 +34,22 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
     );
   try {
     const page = await listingsInCategories(config, slugsFor(category), after);
+    const hours = await cardHours(
+      context.cloudflare.env,
+      page.items.map((item) => item.public_id),
+    );
+    const items = page.items.map((item) => ({
+      ...item,
+      hours: hours.get(item.public_id),
+    }));
     return data(
-      { category, ...page, unavailable: false },
+      {
+        category,
+        ...page,
+        items,
+        now: new Date().toISOString(),
+        unavailable: false,
+      },
       { headers: { "Cache-Control": "public, max-age=60" } },
     );
   } catch (error) {
@@ -64,7 +84,7 @@ export const links: Route.LinksFunction = () => [...SITES_LINKS];
 
 /** A category page (redesign A3, B-06): the category hero, one full-width grid of cards. */
 export default function CategoryPage({ loaderData }: Route.ComponentProps) {
-  const { category, items, next, unavailable } = loaderData;
+  const { category, items, next, now, unavailable } = loaderData;
   const icon =
     SERVICES.find((s) => s.key === topCategoryOf(category.slug)?.key)?.object ??
     "";
@@ -152,7 +172,12 @@ export default function CategoryPage({ loaderData }: Route.ComponentProps) {
       ) : (
         <div className="cx-lgrid">
           {items.map((listing) => (
-            <ListingCard key={listing.public_id} listing={listing} />
+            <ListingCard
+              key={listing.public_id}
+              listing={listing}
+              hours={listing.hours}
+              now={new Date(now)}
+            />
           ))}
         </div>
       )}
