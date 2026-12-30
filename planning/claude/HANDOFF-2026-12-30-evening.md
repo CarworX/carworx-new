@@ -11,7 +11,7 @@ For the next main session. Replaces the open list in `HANDOFF-2026-12-30.md`. Ru
 ## Open, in suggested order
 
 1. **Turnstile** (needs the owner's OK). It turns on messages, and lets review replies be tested. Until then the review page still links to "Send a message", and the "Send … a message" heading sits above the unavailable notice.
-2. **Fines pay button** shows the total of all fines even when only some are ticked. Fix before real payments.
+2. **Fines pay button** shows the total of all fines even when only some are ticked. Already being fixed in #213, from a separate project thread (branch `claude/project-thread-x6e5uz`). Don't redo it; check with the owner which session lands it. It also edits HISTORY, so expect a small merge conflict.
 3. **Owner's decisions:**
    - Should resubmitting a rejected listing ask for the "These details are true" tick again?
    - Should that tick be stored? It is only enforced now.
