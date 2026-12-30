@@ -144,7 +144,9 @@ export function validateEvidence(
   const session = reviewSession(latestReview.body);
   if (reviewer === "claude") {
     requireCondition(
-      commits.length > 0 && commits.length === pr.commits,
+      Array.isArray(commits) &&
+        commits.length > 0 &&
+        commits.length === pr.commits,
       "Complete PR commit list required",
     );
     // Codex may have started a PR that a Claude session later changed.

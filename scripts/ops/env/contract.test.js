@@ -313,6 +313,17 @@ test("the latest review record decides across Claude and Codex", () => {
   assert.equal(verify(f).review_mode, "reciprocal");
 });
 
+test("every preflight caller passes the PR commits to the review gate", () => {
+  for (const caller of ["verify.js", "auth-email/deploy.js"]) {
+    const source = readFileSync(new URL(caller, import.meta.url), "utf8");
+    assert.match(
+      source,
+      /pages\(`pulls\/\$\{request\.pr\}\/commits`\)/,
+      caller,
+    );
+  }
+});
+
 test("D-101 rejects self-review and reviews without a provable separate session", () => {
   for (const change of [
     // The PR author's session, in any letter case, and a commit author's session.
@@ -344,6 +355,7 @@ test("D-101 rejects self-review and reviews without a provable separate session"
     },
     // GitHub lists at most 250 commits; a partial list proves nothing.
     (f) => (f.pr.commits = 251),
+    (f) => (f.commits = { version: 2 }),
     (f) =>
       (f.reviews[0].body = `Not yet \`REVIEW: APPROVE @${sha}\`\n> REVIEW: APPROVE @${sha}\n${claudeReview("session_01ReviewReviewReview003", "CHANGES").body}`),
     (f) =>
