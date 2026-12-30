@@ -76,7 +76,9 @@ describe("/fines/mine", () => {
     expect(html).toContain("To settle");
     expect(html).toContain("R 450,00");
     expect(html).toContain("Speeding notice");
-    expect(html).toContain("Pay R 450,00 on a secure checkout");
+    // The server render (all a browser without JavaScript sees) names no amount.
+    expect(html).toContain("Pay selected fines on a secure checkout");
+    expect(html).not.toContain("Pay R");
     expect(html).toContain("Last checked today, 08:15 SAST.");
   });
 
