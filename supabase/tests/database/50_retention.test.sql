@@ -59,7 +59,8 @@ select is_empty($$select p.oid::regprocedure from pg_proc p join pg_namespace n 
     'public.finalize_account_deletion(uuid)'::regprocedure, 'private.finalize_account_deletion(uuid)'::regprocedure,
     -- K4: acknowledge only Didit erasure work held by the retention job.
     'public.claim_didit_deletions(integer)'::regprocedure, 'private.claim_didit_deletions(integer)'::regprocedure,
-    'public.complete_didit_deletion(uuid,uuid)'::regprocedure, 'private.complete_didit_deletion(uuid,uuid)'::regprocedure)$$,
+    'public.complete_didit_deletion(uuid,uuid)'::regprocedure, 'private.complete_didit_deletion(uuid,uuid)'::regprocedure,
+     'private.purge_old_invoices()'::regprocedure)$$,
   'retention_server can execute nothing else in public, private or api');
 select is_empty($$select rolname from pg_roles where rolname = 'retention_server'
   and not (rolcanlogin and rolconnlimit = 5 and not rolsuper and not rolbypassrls and not rolinherit and not rolcreaterole and not rolcreatedb)$$,

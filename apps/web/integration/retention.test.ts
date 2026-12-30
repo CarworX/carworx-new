@@ -62,7 +62,13 @@ describe("R-2 retention cron (built Worker)", () => {
       );
       // Each stage logs only its event name and aggregate results.
 
-      expect(log).toHaveBeenCalledTimes(4);
+      expect(log).toHaveBeenCalledTimes(5);
+      const invoices = JSON.parse(String(log.mock.calls[4]?.[0])) as {
+        event: string;
+        invoicePurged: number;
+      };
+      expect(invoices.event).toBe("retention_invoices");
+      expect(typeof invoices.invoicePurged).toBe("number");
       const diditLine = String(log.mock.calls[3]?.[0]);
       expect(JSON.parse(diditLine)).toEqual({
         event: "retention_didit",
