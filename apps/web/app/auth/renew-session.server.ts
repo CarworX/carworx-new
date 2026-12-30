@@ -1,5 +1,11 @@
 import type { ServerConfig } from "../server/security/config";
-import { readCookies, SESSION_COOKIE } from "../server/security/cookies";
+import {
+  COOKIE_PREFIX,
+  readCookie,
+  readCookies,
+  serializeAppCookie,
+  SESSION_COOKIE,
+} from "../server/security/cookies";
 import { accessTokenFrom } from "../ui/site/viewer.server";
 import { createRequestSupabase } from "./supabase.server";
 
@@ -7,8 +13,26 @@ import { createRequestSupabase } from "./supabase.server";
 const EXPIRY_MARGIN_SECONDS = 60;
 /** A slow Auth server must not hold up a page that can render signed out. */
 export const RENEW_TIMEOUT_MS = 3000;
+/**
+ * Set after a failed renewal, so a dead session doesn't call the Auth server on
+ * every page: Supabase limits token calls by address, and visitors share ours.
+ * The session cookie itself stays, as a late reply could wipe a newer one.
+ */
+export const PAUSE_COOKIE = `${COOKIE_PREFIX}renew-pause`;
+const PAUSE_REFUSED_SECONDS = 600;
+const PAUSE_UNAVAILABLE_SECONDS = 60;
 /** Auth pages manage the session themselves; API routes show no viewer. */
 const SKIPPED_PATHS = /^\/(?:auth|api)(?:[/.]|$)/;
+
+/** A document or a React Router data request; never an image or other file. */
+function isPageView(request: Request): boolean {
+  const { pathname } = new URL(request.url);
+  if (request.method !== "GET" || SKIPPED_PATHS.test(pathname)) return false;
+  return (
+    pathname.endsWith(".data") ||
+    (request.headers.get("Accept") ?? "").includes("text/html")
+  );
+}
 
 /** The token's own expiry, unverified: only decides whether to try a renewal. */
 function expiresSoon(token: string, now: number): boolean {
@@ -40,10 +64,14 @@ function applySetCookies(header: string, setCookies: string[]): string {
   return [...jar.values()].join("; ");
 }
 
-async function renewedCookies(
-  request: Request,
-  config: ServerConfig,
-): Promise<string[] | null> {
+type Renewal =
+  { renewed: true; cookies: string[] } | { renewed: false; pause: number };
+
+async function renew(request: Request, config: ServerConfig): Promise<Renewal> {
+  const unavailable: Renewal = {
+    renewed: false,
+    pause: PAUSE_UNAVAILABLE_SECONDS,
+  };
   const { supabase, headers } = createRequestSupabase(request, config);
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -57,14 +85,31 @@ async function renewedCookies(
     ]);
     // On failure supabase-js clears the session cookies. Drop that: a page
     // that needs a sign-in decides for itself (requireSignedIn).
-    if (!result?.data.session) return null;
-    const cookies = headers.getSetCookie();
-    return cookies.length > 0 ? cookies : null;
+    if (!result?.data.session) {
+      const status = result?.error?.status ?? 0;
+      return status >= 400 && status < 500 && status !== 429
+        ? { renewed: false, pause: PAUSE_REFUSED_SECONDS }
+        : unavailable;
+    }
+    return { renewed: true, cookies: headers.getSetCookie() };
   } catch {
-    return null;
+    return unavailable;
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** The response with `first` ahead of its own cookies, so the page's win. */
+function withCookies(response: Response, first: string[]): Response {
+  const headers = new Headers(response.headers);
+  const own = headers.getSetCookie();
+  headers.delete("Set-Cookie");
+  for (const cookie of [...first, ...own]) headers.append("Set-Cookie", cookie);
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
 }
 
 /**
@@ -83,32 +128,27 @@ export async function withFreshSession(
 ): Promise<Response> {
   if (
     config === undefined ||
-    request.method !== "GET" ||
-    SKIPPED_PATHS.test(new URL(request.url).pathname)
+    !isPageView(request) ||
+    readCookie(request, PAUSE_COOKIE) !== undefined
   )
     return handle(request);
   const token = accessTokenFrom(
     readCookies(request).filter((c) => c.name.startsWith(SESSION_COOKIE)),
   );
   if (token === null || !expiresSoon(token, Date.now())) return handle(request);
-  const renewed = await renewedCookies(request, config);
-  if (renewed === null) return handle(request);
+  const renewal = await renew(request, config);
+  if (!renewal.renewed)
+    return withCookies(await handle(request), [
+      serializeAppCookie(PAUSE_COOKIE, "1", { maxAge: renewal.pause }),
+    ]);
 
   const forwarded = new Headers(request.headers);
   forwarded.set(
     "Cookie",
-    applySetCookies(request.headers.get("Cookie") ?? "", renewed),
+    applySetCookies(request.headers.get("Cookie") ?? "", renewal.cookies),
   );
-  const response = await handle(new Request(request, { headers: forwarded }));
-  // The page's own cookies go last, so a page that ends the session wins.
-  const headers = new Headers(response.headers);
-  const own = headers.getSetCookie();
-  headers.delete("Set-Cookie");
-  for (const cookie of [...renewed, ...own])
-    headers.append("Set-Cookie", cookie);
-  return new Response(response.body, {
-    status: response.status,
-    statusText: response.statusText,
-    headers,
-  });
+  return withCookies(
+    await handle(new Request(request, { headers: forwarded })),
+    renewal.cookies,
+  );
 }

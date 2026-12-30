@@ -3,7 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { withSecurityBoundary } from "../server/security/boundary";
 import { readCookies, serializeAppCookie } from "../server/security/cookies";
 import { accessTokenFrom } from "../ui/site/viewer.server";
-import { RENEW_TIMEOUT_MS, withFreshSession } from "./renew-session.server";
+import {
+  PAUSE_COOKIE,
+  RENEW_TIMEOUT_MS,
+  withFreshSession,
+} from "./renew-session.server";
 
 // Synthetic, unsigned tokens and a stand-in Auth server.
 const APP = "http://localhost:5173";
@@ -31,10 +35,17 @@ const session = (secondsLeft: number, name: string) => {
 type Session = ReturnType<typeof session>;
 
 const cookieFor = (s: Session) => `__Host-cx-auth=base64-${b64url(s)}`;
-const visit = (cookie: string, path = "/", init: RequestInit = {}) =>
+const visit = (
+  cookie: string,
+  path = "/",
+  { method = "GET", accept = "text/html,*/*;q=0.8" } = {},
+) =>
   new Request(`${APP}${path}`, {
-    ...init,
-    headers: { Cookie: `${cookie}; __Host-cx-csrf=${"a".repeat(43)}` },
+    method,
+    headers: {
+      Accept: accept,
+      Cookie: `${cookie}; __Host-cx-csrf=${"a".repeat(43)}`,
+    },
   });
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -97,6 +108,44 @@ describe("renewing an expired session before the page loads", () => {
     const { token } = await open(visit(cookieFor(old), path, { method }));
     expect(token).toBe(old.access_token);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["/media/covers/a.webp", "image/avif,image/webp,*/*;q=0.8"],
+    ["/search/map", "image/*,*/*;q=0.8"],
+    ["/healthz", "*/*"],
+  ])("makes no Auth call for %s", async (path, accept) => {
+    await open(visit(cookieFor(session(-60, "old")), path, { accept }));
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("renews for in-app navigation", async () => {
+    const fresh = session(3600, "new");
+    fetchMock.mockResolvedValue(Response.json(fresh));
+    const old = cookieFor(session(-60, "old"));
+    const { token } = await open(visit(old, "/_root.data", { accept: "*/*" }));
+    expect(token).toBe(fresh.access_token);
+  });
+
+  it("does not ask again while paused after a failure", async () => {
+    const old = cookieFor(session(-60, "old"));
+    const { response } = await open(visit(`${old}; ${PAUSE_COOKIE}=1`));
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(response.headers.getSetCookie()).toEqual([]);
+  });
+
+  it.each([
+    [400, 600],
+    [429, 60],
+  ])("after a %i, pauses for %i seconds", async (status, seconds) => {
+    fetchMock.mockResolvedValue(
+      Response.json({ code: "x", message: "x" }, { status }),
+    );
+    const { response } = await open(visit(cookieFor(session(-60, "old"))));
+    const [pause, ...rest] = response.headers.getSetCookie();
+    expect(rest).toEqual([]);
+    expect(pause).toContain(`${PAUSE_COOKIE}=1`);
+    expect(pause).toContain(`Max-Age=${String(seconds)}`);
   });
 
   it("never signs anyone out when the renewal is refused", async () => {
