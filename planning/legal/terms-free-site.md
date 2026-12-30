@@ -61,7 +61,7 @@ CarworX Technologies (Pty) Ltd, a private company · registration number 2026/98
 - You must be 18 or older [OQ-L6], give true details and keep your password safe.
 - One person may have one account, which can be both a customer and a provider account.
 - Tell us at once if you think someone else has used your account.
-- You can close your account at any time from your account page or by emailing us. It's switched off at once and deleted after 14 days. You can change your mind within those 14 days.
+- You can close your account at any time from your account page or by emailing us. It's switched off at once and deleted after 14 days. You can change your mind within those 14 days. If you're the only owner of a business on CarworX, transfer or close the business first.
 
 ## 7. Listing a business (providers)
 
@@ -99,7 +99,7 @@ Don't scrape the site, run automated searches, try to work out a provider's priv
 
 ## 11. Changes and ending
 
-We may change these terms; we'll show the new version and date, and email account holders about material changes at least 14 days before they apply. You may close your account at any time. We may close an account that breaks section 5, 8 or 9, after telling you why.
+We may change these terms; we'll show the new version and date, and email account holders about material changes at least 14 days before they apply. You may close your account at any time, as section 6 explains. We may close an account that breaks section 5, 8 or 9, after telling you why.
 
 ## 12. Complaints
 

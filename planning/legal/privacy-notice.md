@@ -74,7 +74,7 @@ You only need this check if you want to see your traffic fines on CarworX. It's 
 | `__Host-cx-renew-pause` | Stops repeated sign-in renewal attempts after one fails. Holds no personal information | Up to 10 minutes |
 | `__Host-cx-csrf` | Stops forged form posts | Until you close your browser |
 
-Your browser also keeps three small things that are **never sent to us**: the last three businesses you opened, an unsent enquiry (used for up to 1 hour), and whether you've seen the welcome animation. You can remove them by clearing your browser's site data.
+Your browser also keeps a few small things for itself: the last three businesses you opened, a copy of an enquiry you haven't sent (used for up to 1 hour), whether you've seen the welcome animation, and how far you scrolled on a page. These copies stay in your browser. If you press send on an enquiry before signing in, the text also goes into the `__Host-cx-draft` cookie above, which our site reads to put it back for you. You can remove all of these by clearing your browser's site data.
 
 Didit's ID check, Google sign-in and Cloudflare's form check run from those companies' own systems, and may use their own cookies.
 
@@ -120,13 +120,13 @@ Our assessment is available on request.
 | Information | Kept for |
 |---|---|
 | Your account, mobile number and profile photo | Until you close your account. It's switched off at once and deleted after 14 days (up to 21 days if our email system is down). You can change your mind within the 14 days |
-| An enquiry and its replies | 12 months from the day you sent it. If you close your account first, we replace your name and email address and the message stays until then |
+| An enquiry and its replies | 12 months from the day you sent it. If you close your account first, we replace your name and email address on the enquiry, and the message stays until then. We keep proof of your agreement for longer: see the last rows of this table |
 | A request for a service we don't have yet | 12 months from your last request |
 | Your review | While the business is listed. You can delete it at any time. If you close your account, your name changes to "Former customer" |
 | The result of your ID check and the last 4 digits | Until your account is deleted |
 | Your ID photo, selfie and face measurements, kept by Didit | Until your account is deleted, when we tell Didit to delete them, and never longer than [12 months, to be set at Didit before launch] |
 | Records of fines you paid | 5 years. If you close your account, the record is no longer linked to it |
-| Proof that you agreed to something | 3 years after it ends |
+| Proof that you agreed to something, **including your email address** | 3 years after we stop using your information for it, **even if you close your account**. For an enquiry, that's up to 4 years after you sent it |
 | Search place text | Not kept |
 | Search and form abuse counters | Deleted when their time window ends: at most 10 minutes |
 | A mobile provider's base location | Until the listing is removed, then 30 days |

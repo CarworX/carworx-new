@@ -41,7 +41,7 @@ No row is cleared today. **Applying a candidate ground isn't the same as proving
 | T2b | Cloudflare | **Every anonymous visitor's** IP address, request and cookies; the limiter's salted hashes; Turnstile signals | Global network | **(a)** only: an anonymous visitor has no contract with CarworX, and no consent is asked for | **UNASSESSED.** The Cloudflare DPA's s72(1)(a) fit must be checked; its transfer wording is written for European law (OQ-L4) |
 | T3 | **Mapbox** (geocoding, static map image) | Place text typed by **any** visitor, often anonymous; fixed-premises pins | United States ("In AWS in the United States", Mapbox DPA FAQ) | **(a)** only | **UNASSESSED.** Mapbox DPA Schedule C (SCCs) must be checked against s72(1)(a). Until then, consider geocoding only for signed-in users, or accept that T3 blocks launch |
 | T4 | **Google** (sign-in, only if chosen) | Name, email, avatar; the sign-in event | United States and elsewhere | Candidate: **(b)** consent, which POPIA defines as "voluntary, specific and informed" (s1). Possibly **(c)** once an account exists | **CONDITIONAL.** Prerequisites: (1) the sign-in page shows, *before* the Google button, a specific notice that Google processes the data outside South Africa; (2) email sign-up remains an equal alternative, so choosing Google is voluntary; (3) the implementation and wording are reviewed. A Google button alone isn't consent. **(a) is not relied on**: no Google agreement has been reviewed |
-| T5 | **Email provider**: Resend, for sign-in, account and enquiry emails | Account holders' email address and the email (never the enquiry text) | Resend, for example: "All account data … is stored in the United States regardless of the sending region" | Candidate: **(c)**: confirmation and reset emails are needed to run the account | **CONDITIONAL.** Prerequisites: (1) gap P-4 picks the provider; (2) a necessity note covers sending through that provider abroad. Any other mail needs a new ground |
+| T5 | **Email provider**: Resend, for sign-in, account and enquiry emails | Account holders' email address and the email (never the enquiry text) | Resend, for example: "All account data … is stored in the United States regardless of the sending region" | Candidate: **(c)**: confirmation and reset emails are needed to run the account | **CONDITIONAL.** Prerequisites: (1) ~~gap P-4 picks the provider~~ done: Resend; (2) a necessity note covers sending through that provider abroad. Any other mail needs a new ground |
 | T6 | **Backups** (owner destinations, D-044) | Full encrypted exports of everything above | The owner's chosen places (OQ-B1). Unknown; may be outside South Africa | If the destination is **inside** South Africa (for example the owner's own computer), there is no s72 transfer. If **outside**, a ground is needed, most likely **(a)** via the storage provider's terms | **UNASSESSED** until OQ-B1 names the destinations. Encryption to an owner-held key is a strong **safeguard** (section 4) but **not** a ground |
 | T7 | **Didit** (ID check, My fines only; added 2026-12-31) | ID photo, selfie, face data, device and connection details of people who choose the check. **Special personal information** | European Union (Ireland), the only location Didit offers today | Candidate: **(b)** consent | **CONDITIONAL.** Prerequisites: (1) the consent box names Didit, face data and Ireland before the check starts; (2) Didit's data processing agreement is in force; (3) README OQ-L8 to OQ-L10 are answered. Staging only until then |
 
@@ -107,14 +107,14 @@ Each clears only when its prerequisites in section 2 are met and recorded. Every
 
 None is assumed here.
 
-The privacy notice section 6 now states only the evidenced grounds, and holds a marked placeholder for the UNASSESSED rows; it can't be published until they're closed (s18(1)(g)).
+The privacy notice section 7 now states only the evidenced grounds, and holds a marked placeholder for the UNASSESSED rows; it can't be published until they're closed (s18(1)(g)).
 
 **Conditions before G-PROD:**
 1. Every CONDITIONAL row's prerequisites are met and recorded, including the written necessity notes for T1a, T1b, T2a and T5, and the reviewed Google consent flow for T4.
 2. For each of T1c, T2b and T3, an agent reads the vendor's DPA in full and records, clause by clause, whether it meets s72(1)(a)(i) and (ii), including onward transfers. The owner confirms the DPA is in force for CarworX's account and records the date (OQ-L4). Accepting it alone isn't enough.
 3. OQ-B1 names the backup destinations; T6 is then assessed or kept in South Africa.
 4. The production region is recorded in DECISIONS after the latency run.
-5. The email provider is decided (gap P-4) and T5 is confirmed.
+5. T5 is confirmed for Resend (the email provider, gap P-4, is decided).
 6. The sign-in page shows the Google transfer notice before the button (T4).
 7. Each operator's written contract covers the s19 security measures, as s21(1) requires.
 
