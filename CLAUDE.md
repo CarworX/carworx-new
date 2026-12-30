@@ -6,7 +6,7 @@ Read [AGENTS.md](AGENTS.md), the shared rules.
 
 ## Models and usage (D-101)
 
-Use only these. Pick the cheapest one that can do the task well, and set the model and effort explicitly on every session or agent (the defaults can pick another model).
+Every run, pick from this table without loading anything; load `light-run` only before creating a session or agent.
 
 | Task | Model | Effort |
 |---|---|---|
@@ -14,10 +14,11 @@ Use only these. Pick the cheapest one that can do the task well, and set the mod
 | Normal building, tests, bug fixes | Sonnet 5.6 | Medium |
 | Hard bugs, large multi-file changes | Sonnet 5.6 | High |
 | Coordinating, routine reviews | Opus 5.6 | Low |
-| Architecture, design, and reviews of security, payments, RLS or migrations | Opus 5.6 | Medium |
+| Architecture, design; security, payments, RLS or migration reviews | Opus 5.6 | Medium |
 
-- No other model, and no higher effort, without the owner's OK.
-- One main session coordinates. Delegated work runs in its own sub-session created from the main session, with a self-contained brief: goal, files, limits, what done looks like.
-- Do small tasks directly. Delegate only when the work is sizeable or needs a separate reviewer. Reuse a sub-session for follow-ups on the same task.
-- Sub-sessions report briefly: result, PR, exact head, blockers. Archive each one once its work is merged and nothing is unpushed or unanswered.
-- Read excerpts, not whole files or logs. Don't poll CI; wait for PR events.
+- Cheapest that does the job; set both explicitly.
+- No other model or higher effort without the owner's OK.
+- One main session coordinates; delegated work runs in its sub-sessions with self-contained briefs: goal, files, limits, done.
+- Do small tasks directly; delegate only sizeable work or separate review. Reuse sub-sessions for same-task follow-ups.
+- Sub-sessions report result, PR, exact head, blockers. Archive once merged, nothing unpushed or unanswered.
+- Read excerpts, not whole files or logs. No CI polling; await PR events.
