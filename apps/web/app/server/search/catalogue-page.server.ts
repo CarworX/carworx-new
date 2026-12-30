@@ -14,13 +14,18 @@ interface SearchEnv {
   MAPBOX_SERVER_TOKEN?: string;
 }
 
-export async function cataloguePage(request: Request, bindings: unknown) {
+/** `withHours` reads opening hours too, for pages that show listing cards. */
+export async function cataloguePage(
+  request: Request,
+  bindings: unknown,
+  { withHours = false }: { withHours?: boolean } = {},
+) {
   const env = bindings as SearchEnv;
   const connection = env.CATALOGUE_DB?.connectionString;
   const search =
     typeof connection === "string" && connection.length > 0
       ? (await import("./db")).createCatalogueSearch(connection, {
-          withHours: true,
+          withHours,
         })
       : undefined;
   return buildSearchPage(request, {

@@ -55,6 +55,12 @@ css = "\n".join(styles)
 # The app's tokens declare Geist, Geist Mono and Caveat (preloaded, swap);
 # the preview's own blocking @font-face copies would hide the hero text.
 css = re.sub(r"@font-face\s*\{[^}]*\}", "", css)
+# The signed-in home uses the shared, layered button and link styles, so the
+# preview's unlayered resets must not reach its content.
+for tag in ("a", "button"):
+    css, n = re.subn(rf"(?m)^(\s*){tag}(\s*\{{)", rf"\1{tag}:where(:not(.cx-customer main *))\2", css)
+    if n != 1:
+        raise SystemExit(f"expected 1 {tag} reset, found {n}")
 extra = """
 /* ---- apps/web additions (not in the preview) ---- */
 .nav .acct{display:flex;align-items:center;gap:var(--s2)}
