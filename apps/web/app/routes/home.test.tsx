@@ -65,6 +65,10 @@ const html = render({ catalogue });
 const text = html.replace(/<[^>]+>/g, " ").toLowerCase();
 
 describe("/ home: browse first (D-097)", () => {
+  it("fills every object picture in the For businesses panel", () => {
+    expect(html).not.toContain("__WASH_OBJECT__");
+  });
+
   it("search comes first: name or service words, an area, no account needed", () => {
     const form = html.slice(html.indexOf('<form class="lp-search"'));
     const tag = form.slice(0, form.indexOf(">"));

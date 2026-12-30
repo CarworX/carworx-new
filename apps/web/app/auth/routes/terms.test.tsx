@@ -32,6 +32,14 @@ describe("/auth/terms", () => {
     expect(html.match(/value="tok-1"/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
   });
 
+  it("draws accept as the primary button and decline as the outline one", () => {
+    const html = render({ csrf: "t", returnTo: "" });
+    expect(html).toMatch(/<button[^>]*value="accept"[^>]*cx-btn primary wide/);
+    expect(html).toMatch(
+      /<button[^>]*value="decline"[^>]*cx-btn outlined wide/,
+    );
+  });
+
   it("links the terms and the privacy notice", () => {
     const html = render({ csrf: "t", returnTo: "" });
     expect(html).toContain('href="/terms"');

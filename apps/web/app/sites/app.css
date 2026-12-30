@@ -1,42 +1,43 @@
 /* GENERATED: planning/sites-customer-preview/dist/app.css on #83 @ b88a8ca, verbatim except the .demo band rule removed. Loaded on the Sites app pages only. */
 /* apps/web addition, first so the preview's own rules win: the browser
- * defaults the preview was drawn with, which Tailwind's base layer resets. */
-:where(.sites h1) {
+ * defaults the preview was drawn with, which Tailwind's base layer resets.
+ * Page content only (main): the shared header and footer keep their own. */
+:where(.sites main h1) {
   font-size: 2em;
   font-weight: 700;
   margin: 0.67em 0;
 }
-:where(.sites h2) {
+:where(.sites main h2) {
   font-size: 1.5em;
   font-weight: 700;
   margin: 0.83em 0;
 }
-:where(.sites h3) {
+:where(.sites main h3) {
   font-size: 1.17em;
   font-weight: 700;
   margin: 1em 0;
 }
-:where(.sites p) {
+:where(.sites main p) {
   margin: 1em 0;
 }
-:where(.sites ul, .sites ol) {
+:where(.sites main ul, .sites main ol) {
   margin: 1em 0;
   padding-left: 40px;
 }
-:where(.sites ul) {
+:where(.sites main ul) {
   list-style: disc;
 }
-:where(.sites ol) {
+:where(.sites main ol) {
   list-style: decimal;
 }
-:where(.sites hr) {
+:where(.sites main hr) {
   border-top-width: 1px;
 }
-:where(.sites img) {
+:where(.sites main img) {
   display: inline;
   max-width: none;
 }
-:where(.sites a) {
+:where(.sites main a) {
   text-decoration: underline;
 }
 .sites .nav img,
@@ -66,29 +67,34 @@ body {
   margin: 0;
   color: #0d0f12;
   background: #f2f1ee;
+}
+/* apps/web: text, link colour, control fonts and the focus ring apply to page
+ * content only, so the shared header and footer look as on every page. */
+.sites > .cx-shell-top,
+.sites > .cx-footer {
+  line-height: 1.55;
+}
+.sites main {
   font:
     15px/1.5 Geist,
     Arial,
     sans-serif;
 }
-a {
+:where(.sites main) a {
   color: inherit;
 }
-button,
-input,
-select,
-textarea {
+:where(.sites main) :is(button, input, select, textarea) {
   font: inherit;
 }
 button,
 a {
   touch-action: manipulation;
 }
-a:focus-visible,
-button:focus-visible,
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible {
+:where(.sites main) a:focus-visible,
+:where(.sites main) button:focus-visible,
+:where(.sites main) input:focus-visible,
+:where(.sites main) select:focus-visible,
+:where(.sites main) textarea:focus-visible {
   outline: 3px solid #3d6dff;
   outline-offset: 3px;
 }

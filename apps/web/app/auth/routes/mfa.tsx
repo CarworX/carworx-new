@@ -5,6 +5,7 @@ import { throwRedirect, throwStatus } from "../http.server";
 import { requireSignedIn } from "../session.server";
 import { safeReturnTo } from "../../server/security/redirect";
 import { AuthPage, CsrfField, Notice } from "../ui";
+import { Button } from "../../ui/Button";
 import type { Route } from "./+types/mfa";
 
 export const meta: Route.MetaFunction = () => [
@@ -119,9 +120,10 @@ function CodeForm({
       <input type="hidden" name="returnTo" value={returnTo} />
       <input type="hidden" name="intent" value="verify" />
       <input type="hidden" name="factorId" value={factorId} />
-      <p>
+      <p className="cx-field">
         <label htmlFor="code">6-digit code from your authenticator app</label>
         <input
+          className="cx-input"
           id="code"
           name="code"
           inputMode="numeric"
@@ -131,7 +133,9 @@ function CodeForm({
           required
         />
       </p>
-      <button type="submit">Verify</button>
+      <Button type="submit" variant="primary" block>
+        Verify
+      </Button>
     </Form>
   );
 }
@@ -197,7 +201,9 @@ export default function Mfa({ loaderData, actionData }: Route.ComponentProps) {
             <CsrfField token={csrf} />
             <input type="hidden" name="returnTo" value={returnTo} />
             <input type="hidden" name="intent" value="enrol" />
-            <button type="submit">Set up an authenticator app</button>
+            <Button type="submit" variant="primary" block>
+              Set up an authenticator app
+            </Button>
           </Form>
         </>
       )}

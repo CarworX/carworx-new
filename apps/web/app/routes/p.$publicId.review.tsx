@@ -3,11 +3,14 @@
  * Signed out, the visitor goes to sign-in and comes back here. Only a customer
  * who has messaged the business can post; anyone else sees "Message them first".
  */
+import noreplyIll from "../../../../planning/design/brand/exports/studio/illustrations/carworx-ill-noreply.svg?url";
 import { data, Form, Link } from "react-router";
 
 import { throwRedirect, throwStatus } from "../auth/http.server";
 import { getSignedIn } from "../auth/session.server";
 import { CsrfField } from "../auth/ui";
+import { Button } from "../ui/Button";
+import { Crumbs } from "../ui/Crumbs";
 import { PublicShell } from "../ui/public/PublicShell";
 import { StatusNote } from "../ui/Note";
 import { listingById } from "../server/catalogue/public";
@@ -145,8 +148,14 @@ export default function WriteReview({
   const problem = actionData?.problem;
   return (
     <PublicShell signedIn>
-      <section className="cx-review-write card" aria-labelledby="review-h">
-        <p>
+      <section
+        className="cx-review-write cx-narrow cx-flow"
+        aria-labelledby="review-h"
+      >
+        <Crumbs
+          items={[{ label: business, href: back }, { label: "Review" }]}
+        />
+        <p className="cx-small">
           <Link to={back}>← Back to {business}</Link>
         </p>
         {failed ? (
@@ -157,23 +166,28 @@ export default function WriteReview({
             Try again in a moment.
           </StatusNote>
         ) : !eligible && mine === null ? (
-          <div>
+          <div className="cx-empty center">
+            <img src={noreplyIll} alt="" width={160} height={114} />
             <h1 id="review-h">Message them first.</h1>
             <p>
               Only customers who contacted {business} through CarworX can review
               it. That keeps reviews from real customers.
             </p>
-            <p>
-              <Link to={`${back}#enquiry`} className="pill">
+            <div className="cx-actions">
+              <Link to={`${back}#enquiry`} className="cx-btn primary">
                 Send a message
-              </Link>{" "}
-              <Link to={back}>Back to {business}</Link>
-            </p>
+              </Link>
+              <Link to={back} className="cx-btn outlined">
+                Back to {business}
+              </Link>
+            </div>
           </div>
         ) : (
           <>
-            <h1 id="review-h">How was {business}?</h1>
-            <p className="small muted">
+            <h1 id="review-h" className="cx-h1">
+              How was {business}?
+            </h1>
+            <p className="cx-sub">
               Your review shows your first name and initial. One review per
               business. You can edit it later; we show &ldquo;Edited&rdquo; and
               the date.
@@ -183,28 +197,34 @@ export default function WriteReview({
                 {problem}
               </StatusNote>
             ) : null}
-            <Form method="post" className="cx-review-form">
+            <Form method="post" className="cx-card cx-review-form">
               <CsrfField token={csrf} />
               <input type="hidden" name="intent" value="save" />
-              <fieldset>
+              <fieldset className="cx-fieldset cx-starpick">
                 <legend>Your rating</legend>
-                {[5, 4, 3, 2, 1].map((stars) => (
-                  <label key={stars} className="star-option">
-                    <input
-                      type="radio"
-                      name="rating"
-                      value={stars}
-                      defaultChecked={mine?.rating === stars}
-                      required
-                    />{" "}
-                    {stars} · {WORDS[stars - 1]}
-                  </label>
-                ))}
+                <div className="row">
+                  {[1, 2, 3, 4, 5].map((stars) => (
+                    <label key={stars}>
+                      <input
+                        type="radio"
+                        name="rating"
+                        value={stars}
+                        defaultChecked={mine?.rating === stars}
+                        required
+                      />
+                      <span className="glyph" aria-hidden="true" />
+                      <span className="word">
+                        {stars} · {WORDS[stars - 1]}
+                      </span>
+                    </label>
+                  ))}
+                </div>
               </fieldset>
               {services.length > 0 ? (
-                <label>
+                <label className="cx-field">
                   Which service? (optional)
                   <select
+                    className="cx-input"
                     name="service"
                     defaultValue={mine?.service_slug ?? ""}
                   >
@@ -217,9 +237,10 @@ export default function WriteReview({
                   </select>
                 </label>
               ) : null}
-              <label>
+              <label className="cx-field">
                 Your review
                 <textarea
+                  className="cx-input"
                   name="body"
                   required
                   minLength={BODY_MIN}
@@ -228,22 +249,22 @@ export default function WriteReview({
                   defaultValue={mine?.body ?? ""}
                 />
               </label>
-              <p className="small muted">
+              <p className="cx-small">
                 Say what happened, not who. {String(BODY_MIN)} to{" "}
                 {String(BODY_MAX)} characters.
               </p>
-              <button type="submit">
+              <Button type="submit" variant="primary" block>
                 {mine ? "Save changes" : "Post review"}
-              </button>
+              </Button>
             </Form>
             {mine ? (
               <Form method="post" className="cx-review-delete">
                 <CsrfField token={csrf} />
                 <input type="hidden" name="intent" value="delete" />
                 <input type="hidden" name="review" value={mine.id} />
-                <button type="submit" className="link-button">
+                <Button type="submit" variant="outline" size="sm">
                   Delete my review
-                </button>
+                </Button>
               </Form>
             ) : null}
           </>

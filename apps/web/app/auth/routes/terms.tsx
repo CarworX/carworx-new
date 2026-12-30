@@ -13,6 +13,7 @@ import { requireSignedIn } from "../session.server";
 import { readTermsState } from "../terms-gate.server";
 import { AuthPage, CsrfField } from "../ui";
 import { safeReturnTo } from "../../server/security/redirect";
+import { Button } from "../../ui/Button";
 import type { Route } from "./+types/terms";
 
 export const meta: Route.MetaFunction = () => [
@@ -109,9 +110,15 @@ export default function Terms({
         <form method="post">
           <CsrfField token={loaderData.csrf} />
           <input type="hidden" name="returnTo" value={loaderData.returnTo} />
-          <button type="submit" name="intent" value="accept">
+          <Button
+            type="submit"
+            name="intent"
+            value="accept"
+            variant="primary"
+            block
+          >
             Accept and continue
-          </button>
+          </Button>
         </form>
         {problem === "decline" ? (
           <p role="alert">Contact support to close your account.</p>
@@ -123,9 +130,15 @@ export default function Terms({
             If you decline, your account is closed. You can still reinstate it
             within 14 days by signing in.
           </p>
-          <button type="submit" name="intent" value="decline">
+          <Button
+            type="submit"
+            name="intent"
+            value="decline"
+            variant="outline"
+            block
+          >
             Decline and close my account
-          </button>
+          </Button>
         </form>
       </div>
     </AuthPage>

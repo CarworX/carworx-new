@@ -11,6 +11,7 @@ import {
 } from "../../server/security/cookies";
 import { safeReturnTo } from "../../server/security/redirect";
 import { AuthPage, CsrfField, Notice } from "../ui";
+import { Button } from "../../ui/Button";
 import type { Route } from "./+types/confirm";
 
 export const meta: Route.MetaFunction = () => [{ title: "Confirm · CarworX" }];
@@ -139,13 +140,13 @@ export default function Confirm({
         <CsrfField token={loaderData.csrf} />
         <input type="hidden" name="token_hash" value={link.hash} />
         <input type="hidden" name="type" value={link.type} />
-        <button type="submit">
+        <Button type="submit" variant="primary" block>
           {link.type === "recovery"
             ? "Continue to a new password"
             : link.type === "email_change"
               ? "Confirm the change"
               : "Confirm my email"}
-        </button>
+        </Button>
       </Form>
     </AuthPage>
   );

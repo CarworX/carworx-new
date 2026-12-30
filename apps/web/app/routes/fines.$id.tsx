@@ -7,7 +7,7 @@ import { data, Form, Link, redirect } from "react-router";
 import { throwRedirect, throwStatus } from "../auth/http.server";
 import { requireSignedIn } from "../auth/session.server";
 import { CsrfField } from "../auth/ui";
-import { FINES_HOME, VERIFY } from "../fines/fine-links";
+import { FINES_HOME, VERIFY, landingFines } from "../fines/fine-links";
 import { fineById, rand, shortDate } from "../fines/fine-view";
 import {
   hasApprovedIdentity,
@@ -16,6 +16,8 @@ import {
   sandboxEnabled,
 } from "../server/fines/sandbox.server";
 import { PublicShell } from "../ui/public/PublicShell";
+import { Button } from "../ui/Button";
+import { Crumbs } from "../ui/Crumbs";
 import { StatusNote } from "../ui/Note";
 import type { Route } from "./+types/fines.$id";
 
@@ -84,45 +86,77 @@ export default function FineDetail({
   const { csrf, fine } = loaderData;
   return (
     <PublicShell signedIn>
-      <section className="cx-fine-detail" aria-labelledby="fine-h">
-        <p>
+      <section
+        className="cx-fine-detail cx-mid cx-flow"
+        aria-labelledby="fine-h"
+      >
+        <Crumbs
+          items={[
+            { label: "Home", href: "/" },
+            { label: "Fines", href: landingFines },
+            { label: "Fine details" },
+          ]}
+        />
+        <p className="cx-small">
           <Link to={FINES_HOME}>← My fines</Link>
         </p>
-        <h1 id="fine-h">{fine.offence}</h1>
-        <dl>
-          <dt>Issuer</dt>
-          <dd>{fine.issuer}</dd>
-          <dt>Notice number</dt>
-          <dd>{fine.id}</dd>
-          <dt>Type</dt>
-          <dd>{fine.offence}</dd>
-          <dt>When</dt>
-          <dd>{shortDate(fine.issued)}</dd>
-        </dl>
+        <h1 id="fine-h" className="cx-h1">
+          {fine.offence}
+        </h1>
+        <div className="cx-actions">
+          <span className={fine.payable ? "cx-badge warn" : "cx-badge err"}>
+            {fine.payable ? "Payable" : "Not payable online"}
+          </span>
+          {fine.discounted ? (
+            <span className="cx-badge info">Discount</span>
+          ) : null}
+        </div>
         {actionData?.problem ? (
           <StatusNote tone="err" title="That didn't work.">
             {actionData.problem}
           </StatusNote>
         ) : null}
-        {fine.payable ? (
-          <Form method="post" className="cx-pay-box">
-            <CsrfField token={csrf} />
-            <p>To pay</p>
-            <p>{rand(fine.amountCents)}</p>
-            {fine.discounted ? (
-              <p>{rand(fine.payCents)} with the discount</p>
-            ) : null}
-            <button type="submit">Pay {rand(fine.payCents)}</button>
-            <p className="type-caption">
-              On our payment partner&apos;s secure checkout.
-            </p>
-          </Form>
-        ) : (
-          <StatusNote tone="warn" title="Not payable here.">
-            {fine.reasonNotPayable ??
-              "Contact the issuer to settle this notice."}
-          </StatusNote>
-        )}
+        <div className="cx-fine-grid">
+          <div className="cx-card">
+            <dl className="cx-kv">
+              <dt>Issuer</dt>
+              <dd>{fine.issuer}</dd>
+              <dt>Notice number</dt>
+              <dd>{fine.id}</dd>
+              <dt>Type</dt>
+              <dd>{fine.offence}</dd>
+              <dt>When</dt>
+              <dd>{shortDate(fine.issued)}</dd>
+            </dl>
+          </div>
+          {fine.payable ? (
+            <Form method="post" className="cx-card cx-pay-box">
+              <CsrfField token={csrf} />
+              <p className="cx-eyebrow">To pay</p>
+              {fine.discounted ? (
+                <>
+                  <p>
+                    <s className="sum">{rand(fine.amountCents)}</s>
+                  </p>
+                  <p>{rand(fine.payCents)} with the discount</p>
+                </>
+              ) : (
+                <p className="sum">{rand(fine.amountCents)}</p>
+              )}
+              <Button type="submit" variant="primary" block>
+                Pay {rand(fine.payCents)}
+              </Button>
+              <p className="cx-small">
+                On our payment partner&apos;s secure checkout.
+              </p>
+            </Form>
+          ) : (
+            <StatusNote tone="warn" title="Not payable here.">
+              {fine.reasonNotPayable ??
+                "Contact the issuer to settle this notice."}
+            </StatusNote>
+          )}
+        </div>
       </section>
     </PublicShell>
   );

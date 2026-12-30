@@ -536,7 +536,7 @@ function ForBusinesses() {
         {/* Static, generated markup from the repository; no user input. */}
         <div
           dangerouslySetInnerHTML={{
-            __html: panelHtml.replace("__WASH_OBJECT__", wash),
+            __html: panelHtml.replaceAll("__WASH_OBJECT__", wash),
           }}
         />
         <div className="biz-cta">
