@@ -19,3 +19,4 @@ One row per closed sub-session, so the owner can see what the model rules (D-101
 | 2026-12-30 | Review PR 215 (two rounds) | Opus medium | – | – | – | – |
 | 2026-12-30 | Review PR 216 (two rounds) | Opus medium | – | – | – | – |
 | 2026-12-30 | Review PR 217 (two rounds) | Opus medium | – | – | – | – |
+| 2026-12-31 | Review PR 218 (two rounds) | Opus medium | – | – | – | – |
