@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 grant execute on all functions in schema extensions to authenticated, forms_server;
-select plan(30);
+select plan(32);
 
 insert into auth.users(id, email, email_confirmed_at) values
   ('d6600000-0000-4000-8000-000000000001','olga66@example.test',now()),
@@ -86,10 +86,15 @@ select is((select count(*) from private.enquiry_mail_due(20) where enquiry_id = 
 insert into private.mail_outbox(logical_key,template,recipient_hash,encrypted_payload,expires_at)
   select 'enquiry/t66/'||g,'enquiry',repeat('e',64),null,now()+interval '1 day' from generate_series(1,60) g;
 select is_empty($$select 1 from private.enquiry_mail_due(20)$$, 'enquiries leave room for sign-in emails');
+update private.mail_outbox set created_at = now() - interval '30 hours', first_attempt_at = now() - interval '20 hours' where logical_key like 'enquiry/t66/%';
+select is_empty($$select 1 from private.enquiry_mail_due(20)$$, 'late sends from a backlog still count');
 delete from private.mail_outbox where logical_key like 'enquiry/t66/%';
 update private.mail_outbox set state = 'bounced', encrypted_payload = null where recipient_hash = repeat('c',64);
 select ok(not private.queue_enquiry_mail((select id from private.enquiry_mail where enquiry_id=(select id from e66) and event='reply'),2,repeat('c',64),'v1.AAAAAAAAAAAAAAAA.'||repeat('B',60),now()+interval '23 hours'), 'a bounced address is dropped quietly');
 update private.enquiry_mail set pending = true, wanted_at = now() - interval '25 hours' where enquiry_id = (select id from e66);
+insert into public.enquiry_messages(enquiry_id, side, body) values ((select id from e66),'business','Synthetic late answer');
+select is((select array_agg(event) from private.enquiry_mail where enquiry_id = (select id from e66) and wanted_at = now()), array['reply'], 'a new message makes a waiting email news again');
+update private.enquiry_mail set wanted_at = now() - interval '25 hours' where enquiry_id = (select id from e66);
 select is_empty($$select 1 from private.enquiry_mail_due(20) where enquiry_id = (select id from e66)$$, 'day-old news is not sent');
 select is((select count(*) from private.enquiry_mail where enquiry_id = (select id from e66) and pending), 0::bigint, 'and is forgotten');
 

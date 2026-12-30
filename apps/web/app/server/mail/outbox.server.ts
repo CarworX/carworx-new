@@ -203,7 +203,11 @@ function message(
     const event = ENQUIRY_MAIL_EVENTS.find((e) => e === m["event"]);
     const { enquiryId, business } = m;
     // A business name is somebody's own text: one plain line, no links.
-    const name = typeof business === "string" ? clean(business, 80).trim() : "";
+    const name =
+      typeof business === "string"
+        ? clean(business.replace(/\p{Cf}/gu, ""), 80)
+        : "";
+    const dots = name.normalize("NFKC").replaceAll("\u3002", ".");
     return event !== undefined &&
       typeof enquiryId === "string" &&
       UUID.test(enquiryId)
@@ -213,7 +217,8 @@ function message(
           event,
           enquiryId,
           business:
-            name === "" || /:\/\/|www\.|[\p{L}\p{N}]\.[\p{L}]{2,}/iu.test(name)
+            name === "" ||
+            /:\/\/|www\.|[\p{L}\p{N}]\.[\p{L}]{2,}|\d+(\.\d+){3}/iu.test(dots)
               ? "the business"
               : name,
           expiresAt: expiresAt as string,

@@ -34,7 +34,9 @@ language sql volatile security definer set search_path = '' as $$
     order by r.user_id
   on conflict (enquiry_id, recipient_user_id, event) do update set
     seq = case when n.pending then n.seq else n.seq + 1 end,
-    wanted_at = case when n.pending then n.wanted_at else now() end,
+    -- Joining an old one makes it news again, so the expiry can't drop it.
+    wanted_at = case when n.pending and n.wanted_at > now() - interval '12 hours'
+      then n.wanted_at else now() end,
     pending = true;
 $$;
 
@@ -70,9 +72,11 @@ language plpgsql volatile security definer set search_path = '' as $$
 declare v_room integer;
 begin
   if p_limit is null or p_limit not between 1 and 20 then perform private.bad_input(); end if;
-  update private.enquiry_mail n set pending = false where n.pending and n.wanted_at <= now() - interval '24 hours';
+  update private.enquiry_mail n set pending = false where n.id in (
+    select o.id from private.enquiry_mail o
+    where o.pending and o.wanted_at <= now() - interval '24 hours' for update skip locked);
   select 60 - count(*) into v_room from private.mail_outbox q
-    where q.template = 'enquiry' and q.created_at > now() - interval '24 hours';
+    where q.template = 'enquiry' and greatest(q.created_at, q.first_attempt_at) > now() - interval '24 hours';
   if v_room <= 0 then return; end if;
   return query
     select n.id, n.seq, n.event, n.enquiry_id, l.display_name, u.email::text

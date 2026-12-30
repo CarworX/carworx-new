@@ -110,7 +110,14 @@ describe("enquiry emails (D-103)", () => {
     expect((await sent(due({ business: "Wash\r\nA" }))).subject).toBe(
       "Wash A replied to your enquiry",
     );
-    for (const business of ["Pay at evil.example", "https://x", "\n"])
+    for (const business of [
+      "Pay at evil.example",
+      "Pay at evil.\u00ad\u2060example",
+      "evil\u3002example",
+      "Go to 192.0.2.1",
+      "https://x",
+      "\n",
+    ])
       expect((await sent(due({ business }))).subject).toBe(
         "The business replied to your enquiry",
       );
