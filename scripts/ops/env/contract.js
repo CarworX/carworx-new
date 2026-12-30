@@ -26,18 +26,27 @@ export function authorAgent(body) {
   return lastTrailer(body, /^ {0,3}Agent:[ \t]*(claude|codex)[ \t]*$/i);
 }
 
+// The last standalone REVIEW line decides; quoted or inline approvals do not.
+function reviewVerdict(body) {
+  return lastTrailer(body, /^ {0,3}REVIEW:[ \t]*(\S.*?)[ \t]*$/i)?.replace(
+    /[ \t]*@/,
+    " @",
+  );
+}
+
 export function reviewSession(body) {
   return lastTrailer(
     body,
-    /^ {0,3}Session:[ \t]*(?:https:\/\/claude\.ai\/code\/)?(session_[a-z0-9]+)[ \t]*$/i,
+    /^ {0,3}Session:[ \t]*(?:https:\/\/claude\.ai\/code\/)?(session_[a-z0-9]{20,})[ \t]*$/i,
   );
 }
 
 // Every Claude session named in the PR body or its commits counts as an author.
+// Real IDs are long, so words such as session_id never count as one.
 function authorSessions(pr, commits) {
   const text = [pr.body, ...commits.map((c) => c.commit?.message)].join("\n");
   return new Set(
-    (text.match(/session_[a-z0-9]+/gi) ?? []).map((id) => id.toLowerCase()),
+    (text.match(/session_[a-z0-9]{20,}/gi) ?? []).map((id) => id.toLowerCase()),
   );
 }
 
@@ -129,16 +138,19 @@ export function validateEvidence(
   const approves =
     latestReview &&
     latestReview.state !== "CHANGES_REQUESTED" &&
-    new RegExp(String.raw`REVIEW:\s*APPROVE\s*@${request.sha}\b`, "i").test(
-      latestReview.body ?? "",
-    );
+    reviewVerdict(latestReview.body) === `approve @${request.sha}`;
   requireCondition(approves, "Exact-head independent review record required");
   const sameAgent = reviewer === author;
   const session = reviewSession(latestReview.body);
-  if (sameAgent) {
+  if (reviewer === "claude") {
+    requireCondition(
+      commits.length > 0 && commits.length === pr.commits,
+      "Complete PR commit list required",
+    );
+    // Codex may have started a PR that a Claude session later changed.
     const authors = authorSessions(pr, commits);
     requireCondition(
-      authors.size > 0 && session && !authors.has(session),
+      authors.size > 0 ? session && !authors.has(session) : !sameAgent,
       "Claude review must come from a session that did not write the change",
     );
   }

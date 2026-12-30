@@ -158,7 +158,9 @@ Session: session_<reviewer's id>
 ```
 
 The PR body or commits must name the authoring session. Preflight rejects a
-review from any session named there, and the latest review record decides.
+review from any session named there, including on a PR that Codex started. The
+latest review record decides, and its last standalone `REVIEW:` line is the
+verdict.
 Historical D-071 records grant no deployment authorization. Keep
 "phase1_self_check" null in the policy. CI, receipts, token scope and smoke
 checks remain required.

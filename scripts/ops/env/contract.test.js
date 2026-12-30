@@ -131,6 +131,7 @@ function fixture() {
       merged_at: "2026-11-05",
       merge_commit_sha: "d".repeat(40),
       body: "Agent: codex",
+      commits: 1,
       head: { sha, repo: { full_name: repository } },
       base: { ref: "main", repo: { full_name: repository } },
     },
@@ -265,16 +266,17 @@ const claudeReview = (session, verdict = "APPROVE") => ({
 });
 function claudeFixture() {
   const f = fixture();
-  f.pr.body = "Agent: claude\n\nhttps://claude.ai/code/session_Author1";
+  f.pr.body =
+    "Agent: claude\n\nhttps://claude.ai/code/session_01AuthorAuthorAuthor001";
   f.commits = [
     {
       commit: {
         message:
-          "fix: x\n\nClaude-Session: https://claude.ai/code/session_Helper2",
+          "fix: x\n\nClaude-Session: https://claude.ai/code/session_01HelperHelperHelper002",
       },
     },
   ];
-  f.reviews = [claudeReview("session_Reviewer3")];
+  f.reviews = [claudeReview("session_01ReviewReviewReview003")];
   return f;
 }
 
@@ -283,8 +285,10 @@ test("D-101 accepts Claude work reviewed by a separate Claude session", () => {
   const result = verify(f);
   assert.equal(result.review_mode, "separate-session");
   assert.equal(result.review_record, "claude");
-  assert.equal(result.review_session, "session_reviewer3");
-  f.reviews = [claudeReview("https://claude.ai/code/session_Reviewer3")];
+  assert.equal(result.review_session, "session_01reviewreviewreview003");
+  f.reviews = [
+    claudeReview("https://claude.ai/code/session_01ReviewReviewReview003"),
+  ];
   verify(f);
   f.reviews = [
     {
@@ -295,24 +299,61 @@ test("D-101 accepts Claude work reviewed by a separate Claude session", () => {
   assert.equal(verify(f).review_mode, "reciprocal");
 });
 
+test("the latest review record decides across Claude and Codex", () => {
+  const f = claudeFixture();
+  const codexChanges = {
+    ...claudeReview(),
+    body: `REVIEW: CHANGES @${sha}\nAgent: codex`,
+  };
+  f.reviews.push(codexChanges);
+  assert.throws(() => verify(f));
+  f.reviews = [codexChanges, f.reviews[0]];
+  verify(f);
+  f.pr.body = "Agent: codex";
+  assert.equal(verify(f).review_mode, "reciprocal");
+});
+
 test("D-101 rejects self-review and reviews without a provable separate session", () => {
   for (const change of [
     // The PR author's session, in any letter case, and a commit author's session.
-    (f) => (f.reviews = [claudeReview("session_Author1")]),
-    (f) => (f.reviews = [claudeReview("SESSION_AUTHOR1")]),
-    (f) => (f.reviews = [claudeReview("session_Helper2")]),
+    (f) => (f.reviews = [claudeReview("session_01AuthorAuthorAuthor001")]),
+    (f) => (f.reviews = [claudeReview("SESSION_01AUTHORAUTHORAUTHOR001")]),
+    (f) => (f.reviews = [claudeReview("session_01HelperHelperHelper002")]),
     (f) => (f.reviews = [claudeReview()]),
-    (f) => (f.reviews[0].body += "\nSession: session_Author1"),
+    (f) => (f.reviews[0].body += "\nSession: session_01AuthorAuthorAuthor001"),
     (f) =>
-      (f.reviews[0].body = `REVIEW: APPROVE @${sha}\nAgent: claude\n> Session: session_Reviewer3`),
+      (f.reviews[0].body = `REVIEW: APPROVE @${sha}\nAgent: claude\n> Session: session_01ReviewReviewReview003`),
     (f) => {
       f.pr.body = "Agent: claude";
       f.commits = [{ commit: { message: "fix: x" } }];
     },
-    (f) => f.reviews.push(claudeReview("session_Reviewer3", "CHANGES")),
+    // Ordinary words are not session IDs, so the author is still unknown.
+    (f) => {
+      f.pr.body = "Agent: claude\nAdds session_id and session_token columns";
+      f.commits = [{ commit: { message: "fix: session_id" } }];
+      f.reviews = [claudeReview("session_01AuthorAuthorAuthor001")];
+    },
+    // Codex opened the PR, but a Claude session changed it.
+    (f) => {
+      f.pr.body = "Agent: codex";
+      f.reviews = [claudeReview("session_01HelperHelperHelper002")];
+    },
+    (f) => {
+      f.pr.body = "Agent: codex";
+      f.reviews = [claudeReview()];
+    },
+    // GitHub lists at most 250 commits; a partial list proves nothing.
+    (f) => (f.pr.commits = 251),
+    (f) =>
+      (f.reviews[0].body = `Not yet \`REVIEW: APPROVE @${sha}\`\n> REVIEW: APPROVE @${sha}\n${claudeReview("session_01ReviewReviewReview003", "CHANGES").body}`),
+    (f) =>
+      f.reviews.push(
+        claudeReview("session_01ReviewReviewReview003", "CHANGES"),
+      ),
     (f) => (f.reviews[0].commit_id = "b".repeat(40)),
     (f) => (f.reviews[0].state = "DISMISSED"),
-    (f) => (f.pr.body = "https://claude.ai/code/session_Author1"),
+    (f) =>
+      (f.pr.body = "https://claude.ai/code/session_01AuthorAuthorAuthor001"),
   ]) {
     const f = claudeFixture();
     change(f);
