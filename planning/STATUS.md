@@ -6,6 +6,7 @@ Updated 2026-11-13 (SAST) by Claude. **Launch order (D-093): the directory goes 
 
 ## Current work
 
+- **2026-12-30 21:14 (SAST), Claude:** main `7b161a1` (PR #210) is on staging (Worker version `e9c4852b-7914-4855-b4bb-fc43d8580422`), no migration. Returning visitors stay signed in on Home after the one-hour token expires; checked live. The direct update steps are in [scripts/ops/deploy](../scripts/ops/deploy/README.md). Next: test the forms on staging.
 - **2026-12-30 20:51 (SAST), Claude:** main `043000d` (PR #209) is on staging (Worker version `419805e3-17f7-46e0-8c00-ee084459a565`), with migration `listings_hours` applied to staging only. Listing cards show real opening hours. Approved changes now merge and reach staging without asking the owner (D-102); production still needs the owner.
 - **2026-12-30 20:24 (SAST), Claude:** main `2faee6f` (PR #207) is on staging (Worker version `4a459ac5-26d5-4332-bd16-ed76535f58f1`), updated directly with owner approval; the deploy workflow is still blocked. Signed-in pages were toured with four synthetic accounts; forms are not tested yet. Open: Turnstile isn't set up, so business messages are unavailable on staging; the fines pay button shows the total of all fines even when only some are ticked.
 

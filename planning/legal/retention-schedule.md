@@ -43,6 +43,7 @@
 | Search place text and geocodes | 2 | One search | Nobody | **Never stored** (A17, D-082) | s10 |
 | Search and form limiter counters (keyed by a salted hash of IP or of a random cookie) | 2 | Abuse control | System | **Deleted at window end** by a Durable Object alarm: 1 min (IP search), 10 min (search cookie, each form). Global Mapbox quotas (no personal data): 24 h. R-1 fixed | s14(1); an IP is "personal information" ("online identifier", s1) |
 | Search cookie `__Host-cx-search` | 2 | Abuse control | Browser | **24 hours** (cookie lifetime) | Already 86,400 s in `handler.ts` |
+| Sign-in renewal pause cookie `__Host-cx-renew-pause` (holds only `1`) | 1 | Stops repeated renewal attempts | Browser | **Up to 10 minutes** (cookie lifetime) | 600 s if refused, 60 s if Auth was unavailable, in `renew-session.server.ts` |
 | Logs (redacted) | 1 | Operations | Operators | **30 days** (PLAN) | s14(1) |
 | Outbox, notifications | 3 | Delivery | System, admin | **90 days** (PLAN) | s14(1) |
 | Integration events (raw) | 3 | Reconciliation | System, admin | Reconciled → **90 days** (PLAN) | s14(1) |
