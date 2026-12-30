@@ -58,7 +58,7 @@ select is(tests.effect($sql$select * from public.consents where id='b7300000-000
 select is(tests.effect($sql$insert into public.consents(purpose,notice_version,subject_email) values ('demand_notify','privacy-2026-11-11','x@example.test')$sql$),-1,'consents | anonymous | insert denied');
 select is(tests.effect($sql$update public.consents set withdrawn_at=now() where id='b7300000-0000-4000-8000-000000000001'$sql$),-1,'consents | anonymous | update denied');
 select is(tests.effect($sql$delete from public.consents where id='b7300000-0000-4000-8000-000000000001'$sql$),-1,'consents | anonymous | delete denied');
-select is(tests.effect($sql$select * from public.enquiries where id='b7400000-0000-4000-8000-000000000001'$sql$),-1,'enquiries | anonymous | select');
+select is(tests.effect($sql$select id from public.enquiries where id='b7400000-0000-4000-8000-000000000001'$sql$),-1,'enquiries | anonymous | select');
 select is(tests.effect($sql$insert into public.enquiries(listing_public_id,organisation_id,sender_name,sender_email,message,consent_id) values ('b7200000-0000-4000-8000-000000000001','b7100000-0000-4000-8000-00000000000a','Xx','x@example.test','Synthetic matrix insert','b7300000-0000-4000-8000-000000000001')$sql$),-1,'enquiries | anonymous | insert denied');
 select is(tests.effect($sql$update public.enquiries set message='Synthetic changed message' where id='b7400000-0000-4000-8000-000000000001'$sql$),-1,'enquiries | anonymous | update denied');
 select is(tests.effect($sql$delete from public.enquiries where id='b7400000-0000-4000-8000-000000000001'$sql$),-1,'enquiries | anonymous | delete denied');
@@ -78,7 +78,7 @@ select is(tests.effect($sql$select * from public.consents where id='b7300000-000
 select is(tests.effect($sql$insert into public.consents(purpose,notice_version,subject_email) values ('demand_notify','privacy-2026-11-11','x@example.test')$sql$),-1,'consents | self | insert denied');
 select is(tests.effect($sql$update public.consents set withdrawn_at=now() where id='b7300000-0000-4000-8000-000000000001'$sql$),-1,'consents | self | update denied');
 select is(tests.effect($sql$delete from public.consents where id='b7300000-0000-4000-8000-000000000001'$sql$),-1,'consents | self | delete denied');
-select is(tests.effect($sql$select * from public.enquiries where id='b7400000-0000-4000-8000-000000000001'$sql$),0,'enquiries | self | select');
+select is(tests.effect($sql$select id from public.enquiries where id='b7400000-0000-4000-8000-000000000001'$sql$),0,'enquiries | self | select');
 select is(tests.effect($sql$insert into public.enquiries(listing_public_id,organisation_id,sender_name,sender_email,message,consent_id) values ('b7200000-0000-4000-8000-000000000001','b7100000-0000-4000-8000-00000000000a','Xx','x@example.test','Synthetic matrix insert','b7300000-0000-4000-8000-000000000001')$sql$),-1,'enquiries | self | insert denied');
 select is(tests.effect($sql$update public.enquiries set message='Synthetic changed message' where id='b7400000-0000-4000-8000-000000000001'$sql$),-1,'enquiries | self | update denied');
 select is(tests.effect($sql$delete from public.enquiries where id='b7400000-0000-4000-8000-000000000001'$sql$),-1,'enquiries | self | delete denied');
@@ -98,7 +98,7 @@ select is(tests.effect($sql$select * from public.consents where id='b7300000-000
 select is(tests.effect($sql$insert into public.consents(purpose,notice_version,subject_email) values ('demand_notify','privacy-2026-11-11','x@example.test')$sql$),-1,'consents | owner | insert denied');
 select is(tests.effect($sql$update public.consents set withdrawn_at=now() where id='b7300000-0000-4000-8000-000000000001'$sql$),-1,'consents | owner | update denied');
 select is(tests.effect($sql$delete from public.consents where id='b7300000-0000-4000-8000-000000000001'$sql$),-1,'consents | owner | delete denied');
-select is(tests.effect($sql$select * from public.enquiries where id='b7400000-0000-4000-8000-000000000001'$sql$),1,'enquiries | owner | select');
+select is(tests.effect($sql$select id from public.enquiries where id='b7400000-0000-4000-8000-000000000001'$sql$),1,'enquiries | owner | select');
 select is(tests.effect($sql$insert into public.enquiries(listing_public_id,organisation_id,sender_name,sender_email,message,consent_id) values ('b7200000-0000-4000-8000-000000000001','b7100000-0000-4000-8000-00000000000a','Xx','x@example.test','Synthetic matrix insert','b7300000-0000-4000-8000-000000000001')$sql$),-1,'enquiries | owner | insert denied');
 select is(tests.effect($sql$update public.enquiries set message='Synthetic changed message' where id='b7400000-0000-4000-8000-000000000001'$sql$),-1,'enquiries | owner | update denied');
 select is(tests.effect($sql$delete from public.enquiries where id='b7400000-0000-4000-8000-000000000001'$sql$),-1,'enquiries | owner | delete denied');
@@ -118,7 +118,7 @@ select is(tests.effect($sql$select * from public.consents where id='b7300000-000
 select is(tests.effect($sql$insert into public.consents(purpose,notice_version,subject_email) values ('demand_notify','privacy-2026-11-11','x@example.test')$sql$),-1,'consents | staff | insert denied');
 select is(tests.effect($sql$update public.consents set withdrawn_at=now() where id='b7300000-0000-4000-8000-000000000001'$sql$),-1,'consents | staff | update denied');
 select is(tests.effect($sql$delete from public.consents where id='b7300000-0000-4000-8000-000000000001'$sql$),-1,'consents | staff | delete denied');
-select is(tests.effect($sql$select * from public.enquiries where id='b7400000-0000-4000-8000-000000000001'$sql$),0,'enquiries | staff | select');
+select is(tests.effect($sql$select id from public.enquiries where id='b7400000-0000-4000-8000-000000000001'$sql$),0,'enquiries | staff | select');
 select is(tests.effect($sql$insert into public.enquiries(listing_public_id,organisation_id,sender_name,sender_email,message,consent_id) values ('b7200000-0000-4000-8000-000000000001','b7100000-0000-4000-8000-00000000000a','Xx','x@example.test','Synthetic matrix insert','b7300000-0000-4000-8000-000000000001')$sql$),-1,'enquiries | staff | insert denied');
 select is(tests.effect($sql$update public.enquiries set message='Synthetic changed message' where id='b7400000-0000-4000-8000-000000000001'$sql$),-1,'enquiries | staff | update denied');
 select is(tests.effect($sql$delete from public.enquiries where id='b7400000-0000-4000-8000-000000000001'$sql$),-1,'enquiries | staff | delete denied');
@@ -138,7 +138,7 @@ select is(tests.effect($sql$select * from public.consents where id='b7300000-000
 select is(tests.effect($sql$insert into public.consents(purpose,notice_version,subject_email) values ('demand_notify','privacy-2026-11-11','x@example.test')$sql$),-1,'consents | other-org | insert denied');
 select is(tests.effect($sql$update public.consents set withdrawn_at=now() where id='b7300000-0000-4000-8000-000000000001'$sql$),-1,'consents | other-org | update denied');
 select is(tests.effect($sql$delete from public.consents where id='b7300000-0000-4000-8000-000000000001'$sql$),-1,'consents | other-org | delete denied');
-select is(tests.effect($sql$select * from public.enquiries where id='b7400000-0000-4000-8000-000000000001'$sql$),0,'enquiries | other-org | select');
+select is(tests.effect($sql$select id from public.enquiries where id='b7400000-0000-4000-8000-000000000001'$sql$),0,'enquiries | other-org | select');
 select is(tests.effect($sql$insert into public.enquiries(listing_public_id,organisation_id,sender_name,sender_email,message,consent_id) values ('b7200000-0000-4000-8000-000000000001','b7100000-0000-4000-8000-00000000000a','Xx','x@example.test','Synthetic matrix insert','b7300000-0000-4000-8000-000000000001')$sql$),-1,'enquiries | other-org | insert denied');
 select is(tests.effect($sql$update public.enquiries set message='Synthetic changed message' where id='b7400000-0000-4000-8000-000000000001'$sql$),-1,'enquiries | other-org | update denied');
 select is(tests.effect($sql$delete from public.enquiries where id='b7400000-0000-4000-8000-000000000001'$sql$),-1,'enquiries | other-org | delete denied');
@@ -158,7 +158,7 @@ select is(tests.effect($sql$select * from public.consents where id='b7300000-000
 select is(tests.effect($sql$insert into public.consents(purpose,notice_version,subject_email) values ('demand_notify','privacy-2026-11-11','x@example.test')$sql$),-1,'consents | admin aal2 | insert denied');
 select is(tests.effect($sql$update public.consents set withdrawn_at=now() where id='b7300000-0000-4000-8000-000000000001'$sql$),-1,'consents | admin aal2 | update denied');
 select is(tests.effect($sql$delete from public.consents where id='b7300000-0000-4000-8000-000000000001'$sql$),-1,'consents | admin aal2 | delete denied');
-select is(tests.effect($sql$select * from public.enquiries where id='b7400000-0000-4000-8000-000000000001'$sql$),1,'enquiries | admin aal2 | select');
+select is(tests.effect($sql$select id from public.enquiries where id='b7400000-0000-4000-8000-000000000001'$sql$),1,'enquiries | admin aal2 | select');
 select is(tests.effect($sql$insert into public.enquiries(listing_public_id,organisation_id,sender_name,sender_email,message,consent_id) values ('b7200000-0000-4000-8000-000000000001','b7100000-0000-4000-8000-00000000000a','Xx','x@example.test','Synthetic matrix insert','b7300000-0000-4000-8000-000000000001')$sql$),-1,'enquiries | admin aal2 | insert denied');
 select is(tests.effect($sql$update public.enquiries set message='Synthetic changed message' where id='b7400000-0000-4000-8000-000000000001'$sql$),-1,'enquiries | admin aal2 | update denied');
 select is(tests.effect($sql$delete from public.enquiries where id='b7400000-0000-4000-8000-000000000001'$sql$),-1,'enquiries | admin aal2 | delete denied');
@@ -175,7 +175,7 @@ reset role;
 set local request.jwt.claims = '{"sub":"b7000000-0000-4000-8000-000000000005","role":"authenticated","aal":"aal1"}';
 set local role authenticated;
 select is(tests.effect($sql$select * from public.consents where id='b7300000-0000-4000-8000-000000000001'$sql$),0,'consents | admin aal1 | select returns nothing');
-select is(tests.effect($sql$select * from public.enquiries where id='b7400000-0000-4000-8000-000000000001'$sql$),0,'enquiries | admin aal1 | select returns nothing');
+select is(tests.effect($sql$select id from public.enquiries where id='b7400000-0000-4000-8000-000000000001'$sql$),0,'enquiries | admin aal1 | select returns nothing');
 select is(tests.effect($sql$select * from public.demand_requests where id='b7500000-0000-4000-8000-000000000001'$sql$),0,'demand_requests | admin aal1 | select returns nothing');
 select is(tests.effect($sql$select * from public.support_cases where id='b7600000-0000-4000-8000-000000000001'$sql$),0,'support_cases | admin aal1 | select returns nothing');
 

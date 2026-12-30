@@ -95,7 +95,8 @@ export function senderOf(name: string): Sender {
     .split(/\s+/)
     .map((part) => part.replace(/^[^\p{L}\p{N}]+/u, ""))
     .filter((part, i) => i === 0 || part !== "");
-  if (name.includes("@") || parts[0] === "")
+  // What the database stores for a customer without a display name.
+  if (name.includes("@") || name === "CarworX customer" || parts[0] === "")
     return {
       short: "CarworX customer",
       first: "the customer",

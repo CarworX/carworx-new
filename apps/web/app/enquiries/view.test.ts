@@ -55,6 +55,7 @@ describe("enquiry screen words", () => {
       short: "Test O.",
       initials: "TO",
     });
+    expect(senderOf("CarworX customer").short).toBe("CarworX customer");
     expect(senderOf("Deleted account").first).toBe("a deleted account");
   });
 
