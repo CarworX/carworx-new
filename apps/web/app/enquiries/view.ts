@@ -89,7 +89,12 @@ export interface Sender {
  * is stored as "Deleted account".
  */
 export function senderOf(name: string): Sender {
-  const parts = name.trim().split(/\s+/);
+  // "Test (owner)" is "Test O.": initials come from letters, not brackets.
+  const parts = name
+    .trim()
+    .split(/\s+/)
+    .map((part) => part.replace(/^[^\p{L}\p{N}]+/u, ""))
+    .filter((part, i) => i === 0 || part !== "");
   if (name.includes("@") || parts[0] === "")
     return {
       short: "CarworX customer",

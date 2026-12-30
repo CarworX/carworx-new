@@ -51,6 +51,10 @@ describe("enquiry screen words", () => {
       initials: "TN",
     });
     expect(senderOf("  Thandi  ").short).toBe("Thandi");
+    expect(senderOf("Test (owner)")).toMatchObject({
+      short: "Test O.",
+      initials: "TO",
+    });
     expect(senderOf("Deleted account").first).toBe("a deleted account");
   });
 
