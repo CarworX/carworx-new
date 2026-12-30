@@ -29,6 +29,9 @@ export const authRoutes: RouteConfigEntry[] = [
   route("provider", "routes/provider.tsx"),
   route("provider/apply", "routes/provider.apply.tsx"),
   route("provider/reviews", "routes/provider.reviews.tsx"),
+  // D-103: customers' enquiries, by whose turn it is, and one conversation.
+  route("provider/enquiries", "routes/provider.enquiries.tsx"),
+  route("provider/enquiries/:id", "routes/provider.enquiries.$id.tsx"),
   route("provider/get-listed/claim", "routes/provider.get-listed.claim.tsx"),
   route("provider/get-listed/:step", "routes/provider.get-listed.$step.tsx"),
   route("provider/setup/:task/:step", "routes/provider.setup.$task.$step.tsx"),

@@ -120,24 +120,36 @@ beforeAll(async () => {
   stranger = await signIn((await createConfirmedUser("p25-stranger")).email);
 });
 
-describe("provider enquiries inbox", () => {
-  it("encodes reply addresses in provider and admin views without injected recipients", async () => {
+/** The same enquiry, sent from an account and with the D-103 details. */
+function accountEnquiry(
+  listing: string,
+  org: string,
+  sender: string,
+  message: string,
+): string {
+  const id = randomUUID();
+  const consent = randomUUID();
+  sql(`
+    insert into public.consents(id, purpose, notice_version, subject_email)
+      values ('${consent}', 'enquiry_share_with_provider', 'privacy-2026-11-11', 'sender-${TAG}@example.test');
+    insert into public.enquiries(id, listing_public_id, organisation_id, sender_name, sender_email, sender_user_id, message, consent_id, service_slug, car, timing)
+      values ('${id}', '${listing}', '${org}', 'Thandi Synthetic', 'sender-${TAG}@example.test', '${sender}', '${message}', '${consent}', 'mobile-repair', '2019 Volkswagen Polo', 'this_week');`);
+  return id;
+}
+
+describe("admin support replies", () => {
+  it("encodes the reply address without injected recipients", async () => {
     const address = `?to=a%40example.test&bcc=b%40example.test&x=${TAG}@example.test`;
-    const mine = await provider("reply-uri");
-    enquiryFixture(mine.listing, mine.org, "Synthetic reply URI fixture");
-    sql(
-      `update public.enquiries set sender_email='${address}' where listing_public_id='${mine.listing}'`,
-    );
-    const inbox = await (await signIn(mine.owner.email)).send("/provider");
     const support = supportFixture(address);
     const detail = await admin.send(`/admin/support/${support}`);
     const href = `mailto:${encodeURIComponent(address).replaceAll("%40", "@")}`;
-    for (const page of [inbox, detail]) {
-      expect(page.status).toBe(200);
-      expect(page.body).toContain(`href="${href}"`);
-      expect(page.body).not.toContain('href="mailto:?to=');
-    }
+    expect(detail.status).toBe(200);
+    expect(detail.body).toContain(`href="${href}"`);
+    expect(detail.body).not.toContain('href="mailto:?to=');
   });
+});
+
+describe("provider enquiries inbox", () => {
   it("paginates tied enquiry timestamps without losing older messages or tenant isolation", async () => {
     const mine = await provider("paged-inbox");
     const other = await provider("paged-other");
@@ -146,11 +158,11 @@ describe("provider enquiries inbox", () => {
       insert into public.consents(purpose, notice_version, subject_email)
       select 'enquiry_share_with_provider','privacy-2026-11-11','inbox-${TAG}@example.test'
       from generate_series(1,61) returning id)
-      insert into public.enquiries(id, listing_public_id, organisation_id, sender_name, sender_email, message, consent_id, created_at)
+      insert into public.enquiries(id, listing_public_id, organisation_id, sender_name, sender_email, message, consent_id, created_at, last_activity_at)
       select c.id,'${mine.listing}','${mine.org}','Synthetic Sender','inbox-${TAG}@example.test',
-      'Synthetic paged enquiry',c.id,timestamptz '2026-11-01 12:00:00.123456+00' from c returning id`);
+      'Synthetic paged enquiry',c.id,timestamptz '2026-11-01 12:00:00.123456+00',timestamptz '2026-11-01 12:00:00.123456+00' from c returning id`);
     const b = await signIn(mine.owner.email);
-    let path: string | null = "/provider";
+    let path: string | null = "/provider/enquiries";
     const seen: string[] = [];
     for (let pages = 0; path !== null; pages++) {
       expect(pages).toBeLessThan(4);
@@ -172,31 +184,230 @@ describe("provider enquiries inbox", () => {
     }
     expect(seen).toHaveLength(61);
     expect(new Set(seen)).toEqual(new Set(ids));
-    expect((await b.send("/provider?enquiries=invalid")).status).toBe(404);
+    expect((await b.send("/provider/enquiries?before=invalid")).status).toBe(
+      404,
+    );
   });
-  it("shows an owner their own listing's enquiries, and nobody else's", async () => {
+
+  it("shows an owner their own enquiries without the sender's email, and nobody else's", async () => {
     const mine = await provider("mine");
     const theirs = await provider("theirs");
-    enquiryFixture(mine.listing, mine.org, `Synthetic enquiry for mine ${TAG}`);
-    enquiryFixture(
+    const sender = await createConfirmedUser("enq-sender");
+    const id = accountEnquiry(
+      mine.listing,
+      mine.org,
+      sender.id,
+      `Synthetic enquiry for mine ${TAG}`,
+    );
+    const hidden = accountEnquiry(
       theirs.listing,
       theirs.org,
+      sender.id,
       `Synthetic enquiry for theirs ${TAG}`,
     );
 
     const owner = await signIn(mine.owner.email);
-    const page = await owner.send("/provider");
-    expect(page.status).toBe(200);
-    expect(page.headers.get("Cache-Control")).toBe("private, no-store");
-    expect(page.body).toContain("data-enquiries");
-    expect(page.body).toContain(`Synthetic enquiry for mine ${TAG}`);
-    expect(page.body).not.toContain(`Synthetic enquiry for theirs ${TAG}`);
-    expect(page.body).toContain(`mailto:sender-${TAG}@example.test`);
+    expect((await owner.send("/provider")).body).toContain(
+      "1 enquiry is waiting for your reply.",
+    );
+    const inbox = await owner.send("/provider/enquiries");
+    const detail = await owner.send(`/provider/enquiries/${id}`);
+    for (const page of [inbox, detail]) {
+      expect(page.status).toBe(200);
+      expect(page.headers.get("Cache-Control")).toBe("private, no-store");
+      expect(page.body).toContain(`Synthetic enquiry for mine ${TAG}`);
+      expect(page.body).toContain("Thandi S.");
+      expect(page.body).toContain("2019 Volkswagen Polo");
+      expect(page.body).not.toContain(`Synthetic enquiry for theirs ${TAG}`);
+      expect(page.body).not.toContain(`sender-${TAG}@example.test`);
+      expect(page.body).not.toContain(sender.id);
+    }
+    expect((await owner.send(`/provider/enquiries/${hidden}`)).status).toBe(
+      404,
+    );
+    expect((await owner.send("/provider/enquiries/nope")).status).toBe(404);
 
-    // Staff help run the business but don't read customers' messages.
-    const staff = await signIn(mine.staff.email);
-    const staffPage = await staff.send("/provider");
-    expect(staffPage.body).not.toContain(`Synthetic enquiry for mine ${TAG}`);
+    // Staff help run the business but don't read or answer customers'
+    // messages, and neither does an admin or the sender through these pages.
+    for (const email of [mine.staff.email, sender.email]) {
+      const b = await signIn(email);
+      expect((await b.send("/provider/enquiries")).body).not.toContain(id);
+      expect((await b.send(`/provider/enquiries/${id}`)).status).toBe(404);
+      const forced = await b.send(`/provider/enquiries/${id}`, {
+        form: { intent: "reply", kind: "message", body: "Not allowed" },
+      });
+      expect(forced.status).toBe(403);
+    }
+    expect((await admin.send(`/provider/enquiries/${id}`)).status).toBe(404);
+    expect(
+      sqlRows(
+        `select id from public.enquiry_messages where enquiry_id = '${id}'`,
+      ),
+    ).toHaveLength(0);
+
+    const out = await new Browser().send(`/provider/enquiries/${id}`);
+    expect(out.status).toBe(302);
+    expect(out.location).toContain(
+      encodeURIComponent(`/provider/enquiries/${id}`),
+    );
+  });
+
+  it("sends a price range, moves the enquiry along, and closes it", async () => {
+    const mine = await provider("reply");
+    const sender = await createConfirmedUser("enq-reply");
+    const id = accountEnquiry(
+      mine.listing,
+      mine.org,
+      sender.id,
+      "Synthetic brakes squeal",
+    );
+    const owner = await signIn(mine.owner.email);
+    const path = `/provider/enquiries/${id}`;
+    await owner.send(path);
+
+    // Refused in words, with what they typed kept.
+    const wrong = await owner.send(path, {
+      form: {
+        intent: "reply",
+        kind: "price_range",
+        from: "1400",
+        to: "850",
+        body: "Synthetic kept words",
+      },
+    });
+    expect(wrong.status).toBe(400);
+    expect(wrong.body).toContain("the same as the first amount, or more");
+    expect(wrong.body).toContain("Synthetic kept words");
+    expect(wrong.body).toContain('value="1400"');
+
+    const sent = await owner.send(path, {
+      form: {
+        intent: "reply",
+        kind: "price_range",
+        from: "R 850",
+        to: "1 400",
+        body: "Synthetic: sounds like worn pads.",
+      },
+    });
+    expect(sent.status).toBe(302);
+    expect(sent.location).toBe(`${path}?sent=1`);
+    expect(
+      sqlRows(
+        `select side || kind || price_from_cents || '-' || price_to_cents from public.enquiry_messages where enquiry_id = '${id}'`,
+      ),
+    ).toEqual(["businessprice_range85000-140000"]);
+    const after = await owner.send(path);
+    expect(after.body).toContain("R\u00a0850 to R\u00a01\u00a0400");
+    expect((await owner.send("/provider/enquiries")).body).not.toContain(id);
+    expect(
+      (await owner.send("/provider/enquiries?tab=replied")).body,
+    ).toContain(id);
+
+    // "We can't help" closes it, and nothing can be added after that.
+    const declined = await owner.send(path, {
+      form: {
+        intent: "reply",
+        kind: "decline",
+        // Prices left in the hidden boxes are ignored.
+        from: "850",
+        to: "1400",
+        body: "Synthetic: we are full this month.",
+      },
+    });
+    expect(declined.status).toBe(302);
+    const closed = await owner.send(path);
+    expect(closed.body).toContain("This enquiry is closed.");
+    expect(closed.body).not.toContain('name="body"');
+    expect((await owner.send("/provider/enquiries?tab=closed")).body).toContain(
+      id,
+    );
+    const late = await owner.send(path, {
+      form: { intent: "reply", kind: "message", body: "Too late" },
+    });
+    expect(late.status).toBe(409);
+    expect(late.body).toContain("already closed");
+  });
+
+  it("never shows the email of a sender without a display name", async () => {
+    const mine = await provider("noname");
+    const sender = await createConfirmedUser("enq-noname");
+    const id = accountEnquiry(
+      mine.listing,
+      mine.org,
+      sender.id,
+      "Synthetic unnamed question",
+    );
+    sql(
+      `update public.enquiries set sender_name = sender_email where id = '${id}'`,
+    );
+    const owner = await signIn(mine.owner.email);
+    for (const path of ["/provider/enquiries", `/provider/enquiries/${id}`]) {
+      const page = await owner.send(path);
+      expect(page.body).toContain("CarworX customer");
+      expect(page.body).not.toContain(`sender-${TAG}`);
+    }
+  });
+
+  it("lets a manager answer, asks for two-step sign-in when the business does, and refuses a missing CSRF token", async () => {
+    const mine = await provider("manager");
+    const boss = await createConfirmedUser("enq-manager");
+    const sender = await createConfirmedUser("enq-manager-s");
+    sql(
+      `insert into public.memberships(organisation_id, user_id, role, status) values ('${mine.org}', '${boss.id}', 'manager', 'active')`,
+    );
+    const id = accountEnquiry(
+      mine.listing,
+      mine.org,
+      sender.id,
+      "Synthetic manager question",
+    );
+    const path = `/provider/enquiries/${id}`;
+    const b = await signIn(boss.email);
+    expect((await b.send(path)).status).toBe(200);
+    // 1,000 characters as the browser counts them, 1,001 as it sends them.
+    const body = `${"a".repeat(499)}\r\n${"b".repeat(500)}`;
+    const form = { intent: "reply", kind: "message", body };
+    expect((await b.send(path, { form, csrf: false })).status).toBe(403);
+    expect((await b.send(path, { form })).status).toBe(302);
+
+    sql(
+      `update public.organisations set team_mfa_policy = 'managers' where id = '${mine.org}'`,
+    );
+    const inbox = await b.send("/provider/enquiries?tab=replied");
+    expect(inbox.body).toContain("Finish two-step sign-in");
+    expect(inbox.body).not.toContain(id);
+    const step = await b.send(path);
+    expect(step.status).toBe(302);
+    expect(step.location).toBe(
+      `/auth/mfa?returnTo=${encodeURIComponent(path)}`,
+    );
+    const late = await b.send(path, { form });
+    expect(late.location).toBe(step.location);
+    expect(
+      sqlRows(
+        `select id from public.enquiry_messages where enquiry_id = '${id}'`,
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("explains an enquiry from before accounts, and lets the business close it", async () => {
+    const mine = await provider("old");
+    enquiryFixture(mine.listing, mine.org, "Synthetic old enquiry");
+    const id =
+      sqlRows(
+        `select id from public.enquiries where listing_public_id = '${mine.listing}'`,
+      )[0] ?? "";
+    const owner = await signIn(mine.owner.email);
+    const path = `/provider/enquiries/${id}`;
+    await owner.send(path);
+    const refused = await owner.send(path, {
+      form: { intent: "reply", kind: "message", body: "Synthetic question" },
+    });
+    expect(refused.status).toBe(409);
+    expect(refused.body).toContain("reply can&#x27;t reach them");
+    const closed = await owner.send(path, { form: { intent: "close" } });
+    expect(closed.status).toBe(302);
+    expect((await owner.send(path)).body).toContain("This enquiry is closed.");
   });
 });
 

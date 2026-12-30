@@ -382,7 +382,7 @@ try {
   // 5. The provider reads the enquiry.
   const provider = await page(browser);
   await signIn(provider, owner.email);
-  await provider.goto(`${ORIGIN}/provider`);
+  await provider.goto(`${ORIGIN}/provider/enquiries`);
   check(
     "provider sees the enquiry",
     (await provider.locator("[data-enquiry]").count()) === 1,
