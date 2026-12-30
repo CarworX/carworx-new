@@ -6,6 +6,7 @@ Updated 2026-11-13 (SAST) by Claude. **Launch order (D-093): the directory goes 
 
 ## Current work
 
+- **2026-12-30 22:23 (SAST), Claude:** main `cdab913` (PR #213) is on staging (Worker version `49f44ec9-6e48-4a3a-bcab-daa2a2920ed4`), no migration. The fines pay button shows only the ticked fines' total; not yet checked signed in on staging.
 - **2026-12-30 22:20 (SAST), Claude:** main `7afb93e` (PR #212) is on staging (Worker version `6ced120d-f7e5-4dbc-bec1-4024e240c8fa`). The four form bugs are fixed and retested. Next: Turnstile, with the owner's OK. See the [evening handover](claude/HANDOFF-2026-12-30-evening.md).
 - **2026-12-30 21:53 (SAST), Claude:** main `84ec062` (PR #211) is on staging (Worker version `ccd1df73-c975-4554-889a-092f30340913`). Apply, claim, approve and team invite were tested there and work. Review reply is blocked until Turnstile is set up. Four small bugs were found; details in HISTORY.
 - **2026-12-30 21:14 (SAST), Claude:** main `7b161a1` (PR #210) is on staging (Worker version `e9c4852b-7914-4855-b4bb-fc43d8580422`), no migration. Returning visitors stay signed in on Home after the one-hour token expires; checked live. The direct update steps are in [scripts/ops/deploy](../scripts/ops/deploy/README.md).

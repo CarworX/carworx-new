@@ -4,14 +4,14 @@ For the next main session. Replaces the open list in `HANDOFF-2026-12-30.md`. Ru
 
 ## State
 
-- At 22:20 staging ran main `7afb93e` (PR #212), Worker version `6ced120d-f7e5-4dbc-bec1-4024e240c8fa`. Production untouched.
+- Staging runs main `cdab913` (PR #213), Worker version `49f44ec9-6e48-4a3a-bcab-daa2a2920ed4`, since 22:23. Production untouched.
 - Apply, claim, approve and team invite work on staging. The four bugs found there are fixed and retested. Details: end of `planning/HISTORY.md`.
 - Staging updates: follow `scripts/ops/deploy/README.md`.
 
 ## Open, in suggested order
 
 1. **Turnstile** (needs the owner's OK). It turns on messages, and lets review replies be tested. Until then the review page still links to "Send a message", and the "Send … a message" heading sits above the unavailable notice.
-2. **Fines pay button:** fixed and merged in #213. Its own thread updates staging and records it. Before real payments, settle the open point in its HISTORY entry: sandbox checkout charges the full amount, the page shows the discounted one.
+2. **Fines pay button:** fixed and merged in #213. It is on staging but not yet checked there signed in. Before real payments, settle the open point in its HISTORY entry: sandbox checkout charges the full amount, the page shows the discounted one.
 3. **Owner's decisions:**
    - Should resubmitting a rejected listing ask for the "These details are true" tick again?
    - Should that tick be stored? It is only enforced now.
