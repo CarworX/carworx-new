@@ -88,7 +88,11 @@ export default function Support({
             Please try again later.
           </StatusNote>
         ) : (
-          <form method="post" className="grid gap-4" data-form="support">
+          <form
+            method="post"
+            className="grid grid-cols-1 gap-4"
+            data-form="support"
+          >
             <CsrfField token={loaderData.csrf} />
             <FormProblem
               problem={actionData?.problem}
