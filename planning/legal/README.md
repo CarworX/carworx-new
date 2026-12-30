@@ -55,6 +55,20 @@ Vendor facts used in the section 72 assessment and the privacy notice, also read
 | **OQ-L6** | **Children.** The draft says the site is for people aged 18 and over (POPIA s1 "child" is under 18; s34 prohibits processing children's information without a s35 authorisation). Is that acceptable? | Sign-up needs an age statement | 1, 2 |
 | **OQ-L7** | **PAIA manual.** The 2025 amendment **deletes** regulation 4(1)(c) (the duty to ensure a PAIA manual under PAIA ss14 and 51) and 4(2) (copies of it) from the POPIA Regulations, so the 2021 IO Guidance Note paras 6.2.3 and 6.2.6 are out of date on this point. Whether PAIA s51 itself still requires a manual from a private body like CarworX wasn't checked: PAIA wasn't read. Should agents read PAIA and draft one if needed? | May still be required under PAIA itself | 6 |
 
+## Before My fines can open (added 2026-12-31)
+
+My fines and the Didit ID check run on staging only. Draft 2 of the notice and terms describes them. These points must close before they open to the public. None blocks the directory launch, as long as My fines stays off.
+
+| ID | Point | Why it matters | Who |
+|---|---|---|---|
+| **OQ-L8** | **Is consent enough for the ID check and for fines?** Face data is "biometric information" (POPIA s26(a)), and a fine is about an "alleged" offence (s26(b)(i)). Both are banned unless a s27 ground applies; the drafts rely on consent, s27(1)(a) | Without a valid ground the processing is unlawful | South African lawyer |
+| **OQ-L9** | **Does the Information Regulator have to approve this first?** s57(1)(a) requires prior authorisation to process unique identifiers (such as ID numbers) for a purpose other than the one intended at collection **and** to link them with other parties' records. s57(1)(d) requires it to send special personal information to a country without adequate protection. If either applies, s58(2) says we can't start until the Regulator answers | The wait can be 4 to 17 weeks (s58(3), (4)) | South African lawyer |
+| **OQ-L10** | **Didit settings in the live account.** (1) Choose the shortest workable retention: a new account starts at its plan's longest (1 year on Free). (2) Turn off model training, which Didit has on by default. (3) Decide on the duplicate-face search, which is on; the notice discloses it. (4) Accept the data processing agreement | The notice promises a limit, and says nothing about training because it should be off | Owner |
+| **OQ-L11** | **Code gaps.** (1) Closing an account deletes the check at Didit but leaves Didit's profile of the person (name, date of birth, devices): also call Didit's user deletion. (2) The consent box doesn't mention face data, Ireland or that fines are alleged offences. (3) The page says CarworX "never receives" the photos, but Didit's result message can include details from the document and an admin can open the photos in Didit | The notice must be true, and consent must be "specific and informed" (s1) | Agents, with the owner's OK |
+| **OQ-L12** | **Fines partner and AARTO.** Who the partner is, what we send (it will probably need the full ID number, which we don't keep), and what paying does to the right to dispute under AARTO and the Criminal Procedure Act, neither of which was read | The notice has a bracket here; the terms make a cautious statement | Owner and lawyer |
+
+Sources read 2026-12-31: POPIA ss26, 27, 33, 57, 58 and 71 (the same gazette as above); Didit's [data retention](https://docs.didit.me/console/data-retention), [model training](https://docs.didit.me/console/model-training-preference), [user deletion](https://docs.didit.me/management-api/users/delete), [biometric data policy](https://didit.me/terms/biometric-data-policy) and [verification privacy notice](https://didit.me/en/terms/verification-privacy-notice/).
+
 ## Regulations cross-check (2026-11-11)
 
 The Regulations relating to the Protection of Personal Information, 2018, as amended by GN 6126 (GG 52523, 17 April 2025, "with immediate effect"). Each amended regulation and where the drafts deal with it:

@@ -17,7 +17,7 @@ POPIA s72(1): a responsible party "may not transfer personal information about a
 Related duties:
 - **s18(1)(g):** tell people about the transfer and "the level of protection afforded".
 - **s21(1):** a **written contract** must make each operator keep the s19 security measures.
-- **s57(1)(d):** prior authorisation is needed to transfer **special personal information or children's information** to a country without adequate protection. CarworX collects neither (sections 3 and 11 of the privacy notice), so s57(1)(d) doesn't apply.
+- **s57(1)(d):** prior authorisation is needed to transfer **special personal information or children's information** to a country without adequate protection. The directory collects neither. **The Didit ID check does** (face data, row T7), so s57(1)(d) must be answered before My fines opens (README OQ-L9).
 - **s73(b):** breaching s72 is an "interference with the protection of the personal information".
 
 POPIA doesn't publish a list of "adequate" countries. **This draft doesn't assume** that UK or EU law is automatically adequate under s72(1)(a). It relies on the operators' binding agreements, backed by s72(1)(c) where a contract exists.
@@ -41,10 +41,14 @@ No row is cleared today. **Applying a candidate ground isn't the same as proving
 | T2b | Cloudflare | **Every anonymous visitor's** IP address, request and cookies; the limiter's salted hashes; Turnstile signals | Global network | **(a)** only: an anonymous visitor has no contract with CarworX, and no consent is asked for | **UNASSESSED.** The Cloudflare DPA's s72(1)(a) fit must be checked; its transfer wording is written for European law (OQ-L4) |
 | T3 | **Mapbox** (geocoding, static map image) | Place text typed by **any** visitor, often anonymous; fixed-premises pins | United States ("In AWS in the United States", Mapbox DPA FAQ) | **(a)** only | **UNASSESSED.** Mapbox DPA Schedule C (SCCs) must be checked against s72(1)(a). Until then, consider geocoding only for signed-in users, or accept that T3 blocks launch |
 | T4 | **Google** (sign-in, only if chosen) | Name, email, avatar; the sign-in event | United States and elsewhere | Candidate: **(b)** consent, which POPIA defines as "voluntary, specific and informed" (s1). Possibly **(c)** once an account exists | **CONDITIONAL.** Prerequisites: (1) the sign-in page shows, *before* the Google button, a specific notice that Google processes the data outside South Africa; (2) email sign-up remains an equal alternative, so choosing Google is voluntary; (3) the implementation and wording are reviewed. A Google button alone isn't consent. **(a) is not relied on**: no Google agreement has been reviewed |
-| T5 | **Email provider** for sign-in mail (gap P-4) | Account holders' email address and message | Resend, for example: "All account data … is stored in the United States regardless of the sending region" | Candidate: **(c)**: confirmation and reset emails are needed to run the account | **CONDITIONAL.** Prerequisites: (1) gap P-4 picks the provider; (2) a necessity note covers sending through that provider abroad. Any other mail needs a new ground |
+| T5 | **Email provider**: Resend, for sign-in, account and enquiry emails | Account holders' email address and the email (never the enquiry text) | Resend, for example: "All account data … is stored in the United States regardless of the sending region" | Candidate: **(c)**: confirmation and reset emails are needed to run the account | **CONDITIONAL.** Prerequisites: (1) gap P-4 picks the provider; (2) a necessity note covers sending through that provider abroad. Any other mail needs a new ground |
 | T6 | **Backups** (owner destinations, D-044) | Full encrypted exports of everything above | The owner's chosen places (OQ-B1). Unknown; may be outside South Africa | If the destination is **inside** South Africa (for example the owner's own computer), there is no s72 transfer. If **outside**, a ground is needed, most likely **(a)** via the storage provider's terms | **UNASSESSED** until OQ-B1 names the destinations. Encryption to an owner-held key is a strong **safeguard** (section 4) but **not** a ground |
+| T7 | **Didit** (ID check, My fines only; added 2026-12-31) | ID photo, selfie, face data, device and connection details of people who choose the check. **Special personal information** | European Union (Ireland), the only location Didit offers today | Candidate: **(b)** consent | **CONDITIONAL.** Prerequisites: (1) the consent box names Didit, face data and Ireland before the check starts; (2) Didit's data processing agreement is in force; (3) README OQ-L8 to OQ-L10 are answered. Staging only until then |
 
 ### T1b enquiry-field necessity note (2026-11-11)
+
+> **Update 2026-12-31:** enquiries now need an account (D-097), so T1b covers no new enquiries and T1a does. The business no longer receives the sender's email address; CarworX keeps it to send reply alerts (D-103).
+
 
 The visitor specifically asks CarworX to deliver an enquiry to the selected
 provider. The proposed pre-contractual purpose is limited to that request:
@@ -79,7 +83,7 @@ Both candidate regions are in Europe; neither is in South Africa (Supabase lists
 
 | Safeguard | Effect |
 |---|---|
-| No ID numbers, no card or bank data, no special personal information in Phase 2 | Lowers the harm of any foreign access; keeps s57 out of play |
+| No ID numbers, no card or bank data, no special personal information in the directory. My fines keeps the last 4 digits only | Lowers the harm of any foreign access; keeps s57 out of play for the directory |
 | Search place text never stored; geocodes never stored (A17) | Mapbox sees one short query, once |
 | Mobile base location stored only in a private table; never in public output (A10) | The most sensitive provider data is reachable only through the database's own rules |
 | Server-side Mapbox calls (D-084) | The visitor's IP never reaches Mapbox |
