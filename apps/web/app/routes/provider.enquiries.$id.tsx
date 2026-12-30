@@ -9,12 +9,12 @@ import { field } from "../auth/forms";
 import { throwRedirect, throwStatus } from "../auth/http.server";
 import { requireSignedIn } from "../auth/session.server";
 import { CsrfField } from "../auth/ui";
+import { enquiryBusinesses } from "../enquiries/businesses.server";
 import {
-  firstName,
   parseRand,
   randText,
+  senderOf,
   serviceText,
-  shortName,
   timingText,
   whenText,
 } from "../enquiries/view";
@@ -70,16 +70,8 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   const db = signedIn.supabase;
   const id = params.id;
   if (!UUID.test(id)) throwStatus(404, signedIn.headers);
-  const memberships = await db
-    .from("memberships")
-    .select("organisation_id, role")
-    .eq("user_id", signedIn.user.id)
-    .eq("status", "active")
-    .overrideTypes<
-      { organisation_id: string; role: string }[],
-      { merge: false }
-    >();
-  if (memberships.error !== null) throwStatus(503, signedIn.headers);
+  const mine = await enquiryBusinesses(db);
+  if (mine === null) throwStatus(503, signedIn.headers);
   // Only as this business: an admin's wider read has no place on this page.
   const found = await db
     .from("enquiries")
@@ -87,17 +79,20 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
       "id, listing_public_id, sender_name, service_slug, car, timing, message, state, closed_by, created_at",
     )
     .eq("id", id)
-    .in(
-      "organisation_id",
-      memberships.data
-        .filter((m) => m.role !== "staff")
-        .map((m) => m.organisation_id),
-    )
+    .in("organisation_id", mine.orgs)
     .maybeSingle()
     .overrideTypes<Row, { merge: false }>();
   if (found.error !== null) throwStatus(503, signedIn.headers);
   const enquiry = found.data;
-  if (enquiry === null) throwStatus(404, signedIn.headers);
+  if (enquiry === null) {
+    // Their business may hide it until they finish two-step sign-in.
+    if (mine.needsMfa)
+      throwRedirect(
+        `/auth/mfa?returnTo=${encodeURIComponent(`/provider/enquiries/${id}`)}`,
+        signedIn.headers,
+      );
+    throwStatus(404, signedIn.headers);
+  }
   const [messages, listing] = await Promise.all([
     db
       .from("enquiry_messages")
@@ -118,6 +113,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   ]);
   if (messages.error !== null) throwStatus(503, signedIn.headers);
   const now = Date.now();
+  const sender = senderOf(enquiry.sender_name);
   const service = serviceText(enquiry.service_slug);
   const facts: { label: string; value: string }[] = [];
   for (const [label, value] of [
@@ -132,8 +128,9 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     {
       csrf: context.security.csrfToken,
       id: enquiry.id,
-      name: shortName(enquiry.sender_name),
-      first: firstName(enquiry.sender_name),
+      name: sender.short,
+      first: sender.first,
+      label: sender.label,
       service,
       received: whenText(enquiry.created_at, now),
       message: enquiry.message,
@@ -218,7 +215,8 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     kind: field(form, "kind"),
     from: field(form, "from"),
     to: field(form, "to"),
-    body: field(form, "body").trim(),
+    // Browsers send line breaks as CRLF; count each once, as they do.
+    body: field(form, "body").replace(/\r\n?/g, "\n").trim(),
   };
   const refuse = (
     status: number,
@@ -305,10 +303,10 @@ export default function ProviderEnquiry({
           {e.received}
         </p>
         {actionData?.problem ? (
-          <StatusNote tone="err" title="That didn't send.">
+          <StatusNote tone="err" title="That didn't work.">
             {actionData.problem}
           </StatusNote>
-        ) : e.justSent && !closed ? (
+        ) : e.justSent && e.state === "customer" ? (
           <StatusNote tone="ok" title="Your reply is sent.">
             It&rsquo;s {e.first}&rsquo;s turn now. You can still add to it.
           </StatusNote>
@@ -316,8 +314,8 @@ export default function ProviderEnquiry({
         {closed ? (
           <StatusNote title="This enquiry is closed.">
             {e.closedBy === "business"
-              ? "You closed it."
-              : `${e.first} closed it.`}
+              ? "Your business closed it."
+              : "The customer closed it."}
           </StatusNote>
         ) : null}
         <div className="cx-enq-two">
@@ -326,7 +324,7 @@ export default function ProviderEnquiry({
               <li className="cx-msg">
                 <p>{e.message}</p>
                 <small>
-                  {e.first} · {e.received}
+                  {e.label} · {e.received}
                 </small>
               </li>
               {e.messages.map((m) => (
@@ -347,7 +345,7 @@ export default function ProviderEnquiry({
                   )}
                   <p>{m.body}</p>
                   <small>
-                    {m.mine ? "You" : e.first} · {m.when}
+                    {m.mine ? "You" : e.label} · {m.when}
                   </small>
                 </li>
               ))}
@@ -427,13 +425,25 @@ export default function ProviderEnquiry({
                     Send reply
                   </Button>
                 </Form>
-                <Form method="post">
-                  <CsrfField token={e.csrf} />
-                  <input type="hidden" name="intent" value="close" />
-                  <Button type="submit" variant="outline" size="sm" busy={busy}>
-                    Close enquiry
-                  </Button>
-                </Form>
+                <details className="cx-edit">
+                  <summary>Close enquiry</summary>
+                  <Form method="post" className="cx-replybox">
+                    <CsrfField token={e.csrf} />
+                    <input type="hidden" name="intent" value="close" />
+                    <p className="cx-small">
+                      Nobody can add to it afterwards, and it can&rsquo;t be
+                      opened again.
+                    </p>
+                    <Button
+                      type="submit"
+                      variant="outline"
+                      size="sm"
+                      busy={busy}
+                    >
+                      Yes, close it
+                    </Button>
+                  </Form>
+                </details>
               </>
             )}
           </div>

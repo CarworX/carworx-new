@@ -72,17 +72,45 @@ export function waitingTag(
   };
 }
 
-/** "Thandi Nkosi" as "Thandi N."; one word stays as it is. */
-export function shortName(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  const last = parts.length > 1 ? parts.at(-1) : undefined;
-  return last === undefined
-    ? (parts[0] ?? "")
-    : `${parts[0] ?? ""} ${last.charAt(0).toUpperCase()}.`;
+export interface Sender {
+  /** "Thandi N.", for lists. */
+  short: string;
+  /** "Thandi", inside a sentence. */
+  first: string;
+  /** "Thandi", on its own. */
+  label: string;
+  initials: string;
 }
 
-export function firstName(name: string): string {
-  return name.trim().split(/\s+/)[0] ?? "";
+/**
+ * A customer's name as a business sees it. An account without a display name
+ * is stored under its email address, which stays private; a deleted account
+ * is stored as "Deleted account".
+ */
+export function senderOf(name: string): Sender {
+  const parts = name.trim().split(/\s+/);
+  if (name.includes("@") || parts[0] === "")
+    return {
+      short: "CarworX customer",
+      first: "the customer",
+      label: "Customer",
+      initials: "C",
+    };
+  if (name === "Deleted account")
+    return {
+      short: name,
+      first: "a deleted account",
+      label: name,
+      initials: "D",
+    };
+  const first = parts[0] ?? "";
+  const last = parts.length > 1 ? (parts.at(-1) ?? "").charAt(0) : "";
+  return {
+    short: last === "" ? first : `${first} ${last.toUpperCase()}.`,
+    first,
+    label: first,
+    initials: `${first.charAt(0)}${last}`.toUpperCase(),
+  };
 }
 
 const TIMING: Record<string, string> = {

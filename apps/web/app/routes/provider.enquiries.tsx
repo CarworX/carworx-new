@@ -7,9 +7,10 @@ import { data, Link } from "react-router";
 
 import { throwStatus } from "../auth/http.server";
 import { requireSignedIn } from "../auth/session.server";
+import { enquiryBusinesses } from "../enquiries/businesses.server";
 import {
+  senderOf,
   serviceText,
-  shortName,
   timingText,
   waitingTag,
   whenText,
@@ -20,8 +21,9 @@ import {
   PAGE_SIZE,
   parseClaimCursor,
 } from "../server/providers/forms";
-import { initialsOf } from "../sites/Reviews";
+import { ButtonLink } from "../ui/Button";
 import { Crumbs } from "../ui/Crumbs";
+import { StatusNote } from "../ui/Note";
 import { PublicShell } from "../ui/public/PublicShell";
 import type { Route } from "./+types/provider.enquiries";
 
@@ -64,19 +66,9 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     TABS.find((t) => t.tab === url.searchParams.get("tab")) ?? TABS[0];
   const cursor = parseClaimCursor(url.searchParams.get("before"));
   if (cursor === "invalid") throwStatus(404, signedIn.headers);
-  const memberships = await db
-    .from("memberships")
-    .select("organisation_id, role")
-    .eq("user_id", signedIn.user.id)
-    .eq("status", "active")
-    .overrideTypes<
-      { organisation_id: string; role: string }[],
-      { merge: false }
-    >();
-  if (memberships.error !== null) throwStatus(503, signedIn.headers);
-  const orgs = memberships.data
-    .filter((m) => m.role !== "staff")
-    .map((m) => m.organisation_id);
+  const mine = await enquiryBusinesses(db);
+  if (mine === null) throwStatus(503, signedIn.headers);
+  const { orgs } = mine;
 
   const page = db
     .from("enquiries")
@@ -116,17 +108,19 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     {
       tab: tab.tab,
       paged: cursor !== null,
+      needsMfa: mine.needsMfa,
       counts: counts.map((c) => (c.error === null ? c.count : null)),
       enquiries: shown.map((e) => {
         const latest = e.enquiry_messages[0];
+        const sender = senderOf(e.sender_name);
         const closedTag: Tag = {
           tone: "info",
           text: e.closed_by === "business" ? "Closed by you" : "Closed by them",
         };
         return {
           id: e.id,
-          name: shortName(e.sender_name),
-          initials: initialsOf(e.sender_name),
+          name: sender.short,
+          initials: sender.initials,
           facts: [serviceText(e.service_slug), e.car, timingText(e.timing)]
             .filter((fact) => fact !== null)
             .join(" · "),
@@ -165,7 +159,7 @@ const EMPTY: Record<Tab, string> = {
 export default function ProviderEnquiries({
   loaderData,
 }: Route.ComponentProps) {
-  const { tab, counts, enquiries, older, paged } = loaderData;
+  const { tab, counts, enquiries, older, paged, needsMfa } = loaderData;
   return (
     <PublicShell signedIn>
       <section className="cx-mid cx-flow" aria-labelledby="enquiries-h">
@@ -181,6 +175,24 @@ export default function ProviderEnquiries({
         <p className="cx-sub">
           Quick replies win more work. New ones are at the top.
         </p>
+        {needsMfa ? (
+          <>
+            <StatusNote
+              tone="warn"
+              title="Finish two-step sign-in to see every enquiry."
+            >
+              One of your businesses asks its team to use it.
+            </StatusNote>
+            <div>
+              <ButtonLink
+                size="sm"
+                href="/auth/mfa?returnTo=%2Fprovider%2Fenquiries"
+              >
+                Two-step sign-in
+              </ButtonLink>
+            </div>
+          </>
+        ) : null}
         <nav aria-label="Enquiries tabs" className="cx-tabs reviews">
           {TABS.map((t, i) => (
             <a
@@ -195,7 +207,7 @@ export default function ProviderEnquiries({
             </a>
           ))}
         </nav>
-        {enquiries.length === 0 ? (
+        {enquiries.length === 0 && needsMfa ? null : enquiries.length === 0 ? (
           <div className="cx-empty center">
             <h2>{EMPTY[tab]}</h2>
           </div>

@@ -328,6 +328,68 @@ describe("provider enquiries inbox", () => {
     expect(late.body).toContain("already closed");
   });
 
+  it("never shows the email of a sender without a display name", async () => {
+    const mine = await provider("noname");
+    const sender = await createConfirmedUser("enq-noname");
+    const id = accountEnquiry(
+      mine.listing,
+      mine.org,
+      sender.id,
+      "Synthetic unnamed question",
+    );
+    sql(
+      `update public.enquiries set sender_name = sender_email where id = '${id}'`,
+    );
+    const owner = await signIn(mine.owner.email);
+    for (const path of ["/provider/enquiries", `/provider/enquiries/${id}`]) {
+      const page = await owner.send(path);
+      expect(page.body).toContain("CarworX customer");
+      expect(page.body).not.toContain(`sender-${TAG}`);
+    }
+  });
+
+  it("lets a manager answer, asks for two-step sign-in when the business does, and refuses a missing CSRF token", async () => {
+    const mine = await provider("manager");
+    const boss = await createConfirmedUser("enq-manager");
+    const sender = await createConfirmedUser("enq-manager-s");
+    sql(
+      `insert into public.memberships(organisation_id, user_id, role, status) values ('${mine.org}', '${boss.id}', 'manager', 'active')`,
+    );
+    const id = accountEnquiry(
+      mine.listing,
+      mine.org,
+      sender.id,
+      "Synthetic manager question",
+    );
+    const path = `/provider/enquiries/${id}`;
+    const b = await signIn(boss.email);
+    expect((await b.send(path)).status).toBe(200);
+    // 1,000 characters as the browser counts them, 1,001 as it sends them.
+    const body = `${"a".repeat(499)}\r\n${"b".repeat(500)}`;
+    const form = { intent: "reply", kind: "message", body };
+    expect((await b.send(path, { form, csrf: false })).status).toBe(403);
+    expect((await b.send(path, { form })).status).toBe(302);
+
+    sql(
+      `update public.organisations set team_mfa_policy = 'managers' where id = '${mine.org}'`,
+    );
+    const inbox = await b.send("/provider/enquiries?tab=replied");
+    expect(inbox.body).toContain("Finish two-step sign-in");
+    expect(inbox.body).not.toContain(id);
+    const step = await b.send(path);
+    expect(step.status).toBe(302);
+    expect(step.location).toBe(
+      `/auth/mfa?returnTo=${encodeURIComponent(path)}`,
+    );
+    const late = await b.send(path, { form });
+    expect(late.location).toBe(step.location);
+    expect(
+      sqlRows(
+        `select id from public.enquiry_messages where enquiry_id = '${id}'`,
+      ),
+    ).toHaveLength(1);
+  });
+
   it("explains an enquiry from before accounts, and lets the business close it", async () => {
     const mine = await provider("old");
     enquiryFixture(mine.listing, mine.org, "Synthetic old enquiry");

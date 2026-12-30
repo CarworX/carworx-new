@@ -4,7 +4,7 @@ import {
   ageText,
   parseRand,
   randText,
-  shortName,
+  senderOf,
   waitingTag,
   whenText,
 } from "./view";
@@ -42,8 +42,21 @@ describe("enquiry screen words", () => {
   });
 
   it("shortens names", () => {
-    expect(shortName("Thandi Nkosi")).toBe("Thandi N.");
-    expect(shortName("  Thandi  ")).toBe("Thandi");
+    expect(senderOf("Thandi van der Nkosi")).toEqual({
+      short: "Thandi N.",
+      first: "Thandi",
+      label: "Thandi",
+      initials: "TN",
+    });
+    expect(senderOf("  Thandi  ").short).toBe("Thandi");
+    expect(senderOf("Deleted account").first).toBe("a deleted account");
+  });
+
+  it("never shows an email address used as a name", () => {
+    for (const name of ["someone@example.test", "a b@example.test", ""])
+      expect(Object.values(senderOf(name)).join(" ")).toBe(
+        "CarworX customer the customer Customer C",
+      );
   });
 
   it.each([

@@ -302,7 +302,6 @@ export async function loader({ request, context }: Route.LoaderArgs) {
           ? claimCursor(last)
           : null,
       claimsPaged: cursor !== null,
-      claimsCursor: url.searchParams.get("claims"),
     },
     { headers: signedIn.headers },
   );
