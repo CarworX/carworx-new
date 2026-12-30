@@ -6,7 +6,7 @@ const USER = "11111111-1111-4111-8111-111111111111";
 const SESSION = "https://verify.didit.me/session/abc";
 const start = vi.hoisted(() => vi.fn());
 const status = vi.hoisted(() => ({ state: "none" }));
-const read = vi.hoisted(() => ({ error: null as unknown }));
+const read = vi.hoisted((): { error: unknown } => ({ error: null }));
 
 vi.mock("../server/identity/didit.server", () => ({
   createIdentitySession: start,
