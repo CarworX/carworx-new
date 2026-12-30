@@ -17,6 +17,8 @@ insert into public.consents(id, purpose, notice_version, subject_email) values
   ('bac20000-0000-4000-8000-000000000002','demand_notify','privacy-2026-11-01','bk1.demand@example.test');
 insert into public.enquiries(listing_public_id, organisation_id, sender_name, sender_email, message, consent_id) values
   ('ca7c1000-0000-4000-8000-000000000001','5eed0000-0000-4000-8000-0000000000a1','Synthetic Sender','bk1.enquiry@example.test','Synthetic enquiry message','bac20000-0000-4000-8000-000000000001');
+insert into public.enquiry_messages(enquiry_id, side, body)
+  select id, 'business', 'Synthetic enquiry reply' from public.enquiries where sender_email = 'bk1.enquiry@example.test';
 insert into public.demand_requests(email, category_slug, province, consent_id, expires_at, last_activity_at) values
   ('bk1.demand@example.test','wash-and-detailing','gauteng','bac20000-0000-4000-8000-000000000002', date_trunc('second', now()) + interval '12 months', date_trunc('second', now()));
 insert into public.support_cases(email, topic, message) values
