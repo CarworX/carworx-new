@@ -1,3 +1,4 @@
+import type { Timing } from "../server/forms/parse";
 import { SERVICE_OPTIONS } from "../server/providers/forms";
 
 /*
@@ -88,7 +89,12 @@ export interface Sender {
  * is stored as "Deleted account".
  */
 export function senderOf(name: string): Sender {
-  const parts = name.trim().split(/\s+/);
+  // "Test (owner)" is "Test O.": initials come from letters, not brackets.
+  const parts = name
+    .trim()
+    .split(/\s+/)
+    .map((part) => part.replace(/^[^\p{L}\p{N}]+/u, ""))
+    .filter((part, i) => i === 0 || part !== "");
   if (name.includes("@") || parts[0] === "")
     return {
       short: "CarworX customer",
@@ -113,13 +119,15 @@ export function senderOf(name: string): Sender {
   };
 }
 
-const TIMING: Record<string, string> = {
+export const TIMING: Record<Timing, string> = {
   asap: "As soon as possible",
   this_week: "This week",
   flexible: "I'm flexible",
 };
 export function timingText(timing: string | null): string | null {
-  return timing === null ? null : (TIMING[timing] ?? null);
+  return timing !== null && Object.hasOwn(TIMING, timing)
+    ? TIMING[timing as Timing]
+    : null;
 }
 
 export function serviceText(slug: string | null): string | null {
@@ -151,4 +159,24 @@ export function parseRand(text: string): number | null {
   if (m === null) return null;
   const cents = Number(m[1]) * 100 + Number((m[2] ?? "").padEnd(2, "0"));
   return cents >= 100 && cents <= 100_000_000 ? cents : null;
+}
+
+/** One amount, or "R 850 to R 1 400". Null for a message without a price. */
+export function priceText(m: {
+  price_from_cents: number | null;
+  price_to_cents: number | null;
+}): string | null {
+  const { price_from_cents: from, price_to_cents: to } = m;
+  if (from === null || to === null) return null;
+  return from === to ? randText(from) : `${randText(from)} to ${randText(to)}`;
+}
+
+/** "SS" for Shine Studio, for a business's round badge. */
+export function businessInitials(name: string): string {
+  const words = name.match(/[\p{L}\p{N}]+/gu) ?? [];
+  return words
+    .slice(0, 2)
+    .map((w) => Array.from(w)[0] ?? "")
+    .join("")
+    .toUpperCase();
 }

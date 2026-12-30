@@ -284,7 +284,7 @@ export function ReviewsSection({
               Only customers who contacted {business} through CarworX can review
               it. That keeps reviews from real customers.
             </p>
-            <a href="#enquiry" className="cx-btn outlined sm">
+            <a href={`${pathname}/enquiry`} className="cx-btn outlined sm">
               Send a message
             </a>
           </div>
@@ -309,7 +309,7 @@ export function ReviewsSection({
               : null}
           </p>
           {canMessage ? (
-            <a href="#enquiry" className="cx-btn primary">
+            <a href={`${pathname}/enquiry`} className="cx-btn primary">
               Send a message
             </a>
           ) : null}

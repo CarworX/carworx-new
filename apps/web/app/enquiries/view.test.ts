@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  businessInitials,
+  priceText,
   ageText,
   parseRand,
   randText,
@@ -49,6 +51,10 @@ describe("enquiry screen words", () => {
       initials: "TN",
     });
     expect(senderOf("  Thandi  ").short).toBe("Thandi");
+    expect(senderOf("Test (owner)")).toMatchObject({
+      short: "Test O.",
+      initials: "TO",
+    });
     expect(senderOf("Deleted account").first).toBe("a deleted account");
   });
 
@@ -80,5 +86,20 @@ describe("enquiry screen words", () => {
   it("writes prices with spaces", () => {
     expect(randText(140_000)).toBe("R\u00a01\u00a0400");
     expect(randText(85_050)).toBe("R\u00a0850.50");
+  });
+});
+
+describe("priceText and businessInitials", () => {
+  it("words one amount or a range", () => {
+    const price = (from: number | null, to: number | null) =>
+      priceText({ price_from_cents: from, price_to_cents: to });
+    expect(price(null, null)).toBeNull();
+    expect(price(85_000, 85_000)).toBe("R\u00a0850");
+    expect(price(85_000, 140_000)).toBe("R\u00a0850 to R\u00a01\u00a0400");
+  });
+  it("takes a business's first two words", () => {
+    expect(businessInitials("Shine Studio Rosebank")).toBe("SS");
+    expect(businessInitials("(4x4) élan")).toBe("4É");
+    expect(businessInitials("!")).toBe("");
   });
 });

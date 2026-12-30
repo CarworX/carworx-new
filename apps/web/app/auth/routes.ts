@@ -22,6 +22,10 @@ export const authRoutes: RouteConfigEntry[] = [
   route("account/privacy/download", "routes/account.privacy.download.ts"),
   route("account/photo", "routes/account.photo.ts"),
   route("account/business", "routes/account.business.tsx"),
+  // D-103: every business this person asked, and one conversation.
+  route("account/enquiries", "routes/account.enquiries.tsx"),
+  route("account/enquiries/:id", "routes/account.enquiries.$id.tsx"),
+  route("account/enquiries/:id/sent", "routes/account.enquiries.$id.sent.tsx"),
   route("account/:tab", "routes/account.$tab.tsx"),
   route("org/:orgId", "auth/routes/org.tsx"),
   route("admin", "auth/routes/admin.tsx"),

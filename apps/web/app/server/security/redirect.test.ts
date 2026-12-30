@@ -20,6 +20,8 @@ describe("safeReturnTo", () => {
     "/provider/claim/0b0b5f4e-2f8c-4b55-9a52-6a5f3c7d1e20",
     "/p/0b0b5f4e-2f8c-4b55-9a52-6a5f3c7d1e20",
     "/p/0b0b5f4e-2f8c-4b55-9a52-6a5f3c7d1e20#enquiry",
+    "/p/0b0b5f4e-2f8c-4b55-9a52-6a5f3c7d1e20/enquiry",
+    "/account/enquiries/0b0b5f4e-2f8c-4b55-9a52-6a5f3c7d1e20",
     "/fines/mine",
     "/fines/mine?payment=0b0b5f4e-2f8c-4b55-9a52-6a5f3c7d1e20",
     "/fines/verify",

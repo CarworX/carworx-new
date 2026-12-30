@@ -62,6 +62,10 @@ async function user(label: string) {
     email_confirm: true,
   });
   if (error !== null) throw new Error("createUser failed");
+  // As sign-up does (ACCOUNT_TERMS_VERSION), so the account is not pending.
+  psql(
+    `insert into public.consents(user_id, purpose, notice_version) values ('${data.user.id}', 'account_terms', 'account-terms-v1')`,
+  );
   return { id: data.user.id, email };
 }
 
@@ -292,31 +296,54 @@ try {
     insert into public.listings(public_id, organisation_id, service_slug, display_name, description, metro, mode, status, provenance_kind, provenance_reference)
       values ('${listing}', '${org}', 'wash', 'Forms E2E Wash (synthetic)', 'Synthetic mobile wash for the forms browser run', 'Gauteng', 'mobile', 'live', 'provider_application', 'synthetic-forms-e2e');`);
 
-  // 1. Enquiry from the listing page.
+  // 1. Enquiry: written signed out, kept through sign-in, then sent.
+  const customer = await user("customer");
   const visitor = await phone(browser);
   await visitor.goto(`${ORIGIN}/p/${listing}`);
+  await visitor.getByRole("link", { name: "Send an enquiry" }).click();
+  await visitor.waitForURL(/\/enquiry$/);
+  await visitor.getByLabel("Your car (optional)").fill("2019 Volkswagen Polo");
+  await visitor.getByText("This week").click();
+  await visitor
+    .getByLabel("Your message")
+    .fill("Synthetic: can you wash two cars on Saturday morning?");
+  await visitor.getByRole("button", { name: "Send enquiry" }).click();
+  await visitor.getByRole("dialog").waitFor();
+  await shot(visitor, "01-enquiry-sign-in-step");
+  await visitor
+    .getByRole("link", { name: "I already have an account" })
+    .click();
+  await visitor.getByLabel("Email").fill(customer.email);
+  await visitor.getByLabel("Password").fill(PASSWORD);
+  await visitor.getByRole("button", { name: "Sign in", exact: true }).click();
+  await visitor.waitForURL(/\/enquiry$/);
+  await visitor.locator('[data-human-check="enquiry"] p').first().waitFor();
+  await visitor.getByText("Your message is kept.").waitFor();
+  check(
+    "everything written is kept through sign-in",
+    (await visitor.getByLabel("Your car (optional)").inputValue()) ===
+      "2019 Volkswagen Polo" &&
+      (await visitor.getByLabel("This week").isChecked()) &&
+      (await visitor.getByLabel("Your message").inputValue()).startsWith(
+        "Synthetic: can you wash",
+      ),
+  );
   const consent = visitor.locator(
     '[data-form="enquiry"] input[name="consent"]',
   );
   check("enquiry consent starts unticked", !(await consent.isChecked()));
-  await visitor.getByLabel("Your name").fill("Sam Sender");
-  await visitor.getByLabel("Your email", { exact: true }).fill(visitorEmail);
-  await visitor
-    .getByLabel("Your message")
-    .fill("Synthetic: can you wash two cars on Saturday morning?");
-  await visitor.locator('[data-human-check="enquiry"] p').waitFor();
   await shot(visitor, "01-enquiry-form");
   // The browser won't send it unticked (required); the server refuses too.
-  await visitor.getByRole("button", { name: "Send message" }).click();
-  check("unticked enquiry is not sent", !visitor.url().includes("sent=1"));
+  await visitor.getByRole("button", { name: "Send enquiry" }).click();
+  check("unticked enquiry is not sent", visitor.url().endsWith("/enquiry"));
   await consent.check({ force: true });
-  await visitor.getByRole("button", { name: "Send message" }).click();
-  await visitor.waitForURL(/sent=1/);
+  await visitor.getByRole("button", { name: "Send enquiry" }).click();
+  await visitor.waitForURL(/\/sent$/);
   check(
-    "enquiry stored",
+    "enquiry stored with its details",
     psql(
-      `select count(*) from public.enquiries where sender_email = '${visitorEmail}'`,
-    ) === "1",
+      `select car || '|' || timing from public.enquiries where sender_user_id = '${customer.id}'`,
+    ) === "2019 Volkswagen Polo|this_week",
   );
   await shot(visitor, "02-enquiry-sent");
 
@@ -388,6 +415,28 @@ try {
     (await provider.locator("[data-enquiry]").count()) === 1,
   );
   await shot(provider, "08-provider-enquiries");
+  await provider.locator("[data-enquiry] a").click();
+  await provider.getByLabel("From", { exact: true }).fill("850");
+  await provider.getByLabel("To", { exact: true }).fill("1400");
+  await provider
+    .getByLabel("Your message")
+    .fill("Synthetic: Saturday is fine.");
+  await provider.getByRole("button", { name: "Send reply" }).click();
+  await provider.waitForURL(/sent=1/);
+  await visitor.goto(`${ORIGIN}/account/enquiries`);
+  await shot(visitor, "08-my-enquiries");
+  await visitor.locator("[data-enquiry] a").click();
+  await visitor.getByText("Synthetic: Saturday is fine.").waitFor();
+  await shot(visitor, "08-my-enquiry-replied");
+  await visitor.getByLabel("Your message").fill("Synthetic: nine o'clock?");
+  await visitor.getByRole("button", { name: "Send", exact: true }).click();
+  await visitor.waitForURL(/sent=1/);
+  check(
+    "the customer's answer reaches the business",
+    psql(
+      `select state || (select count(*) from public.enquiry_messages m where m.enquiry_id = e.id) from public.enquiries e where sender_user_id = '${customer.id}'`,
+    ) === "business2",
+  );
 
   // 6. The aal2 admin reads demand and support.
   const adminUser = await user("admin");

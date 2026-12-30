@@ -68,18 +68,43 @@ export function email(form: FormData): string | null {
 }
 
 /**
- * An enquiry asks only for the message (D-097): the sender is the signed-in
- * account, and the database reads their name and email from it.
+ * An enquiry asks for the message and, if they like, the service, car and
+ * timing (D-103). The sender is the signed-in account (D-097): the database
+ * reads their name and email from it.
  */
 export interface Enquiry {
   message: string;
+  /** Null for "Something else". The database checks the listing offers it. */
+  service: string | null;
+  car: string | null;
+  timing: Timing | null;
 }
+export const TIMINGS = ["asap", "this_week", "flexible"] as const;
+export type Timing = (typeof TIMINGS)[number];
 export function parseEnquiry(form: FormData): Parsed<Enquiry> {
   const message = multiline(form, "message", 10, 1000);
-  if (message === null) return { ok: false, problem: "invalid_input" };
+  const service = field(form, "service");
+  const car = field(form, "car").trim();
+  const chosen = field(form, "timing");
+  const timing = TIMINGS.find((t) => t === chosen) ?? null;
+  if (
+    message === null ||
+    (service !== "" && !/^[a-z0-9-]{1,80}$/.test(service)) ||
+    (car !== "" && (car.length < 2 || car.length > 80 || CONTROL.test(car))) ||
+    (chosen !== "" && timing === null)
+  )
+    return { ok: false, problem: "invalid_input" };
   if (!isTicked(form, "consent"))
     return { ok: false, problem: "consent_required" };
-  return { ok: true, value: { message } };
+  return {
+    ok: true,
+    value: {
+      message,
+      service: service === "" ? null : service,
+      car: car === "" ? null : car,
+      timing,
+    },
+  };
 }
 
 export interface Demand {

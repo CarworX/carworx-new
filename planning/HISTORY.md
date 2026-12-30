@@ -386,3 +386,9 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 - The button summed every payable fine while checkout charges the ticked ones. It now sums the ticked ones; with none ticked, or without JavaScript, it names no amount. Display only.
 - Noticed, not changed: sandbox `startCheckout` charges `fine.cents`, while the page shows the discounted `payCents`. No sandbox fine has a discount today; settle before real payments.
 - Checks: `pnpm run check` passed locally.
+
+## 2026-12-31 — Claude, enquiry flow step 2 on staging
+
+- Main `53b3ee7` (PR #216) deployed directly to `carworx-web-staging` at 00:09 SAST. Worker version `a8a9812f-a2d6-41d8-99eb-7fe66a366f5b`; previous `5fe60425-c02b-4cc4-8f6d-2dc16b2e63b0`. No migration. 7 new asset files, uploaded through a temporary R2 folder that was removed.
+- Checked: `/healthz` 200; production still answers 200; as the synthetic customer (owner of Form test Wash A) the inbox listed two enquiries, and a price range of R 850 to R 1 400 was sent on "Test message 01".
+- Found there: a name like "Test (owner)" showed as "Test (.". Fixed in the step 3 pull request.

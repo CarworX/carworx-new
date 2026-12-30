@@ -75,7 +75,7 @@ export function HumanCheck({
   return (
     <div className="grid gap-2">
       <div ref={box} data-human-check={action} />
-      <p className="type-caption text-quiet">
+      <p className="type-caption text-muted">
         A quick check by Cloudflare stops spam. It needs JavaScript, so this
         form can't be sent with JavaScript turned off.
       </p>

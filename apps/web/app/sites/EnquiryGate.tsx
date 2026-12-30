@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 
 const subscribe = () => () => undefined;
 
@@ -51,16 +51,22 @@ export function EnquiryGate({
       <div className="gate-grab" aria-hidden="true" />
       <h2 id="gate-h">Sign in to send your enquiry</h2>
       <p id="gate-p">
-        A free account lets {provider} reply to you, and keeps your bookings and
-        messages in one place.
+        A free account lets {provider} reply to you, and keeps your enquiries in
+        one place.
       </p>
       <div className="gate-keep" role="status">
         ✓ Your message is kept. You'll come straight back here.
       </div>
-      <a className="btn" href={`/auth/sign-up?returnTo=${back}`}>
+      <a
+        className="cx-btn primary wide"
+        href={`/auth/sign-up?returnTo=${back}`}
+      >
         Create free account
       </a>
-      <a className="btn secondary" href={`/auth/sign-in?returnTo=${back}`}>
+      <a
+        className="cx-btn outlined wide"
+        href={`/auth/sign-in?returnTo=${back}`}
+      >
         I already have an account
       </a>
       {onClose ? (
@@ -75,57 +81,4 @@ export function EnquiryGate({
       ) : null}
     </dialog>
   );
-}
-
-const TTL_MS = 60 * 60 * 1000;
-
-/**
- * "Your message is kept": the draft waits in this browser for an hour, so it
- * survives the sign-in or sign-up round trip, including a confirmation link
- * opened in a new tab (which a per-tab sessionStorage would lose). It is
- * removed as soon as the message is sent, and it never leaves the browser.
- */
-export function useEnquiryDraft(listingId: string) {
-  const key = `cx-enquiry-draft:${listingId}`;
-  const save = useCallback(
-    (message: string) => {
-      try {
-        if (message.trim() === "") localStorage.removeItem(key);
-        else
-          localStorage.setItem(
-            key,
-            JSON.stringify({ m: message.slice(0, 1000), at: Date.now() }),
-          );
-      } catch {
-        // Storage can be off (private mode); the step still works.
-      }
-    },
-    [key],
-  );
-  const restore = useCallback((): string | null => {
-    try {
-      const raw = localStorage.getItem(key);
-      if (raw === null) return null;
-      const draft = JSON.parse(raw) as { m?: unknown; at?: unknown };
-      if (
-        typeof draft.m !== "string" ||
-        typeof draft.at !== "number" ||
-        Date.now() - draft.at > TTL_MS
-      ) {
-        localStorage.removeItem(key);
-        return null;
-      }
-      return draft.m;
-    } catch {
-      return null;
-    }
-  }, [key]);
-  const clear = useCallback(() => {
-    try {
-      localStorage.removeItem(key);
-    } catch {
-      // Nothing to clear.
-    }
-  }, [key]);
-  return { save, restore, clear };
 }

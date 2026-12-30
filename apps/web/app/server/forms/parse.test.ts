@@ -37,7 +37,12 @@ describe("parseEnquiry", () => {
   it("accepts a complete form", () => {
     expect(parseEnquiry(form(ENQUIRY))).toEqual({
       ok: true,
-      value: { message: ENQUIRY.message },
+      value: {
+        message: ENQUIRY.message,
+        service: null,
+        car: null,
+        timing: null,
+      },
     });
   });
   it("needs the consent box ticked", () => {
@@ -58,7 +63,30 @@ describe("parseEnquiry", () => {
     const r = parseEnquiry(
       form({ ...ENQUIRY, name: "Someone Else", email: "other@example.test" }),
     );
-    expect(r).toEqual({ ok: true, value: { message: ENQUIRY.message } });
+    expect(r.ok && Object.keys(r.value).sort()).toEqual([
+      "car",
+      "message",
+      "service",
+      "timing",
+    ]);
+  });
+  it("takes the service, car and timing, and bounds them (D-103)", () => {
+    expect(
+      parseEnquiry(
+        form({ ...ENQUIRY, service: "wash", car: " Polo ", timing: "asap" }),
+      ),
+    ).toMatchObject({
+      ok: true,
+      value: { service: "wash", car: "Polo", timing: "asap" },
+    });
+    for (const bad of <Record<string, string>[]>[
+      { service: "Not A Slug" },
+      { car: "x" },
+      { car: "x".repeat(81) },
+      { car: "Polo\u0007" },
+      { timing: "tomorrow" },
+    ])
+      expect(parseEnquiry(form({ ...ENQUIRY, ...bad })).ok).toBe(false);
   });
   it("keeps line breaks in the message", () => {
     const r = parseEnquiry(

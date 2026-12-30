@@ -64,6 +64,7 @@ export function SiteHeader() {
     initials: viewer.initials,
     csrf,
     links: [
+      { href: "/account/enquiries", label: "My enquiries" },
       { href: "/fines/mine", label: "My fines" },
       { href: "/account", label: "Account" },
       { href: "/provider", label: "My business" },

@@ -14,6 +14,8 @@ export default [
   route("search/map", "routes/search.map.ts"),
   route("c/:category", "routes/c.$category.tsx"),
   route("p/:publicId", "routes/p.$publicId.tsx"),
+  // D-103: ask this business for a price (approved screen 1).
+  route("p/:publicId/enquiry", "routes/p.$publicId.enquiry.tsx"),
   route("p/:publicId/review", "routes/p.$publicId.review.tsx"),
   route(
     "p/:publicId/reviews/:reviewId/report",
@@ -27,7 +29,7 @@ export default [
   route("fines/verify", "routes/fines.verify.tsx"),
   // A6: one notice on this ID: its details and a single payment.
   route("fines/:id", "routes/fines.$id.tsx"),
-  // P2-5 visitor forms (Claude 22). The enquiry form lives on /p/:publicId.
+  // P2-5 visitor forms (Claude 22). The enquiry form is /p/:publicId/enquiry.
   route("demand", "routes/demand.tsx"),
   route("support", "routes/support.tsx"),
   // G-PROD E1 and E2: rendered from planning/legal/ (drafts until approved).
