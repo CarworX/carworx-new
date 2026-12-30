@@ -124,7 +124,7 @@ export default function Claim({
   const year = new Date().getUTCFullYear();
   return (
     <PublicShell signedIn>
-      <h1 className="type-display-lg">Claim {loaderData.listing.name}</h1>
+      <h1 className="cx-h1">Claim {loaderData.listing.name}</h1>
       <p className="type-body mt-3 max-w-[65ch]">
         If you run this business, you can ask to manage its listing. An admin
         reviews every claim first. If someone already manages it, they can

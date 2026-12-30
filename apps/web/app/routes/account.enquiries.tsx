@@ -7,7 +7,6 @@ import { myEnquiries, type MyEnquiry } from "../enquiries/mine.server";
 import { businessInitials, priceText, whenText } from "../enquiries/view";
 import { claimCursor, parseClaimCursor } from "../server/providers/forms";
 import { ButtonLink } from "../ui/Button";
-import { Crumbs } from "../ui/Crumbs";
 import { PublicShell } from "../ui/public/PublicShell";
 import type { Route } from "./+types/account.enquiries";
 
@@ -111,12 +110,6 @@ export default function MyEnquiries({ loaderData }: Route.ComponentProps) {
   return (
     <PublicShell>
       <section className="cx-enq cx-flow" aria-labelledby="mine-h">
-        <Crumbs
-          items={[
-            { label: "Account", href: "/account" },
-            { label: "Enquiries" },
-          ]}
-        />
         <h1 id="mine-h" className="cx-h1">
           My enquiries
         </h1>

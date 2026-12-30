@@ -10,7 +10,6 @@ import { useEnquiryDraft } from "../enquiries/useEnquiryDraft";
 import { whenText } from "../enquiries/view";
 import { UUID } from "../server/providers/forms";
 import { ButtonLink } from "../ui/Button";
-import { Crumbs } from "../ui/Crumbs";
 import { PublicShell } from "../ui/public/PublicShell";
 import type { Route } from "./+types/account.enquiries.$id.sent";
 
@@ -53,7 +52,6 @@ export default function EnquirySent({ loaderData: e }: Route.ComponentProps) {
   return (
     <PublicShell>
       <section className="cx-ask cx-flow" aria-labelledby="sent-h">
-        <Crumbs items={[{ label: "Enquiry sent" }]} />
         <h1 id="sent-h" className="cx-h1">
           Your enquiry is on its way
         </h1>

@@ -83,7 +83,7 @@ describe("/search page: the Sites preview search screen", () => {
     expect(h).toContain("What do you need?");
     expect(h).not.toMatch(/name="area"[^>]*required/);
     expect(h).toContain('class="card summary"');
-    expect(h).toContain('class="title"');
+    expect(h).toContain('class="cx-h1"');
     expect(h).toContain('href="/auth/sign-up"');
   });
 

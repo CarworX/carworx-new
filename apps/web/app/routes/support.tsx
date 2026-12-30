@@ -57,8 +57,8 @@ export default function Support({
 }: Route.ComponentProps) {
   return (
     <PublicShell>
-      <h1 className="type-display-lg">Contact support</h1>
-      <div className="mt-6 grid max-w-[65ch] gap-4">
+      <h1 className="cx-h1">Contact support</h1>
+      <div className="mt-6 grid max-w-[65ch] grid-cols-1 gap-4">
         <section id="support-contact" data-support-contact>
           <h2 className="type-heading">Email support</h2>
           {loaderData.contactEmail ? (
@@ -88,18 +88,22 @@ export default function Support({
             Please try again later.
           </StatusNote>
         ) : (
-          <form method="post" className="grid gap-4" data-form="support">
+          <form
+            method="post"
+            className="grid grid-cols-1 gap-4"
+            data-form="support"
+          >
             <CsrfField token={loaderData.csrf} />
             <FormProblem
               problem={actionData?.problem}
               title="We couldn't send your message."
             />
-            <div className="cx-field">
+            <div className="cx-field grid-cols-1">
               <label htmlFor="support-topic">What's it about?</label>
               <select
                 id="support-topic"
                 name="topic"
-                className="cx-input"
+                className="cx-input w-full min-w-0"
                 required
                 defaultValue=""
               >

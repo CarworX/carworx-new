@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { AnnouncementBar, type Announcement } from "../site/AnnouncementBar";
 import { SiteFooter } from "../site/SiteFooter";
 import { SiteHeader } from "../site/SiteHeader";
 
@@ -11,22 +12,26 @@ import { SiteHeader } from "../site/SiteHeader";
  */
 export function PublicShell({
   wide = false,
+  announcement,
   children,
 }: {
   current?: string;
   signedIn?: boolean;
   /** Home: sections set their own rhythm, so main has no top margin. */
   wide?: boolean;
+  /** This page's own announcement, in place of the site-wide one. */
+  announcement?: Announcement;
   children: ReactNode;
 }) {
   return (
     <div className="cx-canvas flex min-h-dvh flex-col">
+      <AnnouncementBar announcement={announcement} />
       <div className="cx-shell-top">
         <SiteHeader />
       </div>
       <main
         id="main"
-        className={`mx-auto w-full max-w-[1180px] flex-1 px-4 pb-24 sm:px-6 ${wide ? "" : "mt-10"}`}
+        className={`mx-auto w-full max-w-[1180px] flex-1 px-4 pb-24 sm:px-6 ${wide ? "" : "cx-page-top"}`}
       >
         {children}
       </main>

@@ -6,30 +6,6 @@
   gap: 18px;
 }
 
-.cx-account-who {
-  display: flex;
-  gap: 14px;
-  align-items: center;
-}
-
-.cx-account-who h1 {
-  font-size: clamp(24px, 5vw, 32px);
-  font-weight: 500;
-  line-height: 1.125;
-  letter-spacing: -0.03em;
-}
-
-.cx-account-avatar {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  flex: none;
-  color: var(--ink);
-  background: var(--canvas-2);
-  border-radius: 50%;
-}
-
 .cx-account-box {
   display: grid;
   gap: 12px;

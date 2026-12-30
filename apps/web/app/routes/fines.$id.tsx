@@ -7,7 +7,7 @@ import { data, Form, Link, redirect } from "react-router";
 import { throwRedirect, throwStatus } from "../auth/http.server";
 import { requireSignedIn } from "../auth/session.server";
 import { CsrfField } from "../auth/ui";
-import { FINES_HOME, VERIFY, landingFines } from "../fines/fine-links";
+import { FINES_HOME, VERIFY } from "../fines/fine-links";
 import { fineById, rand, shortDate } from "../fines/fine-view";
 import {
   hasApprovedIdentity,
@@ -17,7 +17,6 @@ import {
 } from "../server/fines/sandbox.server";
 import { PublicShell } from "../ui/public/PublicShell";
 import { Button } from "../ui/Button";
-import { Crumbs } from "../ui/Crumbs";
 import { StatusNote } from "../ui/Note";
 import type { Route } from "./+types/fines.$id";
 
@@ -90,16 +89,6 @@ export default function FineDetail({
         className="cx-fine-detail cx-mid cx-flow"
         aria-labelledby="fine-h"
       >
-        <Crumbs
-          items={[
-            { label: "Home", href: "/" },
-            { label: "Fines", href: landingFines },
-            { label: "Fine details" },
-          ]}
-        />
-        <p className="cx-small cx-back">
-          <Link to={FINES_HOME}>← My fines</Link>
-        </p>
         <h1 id="fine-h" className="cx-h1">
           {fine.offence}
         </h1>
@@ -110,6 +99,9 @@ export default function FineDetail({
           {fine.discounted ? (
             <span className="cx-badge info">Discount</span>
           ) : null}
+          <span className="cx-small">
+            <Link to={FINES_HOME}>All my fines</Link>
+          </span>
         </div>
         {actionData?.problem ? (
           <StatusNote tone="err" title="That didn't work.">

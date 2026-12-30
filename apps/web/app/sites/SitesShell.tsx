@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import sitesCss from "./app.css?url";
+import { AnnouncementBar } from "../ui/site/AnnouncementBar";
 import { SiteFooter } from "../ui/site/SiteFooter";
 import { SiteHeader } from "../ui/site/SiteHeader";
 
@@ -14,6 +15,7 @@ export const SITES_LINKS = [{ rel: "stylesheet", href: sitesCss }] as const;
 export function SitesShell({ children }: { children: ReactNode }) {
   return (
     <div className="sites">
+      <AnnouncementBar />
       <div className="cx-shell-top">
         <SiteHeader />
       </div>

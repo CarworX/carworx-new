@@ -415,3 +415,10 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 - **For the privacy notice (owner):** name Didit; the ID photo, selfie, face geometry and last 4 digits; Didit's screen says biometrics are kept up to 12 months; the new cookie. Didit's workflow also has face search (duplicate faces) on: decide whether to keep it.
 - **Known gap:** a phone that scans the code from a computer opens `verify.didit.me`, with our branding.
 - **To test on staging with real phones:** camera on iPhone and Android, inside the frame.
+
+## 2026-12-31 — Claude, one clean page heading (D-104)
+
+- Owner request with a reference picture: just the page heading, no trail above it, announcements in a bar at the top, one typography for all pages.
+- Before: 38 screens measured at 1280 and 390 px had headings from 24 to 64 px in three weights; 12 pages showed a breadcrumb trail. After: one heading, 64 px (36 px on phones), weight 600; headings inside cards keep their card size.
+- Display only: no database or server change, and no legal wording changed. The draft notice on the privacy and terms pages moved, word for word, into the announcement bar. The Contact support form no longer runs off a phone screen.
+- Checked with made-up accounts on a local copy, not yet on staging.

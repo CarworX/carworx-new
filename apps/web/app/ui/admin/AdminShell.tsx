@@ -38,10 +38,7 @@ export function AdminShell({
   return (
     <PublicShell signedIn>
       <div className="cx-admin-workspace">
-        <header className="cx-admin-head">
-          <p className="cx-eyebrow">Admin</p>
-          <h1>{title}</h1>
-        </header>
+        <h1 className="cx-h1">{title}</h1>
         <nav aria-label="Admin" className="cx-admin-nav">
           {LINKS.map((l) => (
             <a

@@ -10,7 +10,6 @@ import { throwRedirect, throwStatus } from "../auth/http.server";
 import { getSignedIn } from "../auth/session.server";
 import { CsrfField } from "../auth/ui";
 import { Button } from "../ui/Button";
-import { Crumbs } from "../ui/Crumbs";
 import { PublicShell } from "../ui/public/PublicShell";
 import { StatusNote } from "../ui/Note";
 import { listingById } from "../server/catalogue/public";
@@ -152,19 +151,21 @@ export default function WriteReview({
         className="cx-review-write cx-narrow cx-flow"
         aria-labelledby="review-h"
       >
-        <Crumbs
-          items={[{ label: business, href: back }, { label: "Review" }]}
-        />
-        <p className="cx-small cx-back">
-          <Link to={back}>← Back to {business}</Link>
-        </p>
         {failed ? (
-          <StatusNote
-            tone="warn"
-            title="We couldn't load your review just now."
-          >
-            Try again in a moment.
-          </StatusNote>
+          <>
+            <h1 id="review-h" className="cx-h1">
+              How was {business}?
+            </h1>
+            <p className="cx-sub">
+              <Link to={back}>Back to {business}</Link>
+            </p>
+            <StatusNote
+              tone="warn"
+              title="We couldn't load your review just now."
+            >
+              Try again in a moment.
+            </StatusNote>
+          </>
         ) : !eligible && mine === null ? (
           <div className="cx-empty center">
             <img src={noreplyIll} alt="" width={160} height={114} />
@@ -190,7 +191,7 @@ export default function WriteReview({
             <p className="cx-sub">
               Your review shows your first name and initial. One review per
               business. You can edit it later; we show &ldquo;Edited&rdquo; and
-              the date.
+              the date. <Link to={back}>Back to {business}</Link>
             </p>
             {problem ? (
               <StatusNote tone="err" title="That didn't save.">

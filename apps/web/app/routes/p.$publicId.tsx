@@ -167,14 +167,16 @@ export default function ListingPage({ loaderData }: Route.ComponentProps) {
         name={listing.display_name}
         service={listing.service_name}
       />
-      <a className="back" href={category ? `/c/${category.slug}` : "/search"}>
-        ← {category ? category.label : "Find a service"}
-      </a>
-      <div className="eyebrow">
-        {category ? `${category.label} · ` : ""}
+      <h1 className="cx-h1">{listing.display_name}</h1>
+      <p className="cx-sub cx-place">
+        {category ? (
+          <>
+            <a href={`/c/${category.slug}`}>{category.label}</a>
+            {" · "}
+          </>
+        ) : null}
         {listing.metro}
-      </div>
-      <h1 className="title">{listing.display_name}</h1>
+      </p>
       {listing.cover_key ? (
         <img
           className="cover-photo"

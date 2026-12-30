@@ -13,12 +13,7 @@ import { throwRedirect, throwStatus } from "../auth/http.server";
 import { requireSignedIn, type SignedIn } from "../auth/session.server";
 import { CsrfField } from "../auth/ui";
 import { dispatchFinesCallback } from "./api.fines.callback";
-import {
-  FINES_HOME,
-  VERIFY,
-  fineHref,
-  landingFines,
-} from "../fines/fine-links";
+import { FINES_HOME, VERIFY, fineHref } from "../fines/fine-links";
 import {
   finesView,
   paymentView,
@@ -41,7 +36,6 @@ import {
 import { PublicShell } from "../ui/public/PublicShell";
 import { Lockup } from "../ui/brand/Lockup";
 import { Button } from "../ui/Button";
-import { Crumbs } from "../ui/Crumbs";
 import { Icon } from "../ui/Icon";
 import { StatusNote } from "../ui/Note";
 import type { Route } from "./+types/fines.mine";
@@ -282,13 +276,6 @@ export default function MyFines({
         className="cx-fines-page cx-mid cx-flow"
         aria-labelledby="fines-h"
       >
-        <Crumbs
-          items={[
-            { label: "Home", href: "/" },
-            { label: "Fines", href: landingFines },
-            { label: "My fines" },
-          ]}
-        />
         <h1 id="fines-h" className="cx-h1">
           Your fines
         </h1>

@@ -90,16 +90,12 @@ export default function CategoryPage({ loaderData }: Route.ComponentProps) {
     "";
   return (
     <SitesShell>
-      <nav className="cx-crumbs" aria-label="Breadcrumb">
-        <a href="/">Home</a> / <a href="/#services">Find a service</a> /{" "}
-        <span aria-current="page">{category.label}</span>
-      </nav>
       <section className="cx-cathero">
         <span className="keyobj" aria-hidden="true">
           <img src={icon} alt="" />
         </span>
         <div>
-          <h1>{category.label}</h1>
+          <h1 className="cx-h1">{category.label}</h1>
           <p>{SUB[category.slug] ?? ""}</p>
         </div>
         <a className="cx-loc unset" href="#location">

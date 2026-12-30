@@ -57,7 +57,7 @@ describe("/p/:publicId: the preview listing view", () => {
   it("has the preview's title block, tags, cards and message side card", () => {
     const h = renderListing();
     expect(h.match(/<h1\b/g)).toHaveLength(1);
-    expect(h).toContain('class="title"');
+    expect(h).toContain('class="cx-h1"');
     expect(h).toContain('class="tag green"');
     expect(h).toContain("Workshop you visit");
     expect(h).toContain("12 Kestrel Lane, Rosebank · Gauteng");

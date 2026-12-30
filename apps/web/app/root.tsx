@@ -89,8 +89,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   return (
     <main className="cx-canvas grid min-h-dvh place-items-center p-4 text-center">
       <div>
-        <p className="cx-eyebrow">Error</p>
-        <h1 className="type-heading mt-2">Something went wrong</h1>
+        <h1 className="cx-h1">Something went wrong</h1>
         <p className="type-body text-muted mt-2">{details}</p>
       </div>
     </main>

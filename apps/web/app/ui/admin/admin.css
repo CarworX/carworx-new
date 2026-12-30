@@ -9,14 +9,6 @@
 .cx-admin-workspace > * {
   min-width: 0;
 }
-.cx-admin-head h1 {
-  font-size: clamp(30px, 5vw, 40px);
-  font-weight: 500;
-  line-height: 1.1;
-  letter-spacing: -0.035em;
-  overflow-wrap: anywhere;
-}
-
 .cx-admin-nav {
   display: flex;
   gap: 8px;

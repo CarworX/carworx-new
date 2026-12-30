@@ -358,12 +358,12 @@ export default function GetListed(props: Route.ComponentProps) {
   return <Application key={props.loaderData.step} {...props} />;
 }
 
-const HEADS: Record<Step, { eyebrow: string; title: string }> = {
-  business: { eyebrow: "Step 1 · Business", title: "Tell us who you are" },
-  service: { eyebrow: "Step 2 · Service", title: "What you offer" },
-  location: { eyebrow: "Step 3 · Location", title: "Where customers find you" },
-  about: { eyebrow: "Step 4 · About", title: "Hours and a line about you" },
-  check: { eyebrow: "Check", title: "Is this right?" },
+const HEADS: Record<Step, { title: string }> = {
+  business: { title: "Tell us who you are" },
+  service: { title: "What you offer" },
+  location: { title: "Where customers find you" },
+  about: { title: "Hours and a line about you" },
+  check: { title: "Is this right?" },
 };
 const ROLES = [
   { value: "owner", label: "Owner" },
@@ -440,6 +440,7 @@ function Application({ loaderData, actionData }: Route.ComponentProps) {
                 <div className="ob-tickbig">
                   <ObIcon name="tick" />
                 </div>
+                <h1 className="t-head">{heading}</h1>
                 <p className="cx-eyebrow">
                   {live
                     ? "Live · In search now"
@@ -447,7 +448,6 @@ function Application({ loaderData, actionData }: Route.ComponentProps) {
                       ? `Sent · ${loaderData.sentAt}`
                       : "Sent"}
                 </p>
-                <h1 className="t-head">{heading}</h1>
                 <p className="t-lede">
                   {live
                     ? "Customers can find your listing. Finish setup to get your team ready."
@@ -650,7 +650,6 @@ function Application({ loaderData, actionData }: Route.ComponentProps) {
           <section aria-labelledby="step-title">
             <div className="card">
               <div className="head">
-                <p className="cx-eyebrow">{head.eyebrow}</p>
                 <h2 id="step-title">{head.title}</h2>
                 {step === "check" ? (
                   <p className="t-cap">

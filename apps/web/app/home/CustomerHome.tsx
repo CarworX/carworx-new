@@ -5,6 +5,7 @@ import type { PublicListing } from "../server/catalogue/public";
 import { Button } from "../ui/Button";
 import { ListingCard } from "../sites/ListingCard";
 import { SiteFooter } from "../ui/site/SiteFooter";
+import { AnnouncementBar } from "../ui/site/AnnouncementBar";
 import { SiteHeader } from "../ui/site/SiteHeader";
 import { SERVICES } from "../ui/services";
 import {
@@ -56,12 +57,12 @@ export function CustomerHome({
 
   return (
     <div className="cx-home cx-customer">
-      <div className="cx-shell-top">
+      <AnnouncementBar /><div className="cx-shell-top">
         <SiteHeader />
       </div>
       <main id="top" className="cx-cust">
         <section className="cx-cust-hero" aria-labelledby="cust-h">
-          <h1 id="cust-h" suppressHydrationWarning>
+          <h1 id="cust-h" className="cx-h1" suppressHydrationWarning>
             {firstName
               ? `${greetingFor(now)}, ${firstName}.`
               : `${greetingFor(now)}.`}

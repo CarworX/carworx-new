@@ -115,10 +115,7 @@ export default function Join({ loaderData, actionData }: Route.ComponentProps) {
     <PublicShell signedIn={loaderData.signedIn}>
       <div className="cx-setup-flow cx-join-flow">
         <section className="cx-setup-card">
-          <div>
-            <p className="type-label text-quiet">Team invite</p>
-            <h1 className="type-display-lg">Join your team</h1>
-          </div>
+          <h1 className="cx-h1">Join your team</h1>
           <p className="type-body">
             Use your own account. This invite gives access to a business; it
             never shares someone else’s sign-in.

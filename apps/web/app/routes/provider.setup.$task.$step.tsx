@@ -390,11 +390,13 @@ export default function TeamSetup({
   return (
     <PublicShell signedIn>
       <div className="cx-setup-flow">
-        <a className="cx-tlink" href={`/provider#business-${org.id}`}>
-          All setup tasks
-        </a>
-        <p className="type-label text-quiet">{org.name}</p>
-        <h1 className="type-display-lg">{TITLES[d.task]}</h1>
+        <header className="cx-flow">
+          <h1 className="cx-h1">{TITLES[d.task]}</h1>
+          <p className="cx-sub">
+            {org.name} ·{" "}
+            <a href={`/provider#business-${org.id}`}>All setup tasks</a>
+          </p>
+        </header>
         <div className="cx-setup-card">
           {actionData?.problem ? (
             <StatusNote tone="err" title="That didn't work.">

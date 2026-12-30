@@ -491,3 +491,7 @@
   border-radius: 20px 20px 0 0;
   background: var(--canvas-2);
 }
+/* The page heading weight every page shares (D-104). */
+.hero h1 {
+  font-weight: 600;
+}

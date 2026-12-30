@@ -1,3 +1,4 @@
+import { AnnouncementBar } from "../ui/site/AnnouncementBar";
 import { SiteFooter } from "../ui/site/SiteFooter";
 import { SiteHeader } from "../ui/site/SiteHeader";
 import type { ReactNode } from "react";
@@ -13,6 +14,7 @@ export function AuthPage({
 }) {
   return (
     <>
+      <AnnouncementBar />
       <div className="cx-shell-top">
         <SiteHeader />
       </div>
