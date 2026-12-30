@@ -357,15 +357,17 @@ Owner requested page-by-page plans for business setup, staff, accounts and admin
 
 ## 2026-12-30 — Direct staging updates (Claude)
 
-Times are SAST. Staging was updated directly, four times, with owner approval; the deploy workflow was left blocked.
+Times are SAST. Staging was updated directly, seven times, with owner approval; the deploy workflow was left blocked.
 
 - About 19:26: main `e76f46c`, Worker version `efedc902-4cc5-4ef7-9622-6dcbdce54908`.
 - About 20:24: main `2faee6f` (PR #207), Worker version `4a459ac5-26d5-4332-bd16-ed76535f58f1`.
 - About 20:51: main `043000d` (PR #209), Worker version `419805e3-17f7-46e0-8c00-ee084459a565`. Migration `listings_hours` was applied to staging first (hosted migration name `listings_hours`); only `catalogue_server` and the owner role can run it, and the temporary grants are gone. Of 14 live listings, the 12 with hours show them and the 2 without say "Hours not listed". A 20-page tour found no missing files, script errors or sideways scrolling.
 - About 21:14: main `7b161a1` (PR #210), Worker version `e9c4852b-7914-4855-b4bb-fc43d8580422`. No migration. Rollback: `419805e3-17f7-46e0-8c00-ee084459a565`. Live check of the Home sign-in fix passed: an expired session shows as signed in on the first Home visit and gets a new 60-minute token; a dead one stays signed out, keeps its cookie and gets a 600-second pause. A 20-page tour found no missing files, script errors or sideways scrolling.
 - About 21:30: main `84ec062` (PR #211), Worker version `ccd1df73-c975-4554-889a-092f30340913`. No migration. Rollback: `e9c4852b-7914-4855-b4bb-fc43d8580422`. The first deploy call failed on a Cloudflare timeout; the retry worked. The new cookie line shows on `/privacy`; eight public pages load at phone width without errors or sideways scrolling.
+- About 22:12: main `7afb93e` (PR #212), Worker version `6ced120d-f7e5-4dbc-bec1-4024e240c8fa`. No migration. Rollback: `ccd1df73-c975-4554-889a-092f30340913`.
+- About 22:23: main `cdab913` (PR #213), Worker version `49f44ec9-6e48-4a3a-bcab-daa2a2920ed4`, by the fines-button session. No migration. Rollback: `6ced120d-f7e5-4dbc-bec1-4024e240c8fa`. `/healthz` and `carworx.app` return 200; signed-in pages, including the fines page, were not toured.
 
-A signed-in page tour was done with four synthetic accounts. The forms were tested later the same evening (below). Known open items: Turnstile isn't set up, so business messages are unavailable on staging; the fines pay button shows the total of all fines even when only some are ticked. Home and the shared header show a visitor as signed out once the one-hour access token expires, until a page that refreshes the session is opened (by design in `viewer.server.ts`; fixed in PR #210 by renewing the session before the page loads, live check passed).
+A signed-in page tour was done with four synthetic accounts. The forms were tested later the same evening (below). Known open items: Turnstile isn't set up, so business messages are unavailable on staging; the fines pay button shows the total of all fines even when only some are ticked (fixed in PR #213). Home and the shared header show a visitor as signed out once the one-hour access token expires, until a page that refreshes the session is opened (by design in `viewer.server.ts`; fixed in PR #210 by renewing the session before the page loads, live check passed).
 
 ### Form tests on staging (30 December, 21:38 to 21:53 SAST)
 
@@ -376,6 +378,8 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 - **Bugs:** the application form's "These details are true" tick was not checked by the server; claims showed an ID instead of the business name; business pages offered messages while they are off; a malformed claim link gave 503 instead of 404.
 - **Not tested:** invite email delivery and expiry, manager invites, disputed claims, claims on owned businesses.
 - **Left on staging:** "Form test Wash A" (live), "Form test Mobile B" (waiting for review), an approved claim that gives the staff account Spark Auto Electrical, and the customer account's staff access to Example Motors.
+
+**Fixed in PR #212 and retested on staging the same evening:** all four bugs. Without the tick an application gets 400 and nothing is submitted; with it, a double click still makes one. Claims show business names. Bad claim links give 404. Business pages don't invite messages while they are off. Added by the retest: "Form test C" (customer account, waiting for review).
 
 ## 2026-12-30 22:14 (SAST) — Claude: fines pay button names only the ticked fines
 
