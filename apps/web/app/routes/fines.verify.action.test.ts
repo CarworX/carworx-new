@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { DIDIT_FRAME_CSP } from "../fines/didit-frame";
 import { IDENTITY_COOKIE } from "../server/identity/session-cookie";
 
 const USER = "11111111-1111-4111-8111-111111111111";
 const SESSION = "https://verify.didit.me/session/abc";
 const start = vi.hoisted(() => vi.fn());
 const status = vi.hoisted(() => ({ state: "none" }));
+const read = vi.hoisted(() => ({ error: null as unknown }));
 
 vi.mock("../server/identity/didit.server", () => ({
   createIdentitySession: start,
@@ -17,7 +17,11 @@ vi.mock("../auth/session.server", () => ({
       headers: new Headers(),
       user: { id: USER },
       supabase: {
-        rpc: () => Promise.resolve({ data: [status], error: null }),
+        rpc: () =>
+          Promise.resolve({
+            data: read.error === null ? [status] : null,
+            error: read.error,
+          }),
       },
     }),
 }));
@@ -50,6 +54,7 @@ describe("/fines/verify start and continue", () => {
   beforeEach(() => {
     start.mockReset().mockResolvedValue({ url: SESSION });
     status.state = "none";
+    read.error = null;
   });
 
   it("starts the check on this page and remembers it for this person", async () => {
@@ -82,13 +87,25 @@ describe("/fines/verify start and continue", () => {
     expect(set).toContain("Max-Age=0");
   });
 
-  it("sends the frame policy with the page", async () => {
+  it("keeps an open check when one status read fails", async () => {
+    read.error = { message: "timeout" };
+    const page = await get(
+      `${IDENTITY_COOKIE}=${encodeURIComponent(`${USER} ${SESSION}`)}`,
+    );
+    expect(page.data.view.kind).toBe("checking");
+    expect(page.data.sessionUrl).toBe(SESSION);
+    expect(new Headers(page.init?.headers).get("Set-Cookie")).toBeNull();
+    // Without an open check of this person's own, it is the intro.
+    expect((await get("")).data.view.kind).toBe("intro");
+  });
+
+  it("adds no page policy, which would follow links to /support", async () => {
     const page = await get("");
     const sent = headers({
       loaderHeaders: new Headers(page.init?.headers),
       actionHeaders: new Headers(),
     } as never);
-    expect(sent.get("Content-Security-Policy")).toBe(DIDIT_FRAME_CSP);
+    expect(sent.get("Content-Security-Policy")).toBeNull();
     expect(sent.get("Cache-Control")).toBe("private, no-store");
   });
 });

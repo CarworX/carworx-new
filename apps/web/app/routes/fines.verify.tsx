@@ -6,7 +6,13 @@
  * message from the frame never does, so the page polls until the server says
  * otherwise.
  */
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { data, Link, useRevalidator } from "react-router";
 
 import sentIll from "../../../../planning/design/brand/exports/studio/illustrations/carworx-ill-sent.svg?url";
@@ -22,7 +28,6 @@ import {
   parseIdentityRow,
   type IdentityView,
 } from "../fines/identity-view";
-import { DIDIT_FRAME_CSP } from "../fines/didit-frame";
 import { DiditFrame } from "../fines/DiditFrame";
 import { landingFines } from "../fines/fine-links";
 import { createIdentitySession } from "../server/identity/didit.server";
@@ -50,9 +55,11 @@ const VERIFY_PATH = "/fines/verify";
 /** How often the checking screen asks the server for the result. */
 const POLL_MS = 5000;
 
-async function readView(auth: SignedIn): Promise<IdentityView> {
+/** The screen from the server, or null when the status could not be read. */
+async function readView(auth: SignedIn): Promise<IdentityView | null> {
   const result: { data: unknown; error: unknown } =
     await auth.supabase.rpc("my_identity_status");
+  if (result.error !== null || !Array.isArray(result.data)) return null;
   return identityView(parseIdentityRow(result));
 }
 
@@ -67,11 +74,14 @@ function firstNameOf(auth: SignedIn): string | null {
 export async function loader({ request, context }: Route.LoaderArgs) {
   const auth = await requireSignedIn(request, context.security);
   auth.headers.set("Cache-Control", "private, no-store");
-  auth.headers.set("Content-Security-Policy", DIDIT_FRAME_CSP);
-  const view = await readView(auth);
+  const open = readIdentityCookie(request, auth.user.id);
+  // A failed read decides nothing: an open check stays on screen and the next
+  // poll asks again.
+  const view: IdentityView =
+    (await readView(auth)) ??
+    (open === null ? { kind: "intro" } : { kind: "checking" });
   // Only an unfinished check can be continued; any other state ends the cookie.
-  const sessionUrl =
-    view.kind === "checking" ? readIdentityCookie(request, auth.user.id) : null;
+  const sessionUrl = view.kind === "checking" ? open : null;
   if (sessionUrl === null && hasIdentityCookie(request))
     auth.headers.append("Set-Cookie", clearIdentityCookie());
   return data(
@@ -85,7 +95,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   );
 }
 
-/** The loader's policy and cookies must reach the page itself. */
+/** The loader's cache rule and cookies must reach the page itself. */
 export function headers({ loaderHeaders, actionHeaders }: Route.HeadersArgs) {
   const headers = new Headers(loaderHeaders);
   for (const cookie of actionHeaders.getSetCookie())
@@ -188,6 +198,13 @@ export default function VerifyFines({
   const framed =
     view.kind === "checking" && sessionUrl !== null && how === null;
 
+  // The frame that held the focus is gone: move it to what replaced it.
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (how !== null)
+      section.current?.querySelector<HTMLElement>("#verify-h")?.focus();
+  }, [how]);
+
   // While the check runs, ask the server again; the webhook decides the result.
   useEffect(() => {
     if (view.kind !== "checking" && view.kind !== "in_review") return;
@@ -203,6 +220,7 @@ export default function VerifyFines({
   return (
     <PublicShell signedIn>
       <section
+        ref={section}
         className={`cx-verify cx-flow ${framed ? "cx-verify-framed" : "cx-narrow"}`}
         aria-labelledby="verify-h"
       >
@@ -314,7 +332,7 @@ export default function VerifyFines({
 
         {view.kind === "checking" && how === "left" ? (
           <div className="cx-card cx-flow">
-            <h1 id="verify-h" className="cx-h3">
+            <h1 id="verify-h" className="cx-h3" tabIndex={-1}>
               Your ID check is still open.
             </h1>
             <p>
@@ -338,7 +356,7 @@ export default function VerifyFines({
             <div className="cx-spin" aria-hidden="true">
               <Mark />
             </div>
-            <h1 id="verify-h" className="cx-h3">
+            <h1 id="verify-h" className="cx-h3" tabIndex={-1}>
               Checking…
             </h1>
             <p>

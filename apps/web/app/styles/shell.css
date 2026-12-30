@@ -1475,10 +1475,15 @@
     html:has(.cx-idframe) {
       overflow: hidden;
     }
+    /* Covered by the check, so out of the tab order too. */
+    .cx-canvas:has(.cx-idframe) {
+      visibility: hidden;
+    }
     .cx-idframe {
       position: fixed;
       inset: 0;
       z-index: 60;
+      visibility: visible;
       grid-template-rows: auto minmax(0, 1fr) auto;
       gap: 0;
       background: var(--canvas);

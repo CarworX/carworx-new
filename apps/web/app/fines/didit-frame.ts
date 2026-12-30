@@ -4,9 +4,6 @@
  */
 export const DIDIT_ORIGIN = "https://verify.didit.me";
 
-/** The page's policy: the site default, plus Didit as the only frame. */
-export const DIDIT_FRAME_CSP = `frame-ancestors 'none'; base-uri 'self'; object-src 'none'; frame-src ${DIDIT_ORIGIN}`;
-
 /** The session address with the layout Didit draws for a frame. */
 export function frameUrl(sessionUrl: string): string {
   const url = new URL(sessionUrl);
