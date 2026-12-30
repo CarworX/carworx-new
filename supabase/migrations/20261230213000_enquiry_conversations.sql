@@ -33,6 +33,25 @@ create index enquiries_sender_activity_idx on public.enquiries(sender_user_id, l
 drop index public.enquiries_sender_user_idx;
 create index enquiries_service_idx on public.enquiries(service_slug) where service_slug is not null;
 
+-- Audit rows say whose turn it became, so a reply, a decline and a close can
+-- be told apart. Still kinds and states only, never message text.
+create or replace function private.write_forms_audit() returns trigger language plpgsql security definer set search_path = '' as $$
+declare rec jsonb; detail jsonb; org uuid; begin
+  rec := case when tg_op = 'DELETE' then to_jsonb(old) else to_jsonb(new) end;
+  detail := case tg_table_name
+    when 'enquiries' then jsonb_build_object('listing_public_id', rec->'listing_public_id', 'state', rec->'state', 'closed_by', rec->'closed_by')
+    when 'demand_requests' then jsonb_build_object('category_slug', rec->'category_slug')
+    when 'consents' then jsonb_build_object('purpose', rec->'purpose', 'withdrawn', rec->'withdrawn_at' <> 'null'::jsonb, 'ended', rec->'processing_ended_at' <> 'null'::jsonb)
+    else jsonb_build_object('topic', rec->'topic', 'status', rec->'status') end;
+  if tg_op = 'UPDATE' and tg_table_name = 'support_cases' then
+    detail := detail || jsonb_build_object('old_status', to_jsonb(old)->'status');
+  end if;
+  org := case when tg_table_name = 'enquiries' then (rec->>'organisation_id')::uuid end;
+  insert into public.audit_log(actor_id, organisation_id, action, target_table, target_id, details)
+  values(auth.uid(), org, lower(tg_op), tg_table_name, rec->>'id', detail);
+  return null;
+end $$;
+
 create table public.enquiry_messages (
   id uuid primary key default gen_random_uuid(),
   enquiry_id uuid not null references public.enquiries(id) on delete cascade,
@@ -42,7 +61,7 @@ create table public.enquiry_messages (
   body text not null check (char_length(body) between 2 and 1000),
   price_from_cents integer check (price_from_cents between 100 and 100000000),
   price_to_cents integer check (price_to_cents between 100 and 100000000),
-  created_at timestamptz not null default now(),
+  created_at timestamptz not null default clock_timestamp(),
   check (kind = 'message' or side = 'business'),
   check ((kind = 'price_range') = (price_from_cents is not null) and (kind = 'price_range') = (price_to_cents is not null)),
   check (price_from_cents <= price_to_cents)
@@ -164,7 +183,7 @@ create function private.enquiry_business_reply(
   p_enquiry uuid, p_kind text, p_body text, p_from_cents integer, p_to_cents integer
 ) returns void
 language plpgsql volatile security definer set search_path = '' as $$
-declare v_user uuid := auth.uid(); v_e public.enquiries; v_body text;
+declare v_user uuid := auth.uid(); v_e public.enquiries; v_body text; v_now timestamptz;
 begin
   select e.* into v_e from public.enquiries e
     join public.memberships m on m.organisation_id = e.organisation_id
@@ -185,18 +204,21 @@ begin
   -- Sent before accounts were required: there is nobody to show the reply to.
   if v_e.sender_user_id is null then raise exception 'sender_unavailable' using errcode = 'P0001'; end if;
   perform private.enquiry_send_limit(p_enquiry, 'business');
-  insert into public.enquiry_messages(enquiry_id, side, author_id, kind, body, price_from_cents, price_to_cents)
-    values (p_enquiry, 'business', v_user, p_kind, v_body, p_from_cents, p_to_cents);
-  update public.enquiries set last_activity_at = now(),
+  -- Read after the row lock: now() is when the transaction began, so a send
+  -- that waited would sort before the one it waited for.
+  v_now := clock_timestamp();
+  insert into public.enquiry_messages(enquiry_id, side, author_id, kind, body, price_from_cents, price_to_cents, created_at)
+    values (p_enquiry, 'business', v_user, p_kind, v_body, p_from_cents, p_to_cents, v_now);
+  update public.enquiries set last_activity_at = v_now,
     state = case when p_kind = 'decline' then 'closed' else 'customer' end,
     closed_by = case when p_kind = 'decline' then 'business' end,
-    closed_at = case when p_kind = 'decline' then now() end
+    closed_at = case when p_kind = 'decline' then v_now end
     where id = p_enquiry;
 end $$;
 
 create function private.enquiry_customer_reply(p_enquiry uuid, p_body text) returns void
 language plpgsql volatile security definer set search_path = '' as $$
-declare v_user uuid := auth.uid(); v_state text; v_body text;
+declare v_user uuid := auth.uid(); v_state text; v_body text; v_now timestamptz;
 begin
   select e.state into v_state from public.enquiries e
     where e.id = p_enquiry and e.sender_user_id = v_user for update;
@@ -206,9 +228,10 @@ begin
   v_body := private.clean_multiline(p_body, 2, 1000);
   if v_state = 'closed' then raise exception 'enquiry_closed' using errcode = 'P0001'; end if;
   perform private.enquiry_send_limit(p_enquiry, 'customer');
-  insert into public.enquiry_messages(enquiry_id, side, author_id, body)
-    values (p_enquiry, 'customer', v_user, v_body);
-  update public.enquiries set last_activity_at = now(), state = 'business' where id = p_enquiry;
+  v_now := clock_timestamp();
+  insert into public.enquiry_messages(enquiry_id, side, author_id, body, created_at)
+    values (p_enquiry, 'customer', v_user, v_body, v_now);
+  update public.enquiries set last_activity_at = v_now, state = 'business' where id = p_enquiry;
 end $$;
 
 -- Either side closes. p_side says which, because one account can be both.
@@ -231,7 +254,7 @@ begin
   end if;
   if v_org is not null then perform private.require_org_mfa(v_org); end if;
   if v_state = 'closed' then return; end if;
-  update public.enquiries set state = 'closed', closed_by = p_side, closed_at = now(), last_activity_at = now()
+  update public.enquiries set state = 'closed', closed_by = p_side, closed_at = clock_timestamp(), last_activity_at = clock_timestamp()
     where id = p_enquiry;
 end $$;
 

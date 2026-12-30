@@ -7,7 +7,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 grant execute on all functions in schema extensions to anon, authenticated, forms_server;
-select plan(67);
+select plan(72);
 
 insert into auth.users(id, email, email_confirmed_at) values
   ('d6500000-0000-4000-8000-000000000001','olga65@example.test',now()),
@@ -183,6 +183,20 @@ set local role authenticated;
 select lives_ok($$select public.enquiry_business_reply(current_setting('t65.e2')::uuid,'decline','Sorry, we do not do this work')$$,'a business declines');
 reset role;
 select is((select state||'|'||closed_by from public.enquiries where id=:'e2'),'closed|business','declining closes it');
+
+select is((select details->>'state' || '|' || (details->>'closed_by') from public.audit_log where target_table='enquiries' and target_id=:'e2' order by id desc limit 1),
+  'closed|business','the audit log says how it ended');
+update public.enquiries set state='business', closed_by=null, closed_at=null, sender_user_id=null where id=:'e2';
+set local role authenticated;
+select throws_ok($$select public.enquiry_business_reply(current_setting('t65.e2')::uuid,'message','Anyone there?')$$,'P0001','sender_unavailable','no reply to an enquiry without an account');
+select lives_ok($$select public.close_enquiry(current_setting('t65.e2')::uuid,'business')$$,'but the business can close it');
+reset role;
+update public.memberships set status='revoked' where user_id='d6500000-0000-4000-8000-000000000002';
+select pg_temp.act_as('d6500000-0000-4000-8000-000000000002');
+set local role authenticated;
+select is((select count(*)::int from public.enquiry_messages),0,'a removed manager reads nothing');
+select throws_ok($$select public.enquiry_business_reply(pg_temp.e(),'message','I have left')$$,'42501','not_allowed','and cannot reply');
+reset role;
 
 -- ===== Export and account deletion =========================================
 select is((select d->'enquiries_sent'->0->>'car' from private.personal_data('d6500000-0000-4000-8000-000000000005') d),'2019 Synthetic Hatch','the export has the details');
