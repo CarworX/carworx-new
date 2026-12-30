@@ -61,7 +61,7 @@ export default function ClaimPicker({ loaderData }: Route.ComponentProps) {
 
   return (
     <SitesShell>
-      <h1 className="title">Find your business</h1>
+      <h1 className="cx-h1">Find your business</h1>
       <p className="lead">
         Find your existing listing and ask to manage it. CarworX reviews every
         claim.

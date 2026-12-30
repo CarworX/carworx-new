@@ -22,7 +22,6 @@ import {
   parseClaimCursor,
 } from "../server/providers/forms";
 import { ButtonLink } from "../ui/Button";
-import { Crumbs } from "../ui/Crumbs";
 import { StatusNote } from "../ui/Note";
 import { PublicShell } from "../ui/public/PublicShell";
 import type { Route } from "./+types/provider.enquiries";
@@ -163,12 +162,6 @@ export default function ProviderEnquiries({
   return (
     <PublicShell signedIn>
       <section className="cx-mid cx-flow" aria-labelledby="enquiries-h">
-        <Crumbs
-          items={[
-            { label: "Your business", href: "/provider" },
-            { label: "Enquiries" },
-          ]}
-        />
         <h1 id="enquiries-h" className="cx-h1">
           Enquiries
         </h1>

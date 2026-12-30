@@ -195,11 +195,12 @@ export default function ListingHours({
   return (
     <PublicShell signedIn>
       <div className="cx-setup-flow">
-        <a className="cx-tlink" href="/provider">
-          Your business
-        </a>
-        <p className="type-label text-quiet">{d.listing.display_name}</p>
-        <h1 className="type-display-lg">Opening hours</h1>
+        <header className="cx-flow">
+          <h1 className="cx-h1">Opening hours</h1>
+          <p className="cx-sub">
+            {d.listing.display_name} · <a href="/provider">Your business</a>
+          </p>
+        </header>
         <div className="cx-setup-card">
           {d.saved && !actionData ? (
             <StatusNote tone="ok" title="Hours saved.">

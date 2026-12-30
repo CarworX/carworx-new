@@ -1,0 +1,58 @@
+/* Page headings (owner, 31 Dec 2026, D-104): every page opens with its heading
+ * alone, in one size and weight. Unlayered so the Sites page defaults and the
+ * component layers can't change it page by page. */
+.cx-h1 {
+  margin: 0;
+  font: 600 clamp(36px, 5vw, 64px) / 1.06 var(--font-sans);
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.cx-h1 .grey {
+  display: block;
+  color: var(--muted);
+}
+/* Headings inside a card keep the card's size, in the same weight. */
+.auth-card h1,
+.cx-404 :is(h1, h2),
+.t-head,
+.ob-apply .head h2,
+h2.type-heading {
+  font-weight: 600;
+}
+/* The small line under a heading; on a deep page it holds the way back. */
+.cx-sub a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.cx-sub a:hover {
+  color: var(--ink);
+}
+/* An announcement: a slim bar across the very top, above the site header. */
+.cx-announce {
+  padding: 10px 24px;
+  background: var(--canvas-2);
+  color: var(--ink);
+  font: 400 14px/1.45 var(--font-sans);
+  text-align: center;
+}
+.cx-announce p {
+  max-width: 76ch;
+  margin: 0 auto;
+  text-wrap: balance;
+}
+.cx-announce a {
+  color: var(--blue-ink);
+  white-space: nowrap;
+}
+.cx-announce a:hover {
+  text-decoration: underline;
+}
+/* The space above and below a page heading. */
+.cx-page-top {
+  margin-top: clamp(40px, 6vw, 72px);
+}
+.sites main .shell {
+  padding-top: clamp(40px, 6vw, 72px);
+}

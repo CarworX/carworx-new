@@ -234,11 +234,6 @@
     width: 84px;
     height: 84px;
   }
-  .cx-cathero h1 {
-    margin: 0;
-    font: 500 clamp(32px, 4.4vw, 56px)/1.02 var(--font-sans);
-    letter-spacing: -0.04em;
-  }
   .cx-cathero p {
     margin: 8px 0 0;
     color: var(--muted);
@@ -1059,28 +1054,11 @@
     text-decoration: underline;
     text-underline-offset: 3px;
   }
-  /* ---------- Category breadcrumb (A3) ---------- */
-  .cx-crumbs {
-    margin: 0 0 var(--space-4);
-    font: 500 13px var(--font-sans);
-    color: var(--muted);
-  }
-  .cx-crumbs a {
-    color: inherit;
-  }
-  .cx-crumbs a:hover {
-    color: var(--ink);
-  }
   /* ---------- Signed-in customer home (A4, C3) ---------- */
   .cx-cust {
     max-width: 1200px;
     margin: 0 auto;
-    padding: var(--space-6) 24px var(--space-10);
-  }
-  .cx-cust-hero h1 {
-    margin: 0;
-    font: 600 clamp(28px, 4vw, 40px) / 1.1 var(--font-sans);
-    letter-spacing: -0.02em;
+    padding: clamp(40px, 6vw, 72px) 24px var(--space-10);
   }
   .cx-cust-hero .cx-steel {
     margin: 4px 0 20px;
@@ -1169,24 +1147,6 @@
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-4);
     align-content: start;
-  }
-  .cx-flow > .cx-crumbs {
-    margin: 0;
-  }
-  .cx-crumbs a {
-    display: inline-block;
-    min-width: 24px;
-    padding-block: 4px;
-  }
-  .cx-h1 {
-    margin: 0;
-    font: 500 clamp(32px, 4.4vw, 56px) / 1.04 var(--font-sans);
-    letter-spacing: -0.04em;
-    overflow-wrap: anywhere;
-  }
-  .cx-h1 .grey {
-    display: block;
-    color: var(--muted);
   }
   .cx-h3 {
     margin: 0;
@@ -2119,8 +2079,7 @@
 .sites .cx-lcard:hover,
 .sites .cx-lcard *,
 .sites .cx-badge,
-.sites .cx-loc,
-.sites .cx-crumbs a {
+.sites .cx-loc {
   text-decoration: none;
 }
 .sites .cx-lcard:hover h3,
@@ -2129,9 +2088,7 @@
   text-underline-offset: 3px;
 }
 .sites .cx-loc:hover,
-.sites .cx-loc:focus-visible,
-.sites .cx-crumbs a:hover,
-.sites .cx-crumbs a:focus-visible {
+.sites .cx-loc:focus-visible {
   text-decoration: underline;
   text-underline-offset: 3px;
 }

@@ -22,7 +22,6 @@ import {
 import { UUID } from "../server/providers/forms";
 import { Button } from "../ui/Button";
 import { PickChips } from "../ui/Choice";
-import { Crumbs } from "../ui/Crumbs";
 import { TextField } from "../ui/Field";
 import { StatusNote } from "../ui/Note";
 import { PublicShell } from "../ui/public/PublicShell";
@@ -285,18 +284,12 @@ export default function ProviderEnquiry({
   return (
     <PublicShell signedIn>
       <section className="cx-enq cx-flow" aria-labelledby="enquiry-h">
-        <Crumbs
-          items={[
-            { label: "Enquiries", href: "/provider/enquiries" },
-            { label: e.name },
-          ]}
-        />
         <h1 id="enquiry-h" className="cx-h1">
           {closed ? `Enquiry from ${e.first}` : `Reply to ${e.first}`}
         </h1>
         <p className="cx-sub">
           {e.service === null ? "Received" : `${e.service} · received`}{" "}
-          {e.received}
+          {e.received} · <a href="/provider/enquiries">All enquiries</a>
         </p>
         {actionData?.problem ? (
           <StatusNote tone="err" title="That didn't work.">

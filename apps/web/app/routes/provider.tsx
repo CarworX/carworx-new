@@ -390,7 +390,7 @@ export default function Provider({
   } = loaderData;
   return (
     <PublicShell signedIn>
-      <h1 className="type-display-lg">
+      <h1 className="cx-h1">
         {orgs.length > 0 && orgs.every((org) => org.role === "staff")
           ? "Your work"
           : "Your business"}

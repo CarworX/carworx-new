@@ -25,7 +25,6 @@ import { EnquiryGate } from "../sites/EnquiryGate";
 import gateCss from "../sites/gate.css?url";
 import { Button } from "../ui/Button";
 import { PickChips } from "../ui/Choice";
-import { Crumbs } from "../ui/Crumbs";
 import { ConsentCheckbox, TextField } from "../ui/Field";
 import { StatusNote } from "../ui/Note";
 import { HumanCheck } from "../ui/public/HumanCheck";
@@ -189,18 +188,12 @@ export default function AskPage({
   return (
     <PublicShell>
       <section className="cx-ask cx-flow" aria-labelledby="ask-h">
-        <Crumbs
-          items={[
-            { label: e.business, href: `/p/${e.id}` },
-            { label: "Enquiry" },
-          ]}
-        />
         <h1 id="ask-h" className="cx-h1">
           What do you need?
         </h1>
         <p className="cx-sub">
-          Free to ask. {e.business} replies here with a price range or a
-          question.
+          Free to ask. <a href={`/p/${e.id}`}>{e.business}</a> replies here with
+          a price range or a question.
         </p>
         {e.siteKey === null ? (
           <StatusNote title="Enquiries aren't available right now.">

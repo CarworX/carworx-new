@@ -17,6 +17,7 @@ import {
   TERMS_PATH,
 } from "../auth/terms-gate.server";
 import { SiteFooter } from "../ui/site/SiteFooter";
+import { AnnouncementBar } from "../ui/site/AnnouncementBar";
 import { SiteHeader } from "../ui/site/SiteHeader";
 import { UseMyLocation } from "../sites/UseMyLocation";
 import { LocationPicker } from "../sites/LocationPicker";
@@ -152,6 +153,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       <script dangerouslySetInnerHTML={{ __html: INTRO_GATE }} />
       <script src="/intro/intro.js" async />
       <div className="cx-home cx-landing" suppressHydrationWarning>
+        <AnnouncementBar />
         <div className="cx-shell-top">
           <SiteHeader />
         </div>

@@ -405,3 +405,10 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 - The five mail functions and their grants on staging match the tested local copy.
 - Checked: `/healthz` and production 200; customer pages as before; a synthetic business reply made one waiting row, and the mail job dropped it within 20 seconds because `example.test` is not an approved recipient. Nothing was sent.
 - Not tested: a real email to an approved address.
+
+## 2026-12-31 — Claude, one clean page heading (D-104)
+
+- Owner request with a reference picture: just the page heading, no trail above it, announcements in a bar at the top, one typography for all pages.
+- Before: 38 screens measured at 1280 and 390 px had headings from 24 to 64 px in three weights; 12 screens showed a breadcrumb trail. After: one heading, 64 px (36 px on phones), weight 600; headings inside cards keep their card size.
+- Display only: no database, server or wording change. The draft notice on the privacy and terms pages moved, word for word, into the announcement bar. The Contact support form no longer runs off a phone screen.
+- Checked with made-up accounts on a local copy, not yet on staging.

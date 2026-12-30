@@ -84,8 +84,7 @@ export default function SearchPage({ loaderData: m }: Route.ComponentProps) {
         }));
   return (
     <SitesShell>
-      <div className="eyebrow">Find a service</div>
-      <h1 className="title">
+      <h1 className="cx-h1">
         {m.kind === "results" || (m.kind === "browse" && m.category)
           ? categoryLabel(m.category)
           : "Find a car service"}

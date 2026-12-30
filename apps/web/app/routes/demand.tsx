@@ -61,9 +61,7 @@ export default function Demand({
 }: Route.ComponentProps) {
   return (
     <PublicShell>
-      <h1 className="type-display-lg max-sm:text-[34px] max-sm:leading-[36px]">
-        Tell me when a provider joins
-      </h1>
+      <h1 className="cx-h1">Tell me when a provider joins</h1>
       <div className="mt-6 grid max-w-[65ch] gap-4">
         {loaderData.sent ? (
           <>

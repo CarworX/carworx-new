@@ -15,7 +15,6 @@ import {
   type Review,
 } from "../server/reviews/reviews.server";
 import { Button } from "../ui/Button";
-import { Crumbs } from "../ui/Crumbs";
 import { StatusNote } from "../ui/Note";
 import { PublicShell } from "../ui/public/PublicShell";
 import { dateOfReview, initialsOf, RatedStars } from "../sites/Reviews";
@@ -183,12 +182,6 @@ export default function ProviderReviews({
         className="cx-provider-reviews cx-mid cx-flow"
         aria-labelledby="reviews-h"
       >
-        <Crumbs
-          items={[
-            { label: "Your business", href: "/provider" },
-            { label: "Reviews" },
-          ]}
-        />
         <h1 id="reviews-h" className="cx-h1">
           Reviews
         </h1>

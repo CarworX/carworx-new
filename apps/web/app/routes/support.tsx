@@ -57,8 +57,8 @@ export default function Support({
 }: Route.ComponentProps) {
   return (
     <PublicShell>
-      <h1 className="type-display-lg">Contact support</h1>
-      <div className="mt-6 grid max-w-[65ch] gap-4">
+      <h1 className="cx-h1">Contact support</h1>
+      <div className="mt-6 grid max-w-[65ch] grid-cols-1 gap-4">
         <section id="support-contact" data-support-contact>
           <h2 className="type-heading">Email support</h2>
           {loaderData.contactEmail ? (

@@ -10,7 +10,6 @@ import { Button, ButtonLink } from "../ui/Button";
 import { StatusNote } from "../ui/Note";
 import { PublicShell } from "../ui/public/PublicShell";
 import { TabBar } from "../ui/ScrollBar";
-import { Icon } from "../ui/Icon";
 import "../account/settings.css";
 import "../account/business.css";
 import type { Route } from "./+types/account.business";
@@ -305,15 +304,7 @@ export default function BusinessSettings({
   return (
     <PublicShell signedIn>
       <div className="cx-account-settings">
-        <header className="cx-account-who">
-          <span className="cx-account-avatar">
-            <Icon name="user" size="lg" />
-          </span>
-          <div>
-            <p className="cx-eyebrow">Your account</p>
-            <h1>Profile and settings</h1>
-          </div>
-        </header>
+        <h1 className="cx-h1">Profile and settings</h1>
         <TabBar
           label="Account settings"
           tabs={ACCOUNT_NAV}

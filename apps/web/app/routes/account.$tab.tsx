@@ -27,10 +27,10 @@ import { requireSignedIn } from "../auth/session.server";
 import { CsrfField } from "../auth/ui";
 import { Button, ButtonLink } from "../ui/Button";
 import { TextField } from "../ui/Field";
+import { Icon } from "../ui/Icon";
 import { StatusNote } from "../ui/Note";
 import { PublicShell } from "../ui/public/PublicShell";
 import { TabBar } from "../ui/ScrollBar";
-import { Icon } from "../ui/Icon";
 import "../account/settings.css";
 import "../account/profile.css";
 import type { Route } from "./+types/account.$tab";
@@ -592,15 +592,7 @@ export default function Settings({
   return (
     <PublicShell signedIn>
       <div className="cx-account-settings">
-        <header className="cx-account-who">
-          <span className="cx-account-avatar">
-            <Icon name="user" size="lg" />
-          </span>
-          <div>
-            <p className="cx-eyebrow">Your account</p>
-            <h1>Profile and settings</h1>
-          </div>
-        </header>
+        <h1 className="cx-h1">Profile and settings</h1>
         <TabBar label="Account settings" tabs={TABS} current={tab} />
         {actionData ? (
           <div className="mt-6" role="status">

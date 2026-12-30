@@ -15,7 +15,6 @@ import { enquirySteps, Steps } from "../enquiries/Steps";
 import { priceText, whenText } from "../enquiries/view";
 import { UUID } from "../server/providers/forms";
 import { Button, ButtonLink } from "../ui/Button";
-import { Crumbs } from "../ui/Crumbs";
 import { StatusNote } from "../ui/Note";
 import { PublicShell } from "../ui/public/PublicShell";
 import type { Route } from "./+types/account.enquiries.$id";
@@ -175,18 +174,15 @@ export default function MyEnquiryPage({
   return (
     <PublicShell>
       <section className="cx-enq cx-flow" aria-labelledby="mine-h">
-        <Crumbs
-          items={[
-            { label: "My enquiries", href: "/account/enquiries" },
-            { label: e.business },
-          ]}
-        />
         <h1 id="mine-h" className="cx-h1">
           {e.state === "customer"
             ? `${e.business} replied`
             : `Your enquiry to ${e.business}`}
         </h1>
-        {e.facts === "" ? null : <p className="cx-sub">{e.facts}</p>}
+        <p className="cx-sub">
+          {e.facts === "" ? null : `${e.facts} · `}
+          <a href="/account/enquiries">All my enquiries</a>
+        </p>
         {actionData?.problem ? (
           <StatusNote tone="err" title="That didn't work.">
             {actionData.problem}

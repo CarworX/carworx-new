@@ -21,11 +21,9 @@ import {
   parseIdentityRow,
   type IdentityView,
 } from "../fines/identity-view";
-import { landingFines } from "../fines/fine-links";
 import { createIdentitySession } from "../server/identity/didit.server";
 import { Mark } from "../ui/brand/Lockup";
 import { Button } from "../ui/Button";
-import { Crumbs } from "../ui/Crumbs";
 import { ConsentCheckbox } from "../ui/Field";
 import { StatusNote } from "../ui/Note";
 import { useHydrated } from "../ui/useHydrated";
@@ -159,13 +157,6 @@ export default function VerifyFines({
         className="cx-verify cx-narrow cx-flow"
         aria-labelledby="verify-h"
       >
-        <Crumbs
-          items={[
-            { label: "Home", href: "/" },
-            { label: "Fines", href: landingFines },
-            { label: "Verify your ID" },
-          ]}
-        />
         {problem === "consent" ? (
           <StatusNote tone="err" title="Tick the box to continue.">
             We need your agreement before Didit checks your ID.
