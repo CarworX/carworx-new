@@ -44,7 +44,13 @@ describe("staging fines payments", () => {
     const user = await createConfirmedUser("fines-customer");
     const browser = await customer(user.email);
     const path = "/fines/mine";
-    const checkout = { form: { intent: "checkout", notice: "GP-2026-118452" } };
+    const checkout = {
+      form: {
+        intent: "checkout",
+        notice: "GP-2026-118452",
+        "shown:GP-2026-118452": "45000",
+      },
+    };
 
     // A6: until the ID check is approved, /fines/mine sends the customer to the
     // verify page instead of showing any notice.

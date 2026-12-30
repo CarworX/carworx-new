@@ -1,7 +1,13 @@
 import { Client } from "pg";
 
 import type { SignedIn } from "../../auth/session.server";
-import type { Fine, FinesAdapter, PaymentCallback } from "./adapter";
+import { priceOf } from "../../fines/fine-view";
+import {
+  PRICE_CHANGED,
+  type Fine,
+  type FinesAdapter,
+  type PaymentCallback,
+} from "./adapter";
 
 export const FINES_CALLBACK_PATH = "/api/fines/callback";
 export const PAYMENT_ID =
@@ -33,6 +39,16 @@ const fines: readonly Fine[] = [
     cents: 25000,
     payable: false,
     reasonNotPayable: "Contact the issuing authority.",
+  },
+  {
+    id: "GP-2026-131204",
+    issuer,
+    offence: "Red light notice",
+    issuedAt: "2026-12-10",
+    cents: 60000,
+    discountedCents: 30000,
+    discountUntil: "2027-12-31T23:59:59+02:00",
+    payable: true,
   },
 ];
 
@@ -184,7 +200,7 @@ export function sandboxAdapter(
         fines: scenario === "empty" ? [] : [...fines],
       };
     },
-    async startCheckout(userId, noticeIds) {
+    async startCheckout(userId, noticeIds, shownCents) {
       if (!(await approved(userId))) throw new Error("identity_required");
       const requested = [...new Set(noticeIds)].sort();
       const payable = fines.filter(
@@ -192,7 +208,11 @@ export function sandboxAdapter(
       );
       if (payable.length === 0 || requested.length !== payable.length)
         throw new Error("invalid_fines_checkout");
-      const cents = payable.reduce((total, fine) => total + fine.cents, 0);
+      const cents = payable.reduce(
+        (total, fine) => total + priceOf(fine).cents,
+        0,
+      );
+      if (cents !== shownCents) throw new Error(PRICE_CHANGED);
       const db = dbClient(env);
       try {
         await db.connect();
