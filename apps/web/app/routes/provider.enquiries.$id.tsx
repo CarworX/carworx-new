@@ -169,7 +169,7 @@ function failureText(error: { code?: string; message?: string }): {
     case "too_many_messages":
       return {
         problem:
-          "You've sent 20 messages here in the last day. Wait for their answer, or try again tomorrow.",
+          "You've sent 20 messages here in the last day. Try again tomorrow.",
         status: 409,
       };
     case "mfa_required":

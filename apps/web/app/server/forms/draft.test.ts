@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { EnquiryDraft } from "../../enquiries/draft";
+import { draftFromForm, type EnquiryDraft } from "../../enquiries/draft";
 import { DRAFT_COOKIE, forgetDraft, keepDraft, readDraft } from "./draft";
 
 const ID = "de3c1000-0000-4000-8000-000000000001";
@@ -50,10 +50,25 @@ describe("draft kept through sign-in without JavaScript", () => {
     expect(keepDraft(ID, draft({ message: "€".repeat(1000) }))).toBeNull();
   });
 
-  it("keeps the message alone when the rest doesn't fit", () => {
+  it("drops only the car when everything doesn't fit", () => {
     const message = "é".repeat(690);
-    const set = keepDraft(ID, draft({ message, car: "é".repeat(80) })) ?? "";
-    expect(readDraft(back(set), ID)).toEqual(draft({ message }));
+    const set =
+      keepDraft(ID, draft({ message, service: "wash", car: "é".repeat(80) })) ??
+      "";
+    expect(readDraft(back(set), ID)).toEqual(
+      draft({ message, service: "wash" }),
+    );
+  });
+
+  it("keeps the end of a full-length message with posted line breaks", () => {
+    const message = `${"line\n".repeat(190)}${"x".repeat(47)}end`;
+    expect(message).toHaveLength(1000);
+    const form = new FormData();
+    form.set("message", message.replaceAll("\n", "\r\n"));
+    const posted = draftFromForm(form);
+    expect(posted.message).toBe(message);
+    const set = keepDraft(ID, posted) ?? "";
+    expect(readDraft(back(set), ID)?.message).toBe(message);
   });
 
   it("ignores a tampered or garbage cookie and can be forgotten", () => {

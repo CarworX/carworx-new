@@ -103,7 +103,7 @@ function failureText(error: { code?: string; message?: string }): {
   if (error.message === "too_many_messages")
     return {
       problem:
-        "You've sent 20 messages here in the last day. Wait for their answer, or try again tomorrow.",
+        "You've sent 20 messages here in the last day. Try again tomorrow.",
       status: 409,
     };
   if (error.code === "42501")
@@ -183,7 +183,14 @@ export default function MyEnquiryPage({
     {
       title: "You decide",
       note: "Visit, ask more, or close",
-      state: closed ? "done" : answered ? "now" : "next",
+      // Only the customer closing it is the customer deciding.
+      state: closed
+        ? e.closedBy === "customer"
+          ? "done"
+          : "next"
+        : answered
+          ? "now"
+          : "next",
     },
     { title: "Leave a review", note: "After your visit", state: "next" },
   ];

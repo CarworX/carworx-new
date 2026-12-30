@@ -206,6 +206,11 @@ describe("customer enquiries (D-103)", () => {
       "Synthetic: Thursday at nine?",
     );
 
+    const forged = await customer.send(path, {
+      form: { intent: "close" },
+      csrf: false,
+    });
+    expect(forged.status).toBe(403);
     const closed = await customer.send(path, { form: { intent: "close" } });
     expect(closed.status).toBe(302);
     const after = await customer.send(path);
@@ -218,6 +223,33 @@ describe("customer enquiries (D-103)", () => {
       form: { intent: "reply", body: "Too late" },
     });
     expect(late.status).toBe(409);
+  });
+
+  it("pages through tied times without losing or repeating one", async () => {
+    const mine = await provider("customer-paged");
+    const sender = await createConfirmedUser("enq-paged");
+    const ids = Array.from({ length: 23 }, () =>
+      accountEnquiry(mine.listing, mine.org, sender.id, "Synthetic paged ask"),
+    );
+    sql(
+      `update public.enquiries set last_activity_at = (select max(created_at) from public.enquiries where listing_public_id = '${mine.listing}') where listing_public_id = '${mine.listing}'`,
+    );
+    const customer = await signIn(sender.email);
+    const seen: string[] = [];
+    let path = "/account/enquiries";
+    for (const size of [20, 3]) {
+      const page = await customer.send(path);
+      const batch = [
+        ...page.body.matchAll(/data-enquiry="([0-9a-f-]{36})"/g),
+      ].map((m) => m[1] ?? "");
+      expect(batch).toHaveLength(size);
+      seen.push(...batch);
+      path = (
+        /href="([^"]*before=[^"]+)"/.exec(page.body)?.[1] ?? ""
+      ).replaceAll("&amp;", "&");
+    }
+    expect(path).toBe("");
+    expect(new Set(seen)).toEqual(new Set(ids));
   });
 
   it("belongs to the sender alone", async () => {

@@ -13,7 +13,10 @@ export function toDraft(value: unknown): EnquiryDraft {
   const from = (value ?? {}) as Record<string, unknown>;
   const text = (name: keyof typeof LIMITS) => {
     const v = from[name];
-    return typeof v === "string" ? v.slice(0, LIMITS[name]) : "";
+    // Forms post line breaks as CRLF; count each once, as the limit does.
+    return typeof v === "string"
+      ? v.replace(/\r\n?/g, "\n").slice(0, LIMITS[name])
+      : "";
   };
   return {
     message: text("message"),

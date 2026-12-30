@@ -27,12 +27,12 @@ const encoder = new TextEncoder();
 
 /**
  * The Set-Cookie value keeping this draft, or null if there is nothing to
- * keep. Too big with everything in it: the message alone matters most.
+ * keep. Too big for a cookie: it goes without the car, the longest extra.
  */
 export function keepDraft(listing: string, draft: EnquiryDraft): string | null {
   const d = toDraft(draft);
   if (!UUID.test(listing) || isEmptyDraft(d)) return null;
-  for (const body of [d, { message: d.message }]) {
+  for (const body of [d, { ...d, car: "" }]) {
     const value = b64url(
       encoder.encode(JSON.stringify({ listing, draft: body })),
     );
