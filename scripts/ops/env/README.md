@@ -112,11 +112,11 @@ The named `staging` configuration uses `carworx-web-staging`, with `CARWORX_DEV_
 
 ### Manual workflow and source evidence
 
-`.github/workflows/deploy-staging.yml` triggers only with `workflow_dispatch` from main. It defaults to a dry run. The owner supplies the full reviewed PR-head SHA, merged PR number and successful K1 run number. Preflight rejects unmerged/wrong-repository/wrong-head sources, stale or failed CI, missing/cancelled/skipped jobs, inactive RLS/Auth contracts and missing reciprocal approval records. It checks all review/job pages rather than only the first page. No deployment token is present during preflight, installation or build.
+`.github/workflows/deploy-staging.yml` triggers only with `workflow_dispatch` from main. It defaults to a dry run. The owner supplies the full reviewed PR-head SHA, merged PR number and successful K1 run number. Preflight rejects unmerged/wrong-repository/wrong-head sources, stale or failed CI, missing/cancelled/skipped jobs, inactive RLS/Auth contracts and missing independent approval records. It checks all review/job pages rather than only the first page. No deployment token is present during preflight, installation or build.
 
 The workflow checks out its operations code from the trusted dispatch commit and application source at the verified SHA. `CLOUDFLARE_ENV=staging` selects staging **during the build**. Packaging validates the flattened generated `apps/web/build/server/wrangler.json`; selecting an environment only at deploy time cannot repair a default build. The dry run uses the generated config and supplies APP_ORIGIN/SUPABASE_URL overrides as separate CLI arguments. Values are never interpolated into shell code. All raw Wrangler output remains private; seven-day evidence contains SHA/PR/run, target, config hash and mode/status only. A dry run is never a successful deployment or A2.
 
-The approval check is a repository process check: both agents share a GitHub identity, so an `Agent:` label cannot authenticate a separate person/model. The actual reciprocal review is still required. Likewise, the named GitHub environment is not a claim of protected owner-only execution on this repository's plan; the owner triggers runs under the existing policy. Agents do not dispatch it.
+The approval check is a repository process check: agents share a GitHub identity, so `Agent:` and `Session:` labels cannot authenticate a separate person, model or session. The actual independent review is still required. Likewise, the named GitHub environment is not a claim of protected owner-only execution on this repository's plan; the owner triggers runs under the existing policy. Agents do not dispatch it.
 
 ### Configuration names and consumers
 
@@ -143,9 +143,22 @@ Run `node --test scripts/ops/env/contract.test.js`, the existing lint/format/typ
 
 Sources checked against the pinned Wrangler 4.156.1 schema and official docs: [Cloudflare Vite environment selection](https://developers.cloudflare.com/workers/vite-plugin/reference/cloudflare-environments/), [Wrangler environments](https://developers.cloudflare.com/workers/wrangler/environments/), [GitHub manual workflow execution](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow).
 
-### D-073 reciprocal review
+### Independent review (D-073, D-101)
 
-Every candidate needs the other agent's formal approval at its exact SHA.
+Every candidate needs a formal approval at its exact SHA. The PR body needs a
+standalone `Agent: claude` or `Agent: codex` line. Work by Codex needs Claude's
+approval. Work by Claude needs approval from Codex, or from a separate Claude
+session while Codex is paused. A Claude review of Claude's work is submitted as
+a PR review with these standalone lines:
+
+```text
+REVIEW: APPROVE @<full sha>
+Agent: claude
+Session: session_<reviewer's id>
+```
+
+The PR body or commits must name the authoring session. Preflight rejects a
+review from any session named there, and the latest review record decides.
 Historical D-071 records grant no deployment authorization. Keep
 "phase1_self_check" null in the policy. CI, receipts, token scope and smoke
 checks remain required.

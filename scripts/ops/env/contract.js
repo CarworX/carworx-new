@@ -4,10 +4,10 @@ export function requireCondition(condition, message) {
 
 // Agent trailers are an agreed same-account convention, not cryptographic identity.
 // Ignore examples in fenced code and quotations; the last standalone trailer wins.
-export function authorAgent(body = "") {
+function lastTrailer(body, pattern) {
   let fence;
-  let agent;
-  for (const line of body.split(/\r?\n/)) {
+  let value;
+  for (const line of (body ?? "").split(/\r?\n/)) {
     const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
     if (marker) {
       if (!fence) fence = marker;
@@ -16,10 +16,29 @@ export function authorAgent(body = "") {
       continue;
     }
     if (fence) continue;
-    const match = /^ {0,3}Agent:[ \t]*(claude|codex)[ \t]*$/i.exec(line);
-    if (match) agent = match[1].toLowerCase();
+    const match = pattern.exec(line);
+    if (match) value = match[1].toLowerCase();
   }
-  return agent;
+  return value;
+}
+
+export function authorAgent(body) {
+  return lastTrailer(body, /^ {0,3}Agent:[ \t]*(claude|codex)[ \t]*$/i);
+}
+
+export function reviewSession(body) {
+  return lastTrailer(
+    body,
+    /^ {0,3}Session:[ \t]*(?:https:\/\/claude\.ai\/code\/)?(session_[a-z0-9]+)[ \t]*$/i,
+  );
+}
+
+// Every Claude session named in the PR body or its commits counts as an author.
+function authorSessions(pr, commits) {
+  const text = [pr.body, ...commits.map((c) => c.commit?.message)].join("\n");
+  return new Set(
+    (text.match(/session_[a-z0-9]+/gi) ?? []).map((id) => id.toLowerCase()),
+  );
 }
 
 export function validateRequest({ sha, pr, run }) {
@@ -45,6 +64,7 @@ export function validateEvidence(
   reviews,
   contract,
   comparison,
+  commits,
 ) {
   requireCondition(
     pr.merged_at &&
@@ -90,24 +110,38 @@ export function validateEvidence(
     "Phase 1 RLS and Auth suites must be required",
   );
   const author = authorAgent(pr.body);
-  const reviewer =
-    author === "claude" ? "codex" : author === "codex" ? "claude" : undefined;
+  // D-101: Claude may review Claude's work, but only from a separate session.
+  const reviewers =
+    author === "claude"
+      ? ["claude", "codex"]
+      : author === "codex"
+        ? ["claude"]
+        : [];
   const latestReview = reviews
     .filter(
       (r) =>
         r.commit_id === request.sha &&
         ["COMMENTED", "APPROVED", "CHANGES_REQUESTED"].includes(r.state) &&
-        authorAgent(r.body) === reviewer,
+        reviewers.includes(authorAgent(r.body)),
     )
     .at(-1);
+  const reviewer = authorAgent(latestReview?.body);
   const approves =
-    reviewer &&
     latestReview &&
     latestReview.state !== "CHANGES_REQUESTED" &&
     new RegExp(String.raw`REVIEW:\s*APPROVE\s*@${request.sha}\b`, "i").test(
       latestReview.body ?? "",
     );
-  requireCondition(approves, "Exact-head reciprocal review record required");
+  requireCondition(approves, "Exact-head independent review record required");
+  const sameAgent = reviewer === author;
+  const session = reviewSession(latestReview.body);
+  if (sameAgent) {
+    const authors = authorSessions(pr, commits);
+    requireCondition(
+      authors.size > 0 && session && !authors.has(session),
+      "Claude review must come from a session that did not write the change",
+    );
+  }
   return {
     reviewed_sha: request.sha,
     main_merge_sha: pr.merge_commit_sha,
@@ -115,8 +149,9 @@ export function validateEvidence(
     ci_run: request.run,
     required_suites: { rls: true, integration: true },
     jobs: "passed",
-    review_mode: "reciprocal",
-    reciprocal_review_record: reviewer,
+    review_mode: sameAgent ? "separate-session" : "reciprocal",
+    review_record: reviewer,
+    review_session: session,
   };
 }
 

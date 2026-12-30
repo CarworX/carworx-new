@@ -10,7 +10,10 @@ or personal data into this description, a comment or a log excerpt.
 
 - Task:
 - Issue: Refs #
-- Branch: `claude/…` or `codex/…` · Agent: claude | codex
+- Branch: `claude/…`
+- Authoring session: session_…
+
+Agent: claude
 
 ## Summary
 
@@ -68,6 +71,7 @@ or personal data into this description, a comment or a log excerpt.
       and acceptance or required mitigation with a rationale. Mark n/a only if
       this PR does not request promotion; missing required strata cannot be waived.
 
-<!-- The reviewing agent (never the author) adds one line per reviewed head. -->
+<!-- The reviewer (never the authoring session) submits a PR review per head.
+     Format: "Independent review" in scripts/ops/env/README.md. -->
 
 REVIEW: APPROVE|CHANGES @<sha>

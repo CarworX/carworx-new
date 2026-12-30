@@ -25,7 +25,7 @@ test("standalone final Agent trailer ignores quotations and code examples", () =
   assert.equal(authorAgent("Agent: codex extra"), undefined);
   const f = fixture();
   f.pr.body = "Example Agent: claude\n> Agent: claude\nAgent: codex";
-  assert.equal(verify(f).reciprocal_review_record, "claude");
+  assert.equal(verify(f).review_record, "claude");
   f.reviews[0].body = `REVIEW: APPROVE @${sha}\n> Agent: claude\nAgent: codex`;
   assert.throws(() => verify(f));
 });
@@ -157,6 +157,7 @@ function fixture() {
     ],
     contract: { version: 1, rls: true, integration: true },
     comparison: { merge_base_commit: { sha } },
+    commits: [{ commit: { message: "feat: example" } }],
   };
 }
 function verify(f) {
@@ -169,6 +170,7 @@ function verify(f) {
     f.reviews,
     f.contract,
     f.comparison,
+    f.commits,
     f.phase1,
   );
 }
@@ -252,6 +254,68 @@ test("old, dismissed and same-agent review records are rejected", () => {
   ]) {
     const f = fixture();
     change(f.reviews[0]);
+    assert.throws(() => verify(f));
+  }
+});
+
+const claudeReview = (session, verdict = "APPROVE") => ({
+  commit_id: sha,
+  state: "COMMENTED",
+  body: `REVIEW: ${verdict} @${sha}\nAgent: claude${session ? `\nSession: ${session}` : ""}`,
+});
+function claudeFixture() {
+  const f = fixture();
+  f.pr.body = "Agent: claude\n\nhttps://claude.ai/code/session_Author1";
+  f.commits = [
+    {
+      commit: {
+        message:
+          "fix: x\n\nClaude-Session: https://claude.ai/code/session_Helper2",
+      },
+    },
+  ];
+  f.reviews = [claudeReview("session_Reviewer3")];
+  return f;
+}
+
+test("D-101 accepts Claude work reviewed by a separate Claude session", () => {
+  const f = claudeFixture();
+  const result = verify(f);
+  assert.equal(result.review_mode, "separate-session");
+  assert.equal(result.review_record, "claude");
+  assert.equal(result.review_session, "session_reviewer3");
+  f.reviews = [claudeReview("https://claude.ai/code/session_Reviewer3")];
+  verify(f);
+  f.reviews = [
+    {
+      ...claudeReview(),
+      body: `REVIEW: APPROVE @${sha}\nAgent: codex`,
+    },
+  ];
+  assert.equal(verify(f).review_mode, "reciprocal");
+});
+
+test("D-101 rejects self-review and reviews without a provable separate session", () => {
+  for (const change of [
+    // The PR author's session, in any letter case, and a commit author's session.
+    (f) => (f.reviews = [claudeReview("session_Author1")]),
+    (f) => (f.reviews = [claudeReview("SESSION_AUTHOR1")]),
+    (f) => (f.reviews = [claudeReview("session_Helper2")]),
+    (f) => (f.reviews = [claudeReview()]),
+    (f) => (f.reviews[0].body += "\nSession: session_Author1"),
+    (f) =>
+      (f.reviews[0].body = `REVIEW: APPROVE @${sha}\nAgent: claude\n> Session: session_Reviewer3`),
+    (f) => {
+      f.pr.body = "Agent: claude";
+      f.commits = [{ commit: { message: "fix: x" } }];
+    },
+    (f) => f.reviews.push(claudeReview("session_Reviewer3", "CHANGES")),
+    (f) => (f.reviews[0].commit_id = "b".repeat(40)),
+    (f) => (f.reviews[0].state = "DISMISSED"),
+    (f) => (f.pr.body = "https://claude.ai/code/session_Author1"),
+  ]) {
+    const f = claudeFixture();
+    change(f);
     assert.throws(() => verify(f));
   }
 });
@@ -348,7 +412,7 @@ test("D-073 rejects a complete D-071 record without independent approval", () =>
       expires_at: new Date(Date.now() + 60_000).toISOString(),
     },
   };
-  assert.throws(() => verify(f), /reciprocal review/);
+  assert.throws(() => verify(f), /independent review/);
   for (const mutate of [
     (v) => {
       v.phase1.worker = "production";

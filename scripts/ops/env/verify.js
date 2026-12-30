@@ -75,14 +75,17 @@ try {
           fingerprints(operationsRoot),
         );
   if (readiness) matchReadinessSource(readiness, request);
-  const [pr, run, jobs, reviews, file, comparison] = await Promise.all([
-    get(`pulls/${request.pr}`),
-    get(`actions/runs/${request.run}`),
-    pages(`actions/runs/${request.run}/jobs?filter=latest`, "jobs"),
-    pages(`pulls/${request.pr}/reviews`),
-    get(`contents/scripts/ci/contract.json?ref=${request.sha}`),
-    get(`compare/${request.sha}...main`),
-  ]);
+  const [pr, run, jobs, reviews, file, comparison, commits] = await Promise.all(
+    [
+      get(`pulls/${request.pr}`),
+      get(`actions/runs/${request.run}`),
+      pages(`actions/runs/${request.run}/jobs?filter=latest`, "jobs"),
+      pages(`pulls/${request.pr}/reviews`),
+      get(`contents/scripts/ci/contract.json?ref=${request.sha}`),
+      get(`compare/${request.sha}...main`),
+      pages(`pulls/${request.pr}/commits`),
+    ],
+  );
   const contract = JSON.parse(
     Buffer.from(file.content, "base64").toString("utf8"),
   );
@@ -96,6 +99,7 @@ try {
       reviews,
       contract,
       comparison,
+      commits,
     ),
     workflow_sha: process.env.GITHUB_SHA,
     mode: process.env.DRY_RUN === "true" ? "dry-run" : "deploy",
@@ -113,7 +117,7 @@ try {
 } catch {
   // Never print API payloads, credentials or input values.
   console.error(
-    "Staging preflight failed: check reviewed SHA/PR/run, reciprocal review and promotion policy",
+    "Staging preflight failed: check reviewed SHA/PR/run, independent review and promotion policy",
   );
   process.exitCode = 1;
 }
