@@ -392,3 +392,9 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 - Main `53b3ee7` (PR #216) deployed directly to `carworx-web-staging` at 00:09 SAST. Worker version `a8a9812f-a2d6-41d8-99eb-7fe66a366f5b`; previous `5fe60425-c02b-4cc4-8f6d-2dc16b2e63b0`. No migration. 7 new asset files, uploaded through a temporary R2 folder that was removed.
 - Checked: `/healthz` 200; production still answers 200; as the synthetic customer (owner of Form test Wash A) the inbox listed two enquiries, and a price range of R 850 to R 1 400 was sent on "Test message 01".
 - Found there: a name like "Test (owner)" showed as "Test (.". Fixed in the step 3 pull request.
+
+## 2026-12-31 — Claude, enquiry flow step 3 on staging
+
+- Main `bd14cef` (PR #217) deployed directly to `carworx-web-staging` at 00:29 SAST. Worker version `ef39ea1f-2f4f-4f7e-b794-cc18e0a0d762`; previous `a8a9812f-a2d6-41d8-99eb-7fe66a366f5b`. No migration. 71 new asset files, uploaded through a temporary R2 folder that was removed.
+- Checked: `/healthz` 200; production still answers 200; the synthetic owner account sees its enquiry in My enquiries and its conversation; another account gets 404 and a signed-out visitor the sign-in page; no sideways scroll at 390 or 1100 px.
+- Not tested there: sending through the new form, because its human check needs a person.
