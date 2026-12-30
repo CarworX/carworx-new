@@ -89,3 +89,25 @@ describe("where line (same rules as whereText)", () => {
     expect(html).toContain("3.8 km");
   });
 });
+
+describe("opening hours on the card", () => {
+  // Wednesday 10:00 in South Africa.
+  const now = new Date("2026-11-25T08:00:00Z");
+  const card = (hours?: { day: number; opens: string; closes: string }[]) =>
+    renderToStaticMarkup(
+      <ListingCard listing={listing} hours={hours} now={now} />,
+    );
+
+  it("shows the status for the time passed in", () => {
+    const html = card([{ day: 3, opens: "08:00", closes: "17:00" }]);
+    expect(html).toContain("cx-openstate open");
+    expect(html).toContain("closes 17:00");
+  });
+
+  it('says "Hours not listed" only when hours loaded and are empty', () => {
+    expect(card([])).toContain("Hours not listed");
+    const unknown = card();
+    expect(unknown).not.toContain("Hours not listed");
+    expect(unknown).not.toContain("cx-openstate");
+  });
+});

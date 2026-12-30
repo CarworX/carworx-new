@@ -38,7 +38,11 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   if (cookie) headers.append("Set-Cookie", cookie);
   if (model.kind === "rate_limited")
     headers.set("Retry-After", String(model.retryAfterSeconds));
-  return data(model, { status: STATUS[model.kind] ?? 200, headers });
+  const now = new Date().toISOString();
+  return data(
+    { ...model, now },
+    { status: STATUS[model.kind] ?? 200, headers },
+  );
 }
 
 /** Search results reveal a location: never cached anywhere. */
@@ -104,7 +108,7 @@ export default function SearchPage({ loaderData: m }: Route.ComponentProps) {
       <div className="layout">
         <div className="stack">
           <SearchCard m={m} />
-          <Body m={m} />
+          <Body m={m} now={new Date(m.now)} />
         </div>
         <Summary m={m} />
       </div>
@@ -186,10 +190,10 @@ function Notice({
   );
 }
 
-function Body({ m }: { m: PageModel }) {
+function Body({ m, now }: { m: PageModel; now: Date }) {
   switch (m.kind) {
     case "browse":
-      return <Browse m={m} />;
+      return <Browse m={m} now={now} />;
     case "invalid_words":
       return (
         <Notice>
@@ -253,12 +257,18 @@ function Body({ m }: { m: PageModel }) {
         </Notice>
       );
     case "results":
-      return <Results m={m} />;
+      return <Results m={m} now={now} />;
   }
 }
 
 /** Browsing without a location (D-097): every live business, no distance. */
-function Browse({ m }: { m: Extract<PageModel, { kind: "browse" }> }) {
+function Browse({
+  m,
+  now,
+}: {
+  m: Extract<PageModel, { kind: "browse" }>;
+  now: Date;
+}) {
   const items = m.body.all?.items ?? [];
   const count =
     items.length === 1 ? "1 result" : `${String(items.length)} results`;
@@ -304,7 +314,7 @@ function Browse({ m }: { m: Extract<PageModel, { kind: "browse" }> }) {
         </article>
       ) : null}
       {items.map((l) => (
-        <ListingCard key={l.public_id} listing={l} />
+        <ListingCard key={l.public_id} listing={l} hours={l.hours} now={now} />
       ))}
       {m.moreAll ? (
         <a className="btn secondary" href={m.moreAll}>
@@ -315,7 +325,13 @@ function Browse({ m }: { m: Extract<PageModel, { kind: "browse" }> }) {
   );
 }
 
-function Results({ m }: { m: Extract<PageModel, { kind: "results" }> }) {
+function Results({
+  m,
+  now,
+}: {
+  m: Extract<PageModel, { kind: "results" }>;
+  now: Date;
+}) {
   const fixed = m.body.fixed?.items ?? [];
   const mobile = m.body.mobile?.items ?? [];
   const total = fixed.length + mobile.length;
@@ -389,6 +405,8 @@ function Results({ m }: { m: Extract<PageModel, { kind: "results" }> }) {
             <ListingCard
               key={f.public_id}
               listing={{ ...f, mode: "fixed" }}
+              hours={f.hours}
+              now={now}
               matched
             />
           ))}
@@ -410,6 +428,8 @@ function Results({ m }: { m: Extract<PageModel, { kind: "results" }> }) {
             <ListingCard
               key={p.public_id}
               listing={{ ...p, mode: p.also_premises ? "both" : "mobile" }}
+              hours={p.hours}
+              now={now}
               matched
             />
           ))}

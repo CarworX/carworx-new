@@ -56,7 +56,12 @@ function render(data: { catalogue: HomeCatalogue | null }) {
     loaderData: unknown;
   }) => React.JSX.Element;
   const Stub = createRoutesStub([
-    { path: "/", Component: () => <Page loaderData={data} /> },
+    {
+      path: "/",
+      Component: () => (
+        <Page loaderData={{ now: "2026-11-25T08:00:00Z", ...data }} />
+      ),
+    },
   ]);
   return renderToStaticMarkup(<Stub />).replace(/&#x27;/g, "'");
 }

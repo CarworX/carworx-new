@@ -22,6 +22,7 @@ import {
   type MobileAfter,
   type SearchGroup,
 } from "./cursor";
+import type { HoursRow } from "../../catalogue/hours";
 import type { LimitResult } from "./limiter";
 
 export const SEARCH_COOKIE = `${COOKIE_PREFIX}search`;
@@ -88,6 +89,8 @@ export interface SearchRow {
   distance_bucket: number | null;
   /** "all" group only: whole day of the newest verification (0 = none). */
   browse_rank?: number | null;
+  /** Set only for card pages; absent when the hours could not be read. */
+  hours?: HoursRow[] | undefined;
 }
 export interface SearchDeps {
   /** A session already resolved by the caller (the /search page). */
@@ -275,6 +278,7 @@ function baseItem(row: SearchRow) {
     verification_labels: row.verification_labels,
     rating_avg: row.rating_avg == null ? null : Number(row.rating_avg),
     rating_count: row.rating_count ?? 0,
+    ...(row.hours ? { hours: row.hours } : {}),
   };
 }
 export type MobileItem = ReturnType<typeof baseItem> & {

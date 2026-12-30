@@ -176,10 +176,9 @@ describe("/c/:category in the preview's search markup", () => {
     children: [],
   };
   const render = (d: Record<string, unknown>) =>
-    renderToStaticMarkup(<Page loaderData={{ category, ...d }} />).replace(
-      /&#x27;/g,
-      "'",
-    );
+    renderToStaticMarkup(
+      <Page loaderData={{ category, now: "2026-11-25T08:00:00Z", ...d }} />,
+    ).replace(/&#x27;/g, "'");
 
   it("marks the current service chip and lists cards without claiming coverage", () => {
     const h = render({ items: [listing], next: null, unavailable: false });

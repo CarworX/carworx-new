@@ -4,6 +4,8 @@
  * anon may read (P2-1, A10). No location filter happens here: radius search
  * always goes through the scoped P2-2 wrapper.
  */
+import type { HoursRow } from "../../catalogue/hours";
+
 export interface PublicListing {
   public_id: string;
   display_name: string;
@@ -22,6 +24,8 @@ export interface PublicListing {
   cover_key?: string | null;
   rating_avg?: number | null;
   rating_count?: number;
+  /** Added for cards from the scoped read; absent when unknown. */
+  hours?: HoursRow[] | undefined;
 }
 
 export interface CatalogueConfig {

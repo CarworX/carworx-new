@@ -354,3 +354,12 @@ Removed the workflow packager's APP_ORIGIN/SUPABASE_URL/CARWORX_ENV --var overri
 Owner requested page-by-page plans for business setup, staff, accounts and admin. Added planning/codex/directory-remaining-screens-plan.md and linked it from the booking staging plan in #134. Audited the registered main routes, existing loaders/actions, task/tab permissions and current Sites source (v4). Plan includes four implementation groups, existing versus missing capabilities, role/MFA isolation, visual parity and hosted acceptance. Cover uploads, invite email, unsupported privacy/preferences and optional step-up remain explicit dependencies rather than claimed functionality. Documentation only; git diff --check passed; no application tests, migrations or deployments performed for this planning addition.
 
 - 2026-11-24 16:24 UTC — Codex: implemented D-098 account notification settings, own-row RLS and recipient-scoped optional queueing. Added Worker, pgTAP and mail tests. Hosted acceptance and design comparisons remain open. Agent: codex
+
+## 2026-12-30 — Direct staging updates (Claude)
+
+Times are SAST. Staging was updated directly, twice, with owner approval; the deploy workflow was left blocked.
+
+- About 19:26: main `e76f46c`, Worker version `efedc902-4cc5-4ef7-9622-6dcbdce54908`.
+- About 20:24: main `2faee6f` (PR #207), Worker version `4a459ac5-26d5-4332-bd16-ed76535f58f1`.
+
+A signed-in page tour was done with four synthetic accounts. Forms have not been tested yet. Known open items: Turnstile isn't set up, so business messages are unavailable on staging; the fines pay button shows the total of all fines even when only some are ticked.

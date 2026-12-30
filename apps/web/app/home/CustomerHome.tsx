@@ -2,6 +2,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import { Link } from "react-router";
 
 import type { PublicListing } from "../server/catalogue/public";
+import { Button } from "../ui/Button";
 import { ListingCard } from "../sites/ListingCard";
 import { SiteFooter } from "../ui/site/SiteFooter";
 import { SiteHeader } from "../ui/site/SiteHeader";
@@ -82,9 +83,9 @@ export function CustomerHome({
               type="search"
               placeholder="Search washes, repairs, tyres or a business"
             />
-            <button className="cx-btn" type="submit">
+            <Button variant="primary" type="submit">
               Search
-            </button>
+            </Button>
           </form>
         </section>
 
@@ -110,7 +111,12 @@ export function CustomerHome({
             </div>
             <div className="cx-rail">
               {nearby.map((l) => (
-                <ListingCard key={l.public_id} listing={l} />
+                <ListingCard
+                  key={l.public_id}
+                  listing={l}
+                  hours={l.hours}
+                  now={now}
+                />
               ))}
             </div>
           </section>
@@ -128,7 +134,12 @@ export function CustomerHome({
             </div>
             <div className="cx-rail">
               {mobile.map((l) => (
-                <ListingCard key={l.public_id} listing={l} />
+                <ListingCard
+                  key={l.public_id}
+                  listing={l}
+                  hours={l.hours}
+                  now={now}
+                />
               ))}
             </div>
           </section>
@@ -174,7 +185,7 @@ function FinesCard() {
         <h2 id="fines-h">Check your traffic fines</h2>
         <p>Confirm your ID once, then see and pay fines here.</p>
       </div>
-      <Link className="cx-btn" to="/fines/verify">
+      <Link className="cx-btn primary" to="/fines/verify">
         Get started
       </Link>
     </section>

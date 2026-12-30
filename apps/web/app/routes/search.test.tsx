@@ -6,9 +6,11 @@ import SearchPage from "./search";
 
 function render(m: PageModel) {
   const Page = SearchPage as unknown as (p: {
-    loaderData: PageModel;
+    loaderData: PageModel & { now: string };
   }) => React.JSX.Element;
-  return renderToStaticMarkup(<Page loaderData={m} />).replace(/&#x27;/g, "'");
+  return renderToStaticMarkup(
+    <Page loaderData={{ now: "2026-11-25T08:00:00Z", ...m }} />,
+  ).replace(/&#x27;/g, "'");
 }
 
 const results: PageModel = {
