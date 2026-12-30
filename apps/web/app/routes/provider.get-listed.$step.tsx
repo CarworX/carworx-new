@@ -25,7 +25,7 @@ import {
 } from "../onboarding/hours";
 import { inSouthAfrica } from "../onboarding/map";
 import { PinPicker, type GeoReply } from "../onboarding/PinPicker";
-import { SERVICE_OPTIONS } from "../server/providers/forms";
+import { PROBLEM_TEXT, SERVICE_OPTIONS } from "../server/providers/forms";
 import {
   checkQuota,
   checkSearchLimits,
@@ -271,6 +271,8 @@ export async function action({ request, context, params }: Route.ActionArgs) {
   if (step === "check") {
     if (intent !== "submit") return reply(MESSAGES.invalid);
     if (!isTicked(form, "adult")) return reply(MESSAGES.consent_required);
+    // The form marks it required; the server does not rely on the browser.
+    if (!isTicked(form, "consent")) return reply(PROBLEM_TEXT.consent_required);
     const { error } = await signedIn.supabase.rpc("provider_submit", {
       p_adult: true,
       p_probing_ack: isTicked(form, "probing"),

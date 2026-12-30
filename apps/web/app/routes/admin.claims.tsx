@@ -53,9 +53,28 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
     .overrideTypes<Row[], { merge: false }>();
   if (error !== null) throwStatus(503, admin.headers);
+  const shown = rows.slice(0, PAGE_SIZE);
+  // Business names in one read; a claim without one keeps its short ID.
+  const named =
+    shown.length === 0
+      ? null
+      : await admin.supabase
+          .from("listings")
+          .select("public_id, display_name")
+          .in("public_id", [...new Set(shown.map((r) => r.listing_public_id))])
+          .overrideTypes<
+            { public_id: string; display_name: string }[],
+            { merge: false }
+          >();
+  const names = new Map(
+    named?.data?.map((l) => [l.public_id, l.display_name]) ?? [],
+  );
   return data(
     {
-      rows: rows.slice(0, PAGE_SIZE),
+      rows: shown.map((r) => ({
+        ...r,
+        name: names.get(r.listing_public_id) ?? null,
+      })),
       page,
       more: rows.length > PAGE_SIZE,
       status: filter.value,
@@ -83,7 +102,7 @@ export default function AdminClaims({ loaderData }: Route.ComponentProps) {
               <QueueRowLink
                 href={`/admin/claims/${r.id}`}
                 icon={r.status === "disputed" ? "alert" : "shield"}
-                title={`${r.status === "disputed" ? "Disputed claim" : "Claim"} on listing ${r.listing_public_id.slice(0, 8)}`}
+                title={`${r.status === "disputed" ? "Disputed claim" : "Claim"} on ${r.name ?? `listing ${r.listing_public_id.slice(0, 8)}`}`}
                 description={
                   <>
                     {r.evidence_kind === "business_email"

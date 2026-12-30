@@ -252,6 +252,26 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 
   const page = actionable.data.slice(0, CLAIMS_PAGE);
   const last = page.at(-1);
+  // Names for claimed listings that aren't mine, from the public catalogue in
+  // one read. A hidden or removed listing (or a failed read) has no name here.
+  const claimNames = new Map(
+    listings.data.map((l) => [l.public_id, l.display_name]),
+  );
+  const unnamed = [
+    ...new Set([...page, ...own.data].map((c) => c.listing_public_id)),
+  ].filter((id) => !claimNames.has(id));
+  if (unnamed.length > 0) {
+    const published = await db
+      .from("listing_public")
+      .select("public_id, display_name")
+      .in("public_id", unnamed)
+      .overrideTypes<
+        { public_id: string; display_name: string }[],
+        { merge: false }
+      >();
+    for (const l of published.data ?? [])
+      claimNames.set(l.public_id, l.display_name);
+  }
   const lastEnquiry = enquiries.data.slice(0, CLAIMS_PAGE).at(-1);
   return data(
     {
@@ -302,6 +322,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
           !controlled.includes(c.organisation_id) && c.status === "approved",
       ),
       mineClaims: own.data,
+      claimNames: Object.fromEntries(claimNames),
       enquiries: enquiries.data.slice(0, CLAIMS_PAGE).map((e) => ({
         ...e,
         listing:
@@ -403,10 +424,8 @@ export default function Provider({
     csrf,
     uid,
     notice,
+    claimNames: names,
   } = loaderData;
-  const names: Record<string, string> = Object.fromEntries(
-    orgs.flatMap((o) => o.listings.map((l) => [l.public_id, l.display_name])),
-  );
   return (
     <PublicShell signedIn>
       <h1 className="type-display-lg">
@@ -722,7 +741,9 @@ export default function Provider({
           <ul className="mt-2 grid gap-2">
             {mineClaims.map((c) => (
               <li key={c.id} data-my-claim={c.id} data-claim-status={c.status}>
-                Listing {c.listing_public_id.slice(0, 8)}: {c.status}
+                {names[c.listing_public_id] ??
+                  `Listing ${c.listing_public_id.slice(0, 8)}`}
+                : {c.status}
               </li>
             ))}
           </ul>

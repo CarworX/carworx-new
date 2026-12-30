@@ -158,6 +158,29 @@ describe("/p/:publicId: the preview listing view", () => {
     expect(h).toContain("Your message is kept.");
   });
 
+  it("messages unavailable: keeps the notice and invites nobody to message", () => {
+    for (const eligibility of ["sign_in", "message_first"]) {
+      const h = renderListing({ eligibility, sender: null });
+      expect(h).toContain("Messages aren't available right now.");
+      expect(h).toContain("Nothing is booked or paid through CarworX.");
+      expect(h).not.toContain("Send a message from your free account");
+      expect(h).not.toContain("Customers who send them a message");
+      expect(h).not.toContain("Message them first.");
+      expect(h).not.toMatch(/<(a|button)\b[^>]*>\s*Send a message/);
+    }
+  });
+
+  it("messages available: the invitations stay", () => {
+    const h = renderListing({
+      siteKey: "1x00000000000000000000AA",
+      sender: { email: "sam@example.test" },
+      eligibility: "message_first",
+    });
+    expect(h).toContain("Send a message from your free account");
+    expect(h).toContain("Message them first.");
+    expect(h.match(/<a href="#enquiry"[^>]*>Send a message/g)).toHaveLength(2);
+  });
+
   it("says when a message was sent", () => {
     const h = renderListing({ sent: true });
     expect(h).toContain("Message sent.");

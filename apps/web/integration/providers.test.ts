@@ -152,7 +152,14 @@ describe("provider applications", () => {
     expect(
       (
         await resumed.send("/provider/get-listed/check", {
-          form: { intent: "submit", adult: "on" },
+          form: { intent: "submit", adult: "on", consent: "on" },
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await resumed.send("/provider/get-listed/check", {
+          form: { intent: "submit", adult: "on", probing: "on" },
         })
       ).status,
     ).toBe(400);
@@ -162,7 +169,7 @@ describe("provider applications", () => {
       ),
     ).toEqual(["0"]);
     const sent = await resumed.send("/provider/get-listed/check", {
-      form: { intent: "submit", adult: "on", probing: "on" },
+      form: { intent: "submit", adult: "on", consent: "on", probing: "on" },
     });
     expect(sent.location).toBe("/provider/get-listed/submitted");
     expect(

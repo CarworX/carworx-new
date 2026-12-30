@@ -243,6 +243,7 @@ export function ReviewsSection({
   sort,
   pathname,
   eligibility,
+  canMessage,
 }: {
   reviews: readonly Review[];
   csrf: string;
@@ -251,6 +252,8 @@ export function ReviewsSection({
   sort: ReviewSort;
   pathname: string;
   eligibility: "write" | "message_first" | "sign_in" | "unavailable";
+  /** False while enquiries are unavailable: no invitation to message. */
+  canMessage: boolean;
 }) {
   return (
     <section id="reviews" className="cx-reviews" aria-labelledby="reviews-h">
@@ -272,7 +275,7 @@ export function ReviewsSection({
             Write a review
           </Link>
         ) : null}
-        {eligibility === "message_first" ? (
+        {eligibility === "message_first" && canMessage ? (
           <div className="cx-card cx-flow">
             <p>
               <strong>Message them first.</strong>
@@ -300,12 +303,16 @@ export function ReviewsSection({
           <img src={fewIll} alt="" width={160} height={114} />
           <h2>No reviews yet.</h2>
           <p>
-            {business} is new on CarworX. Customers who send them a message can
-            leave the first review.
+            {business} is new on CarworX.
+            {canMessage
+              ? " Customers who send them a message can leave the first review."
+              : null}
           </p>
-          <a href="#enquiry" className="cx-btn primary">
-            Send a message
-          </a>
+          {canMessage ? (
+            <a href="#enquiry" className="cx-btn primary">
+              Send a message
+            </a>
+          ) : null}
         </div>
       ) : (
         <div className="main">

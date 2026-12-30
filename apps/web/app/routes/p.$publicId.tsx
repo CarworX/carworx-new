@@ -222,6 +222,8 @@ export default function ListingPage({
         : "Comes to you";
   const now = statusText(status);
   const rating = reviewRatingText(listing);
+  // Without a site key the enquiry form isn't offered, so nothing invites it.
+  const canMessage = loaderData.siteKey !== null;
   return (
     <SitesShell>
       <RecordView
@@ -383,8 +385,10 @@ export default function ListingPage({
           <article className="card">
             <h2>What happens next?</h2>
             <p>
-              Send a message from your free account. The business replies to
-              your account email. Nothing is booked or paid through CarworX.
+              {canMessage
+                ? "Send a message from your free account. The business replies to your account email. "
+                : null}
+              Nothing is booked or paid through CarworX.
             </p>
           </article>
           <p className="small">
@@ -406,6 +410,7 @@ export default function ListingPage({
               sort={sort}
               pathname={`/p/${listing.public_id}`}
               eligibility={eligibility}
+              canMessage={canMessage}
             />
           )}
         </div>

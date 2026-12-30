@@ -12,3 +12,5 @@ One row per closed sub-session, so the owner can see what the model rules (D-101
 | 2026-12-30 | Build the light-run skill | Sonnet low | 2.5 | $0.72 | $1.44 | $0.72 |
 | 2026-12-30 | Review PRs 209 (two rounds) and 210 | Opus medium | 12.1 | $5.40 | – | – |
 | 2026-12-30 | Main session, 28 to 30 December | Opus medium | 106.4 | $37.70 | – | – |
+| 2026-12-30 | Review PR 211 | Opus low | 1.5 | $1.61 | – | – |
+| 2026-12-30 | Staging form tests, first try (blocked at sign-in) | Sonnet medium | 4.2 | $1.23 | – | – |
