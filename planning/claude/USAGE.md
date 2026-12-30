@@ -14,3 +14,4 @@ One row per closed sub-session, so the owner can see what the model rules (D-101
 | 2026-12-30 | Main session, 28 to 30 December | Opus medium | 106.4 | $37.70 | – | – |
 | 2026-12-30 | Review PR 211 | Opus low | 1.5 | $1.61 | – | – |
 | 2026-12-30 | Staging form tests, first try (blocked at sign-in) | Sonnet medium | 4.2 | $1.23 | – | – |
+| 2026-12-30 | Review PR 212 | Opus low | 1.6 | $1.48 | – | – |
