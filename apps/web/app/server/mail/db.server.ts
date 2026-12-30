@@ -1,5 +1,6 @@
 import { Client } from "pg";
 
+import type { EnquiryMailDatabase, EnquiryMailDue } from "./enquiries.server";
 import type {
   ClaimedMail,
   MailDatabase,
@@ -9,7 +10,7 @@ import type {
 /** Use MAIL_DB Hyperdrive with mail_server, never the broad service-role key. */
 export function createMailDatabase(
   connectionString: string,
-): MailDatabase & OptionalMailDatabase {
+): MailDatabase & OptionalMailDatabase & EnquiryMailDatabase {
   async function query<T>(sql: string, params: unknown[]): Promise<T[]> {
     const client = new Client({
       connectionString,
@@ -51,6 +52,25 @@ export function createMailDatabase(
       );
       if (row === undefined) throw new Error("mail_database_unavailable");
       return row.queued;
+    },
+    async enquiryMailDue(limit) {
+      return query<EnquiryMailDue>(
+        "select id, seq, event, enquiry_id, business, email from private.enquiry_mail_due($1)",
+        [limit],
+      );
+    },
+    async queueEnquiryMail(id, seq, ready) {
+      const [row] = await query<{ queued: boolean }>(
+        "select private.queue_enquiry_mail($1,$2,$3,$4,$5) as queued",
+        [
+          id,
+          seq,
+          ready?.recipientHash ?? null,
+          ready?.envelope ?? null,
+          ready?.expiresAt ?? null,
+        ],
+      );
+      return row?.queued === true;
     },
     async purge() {
       return (

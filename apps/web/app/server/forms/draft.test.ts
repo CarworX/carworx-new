@@ -60,6 +60,14 @@ describe("draft kept through sign-in without JavaScript", () => {
     );
   });
 
+  it("keeps the message alone when even that doesn't fit", () => {
+    const message = "é".repeat(725);
+    const set =
+      keepDraft(ID, draft({ message, service: "wash", timing: "this_week" })) ??
+      "";
+    expect(readDraft(back(set), ID)).toEqual(draft({ message }));
+  });
+
   it("keeps the end of a full-length message with posted line breaks", () => {
     const message = `${"line\n".repeat(190)}${"x".repeat(47)}end`;
     expect(message).toHaveLength(1000);

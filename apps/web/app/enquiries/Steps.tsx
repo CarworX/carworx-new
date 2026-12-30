@@ -29,3 +29,38 @@ export function Steps({ steps }: { steps: readonly Step[] }) {
     </ol>
   );
 }
+
+/** The customer's four steps, for an open or closed enquiry. */
+export function enquirySteps(e: {
+  business: string;
+  sent: string;
+  answered: string | null;
+  state: string;
+  closedBy: string | null;
+}): Step[] {
+  const closed = e.state === "closed";
+  const answered = e.answered !== null;
+  return [
+    { title: "Enquiry sent", note: e.sent, state: "done" },
+    answered
+      ? { title: "Business replied", note: e.answered ?? "", state: "done" }
+      : {
+          title: `${e.business} replies`,
+          note: "With a price range or a question",
+          state: closed ? "next" : "now",
+        },
+    {
+      title: "You decide",
+      note: "Visit, ask more, or close",
+      // Only the customer closing it is the customer deciding.
+      state: closed
+        ? e.closedBy === "customer"
+          ? "done"
+          : "next"
+        : answered
+          ? "now"
+          : "next",
+    },
+    { title: "Leave a review", note: "After your visit", state: "next" },
+  ];
+}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import type { EnquiryMailDatabase } from "./enquiries.server";
 import type { MailDatabase } from "./outbox.server";
 import {
   dispatchMailWebhook,
@@ -9,7 +10,12 @@ import {
 
 function fixture() {
   const seen: string[] = [];
-  const db: MailDatabase = {
+  const db: MailDatabase & EnquiryMailDatabase = {
+    enquiryMailDue: () => {
+      seen.push("enquiries");
+      return Promise.resolve([]);
+    },
+    queueEnquiryMail: () => Promise.resolve(true),
     enqueue: () => Promise.resolve("synthetic-job"),
     claim: () => {
       seen.push("claim");
@@ -66,6 +72,12 @@ describe("mail Worker integration", () => {
   });
   it("purges then drains only one job when fully configured", async () => {
     const f = fixture();
+    await drainScheduledMail(f.env, f.dependencies);
+    expect(f.seen).toEqual(["purge", "enquiries", "claim"]);
+  });
+  it("still sends other mail when enquiry emails fail", async () => {
+    const f = fixture();
+    f.db.enquiryMailDue = () => Promise.reject(new Error("synthetic"));
     await drainScheduledMail(f.env, f.dependencies);
     expect(f.seen).toEqual(["purge", "claim"]);
   });
