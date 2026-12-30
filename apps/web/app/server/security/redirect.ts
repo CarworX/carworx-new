@@ -30,6 +30,7 @@ const ALLOWED = [
   /^\/fines\/(?:mine|verify)(?:[?#]|$)/,
   /^\/fines\/[A-Za-z0-9-]+(?:[?#]|$)/,
   /^\/provider\/reviews(?:[?#]|$)/,
+  /^\/provider\/enquiries(?:\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?(?:[?#]|$)/,
   /^\/auth\/terms(?:[?#]|$)/,
 ];
 
