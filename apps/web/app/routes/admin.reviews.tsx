@@ -35,7 +35,7 @@ export default function AdminReviews({ loaderData }: Route.ComponentProps) {
           never a reason.
         </p>
         {unavailable ? (
-          <StatusNote tone="warn" title="We couldn't load the reports.">
+          <StatusNote tone="warn" alert title="We couldn't load the reports.">
             Try again in a moment.
           </StatusNote>
         ) : rows.length === 0 ? (

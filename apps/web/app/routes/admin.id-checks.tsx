@@ -38,7 +38,7 @@ export default function IdChecks({ loaderData }: Route.ComponentProps) {
         </p>
         <p className="cx-small">Target: within 1 business day.</p>
         {unavailable ? (
-          <StatusNote tone="warn" title="We couldn't load the queue.">
+          <StatusNote tone="warn" alert title="We couldn't load the queue.">
             Try again in a moment.
           </StatusNote>
         ) : rows.length === 0 ? (

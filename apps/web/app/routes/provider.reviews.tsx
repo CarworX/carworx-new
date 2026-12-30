@@ -216,7 +216,7 @@ export default function ProviderReviews({
           </StatusNote>
         ) : null}
         {failed ? (
-          <StatusNote tone="warn" title="We couldn't load your reviews.">
+          <StatusNote tone="warn" alert title="We couldn't load your reviews.">
             Try again in a moment.
           </StatusNote>
         ) : reviews.length === 0 ? (
