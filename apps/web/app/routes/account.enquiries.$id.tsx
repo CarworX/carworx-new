@@ -11,7 +11,7 @@ import { requireSignedIn } from "../auth/session.server";
 import { CsrfField } from "../auth/ui";
 import { Messages, type MessageView } from "../enquiries/Messages";
 import { myEnquiries } from "../enquiries/mine.server";
-import { Steps, type Step } from "../enquiries/Steps";
+import { enquirySteps, Steps } from "../enquiries/Steps";
 import { priceText, whenText } from "../enquiries/view";
 import { UUID } from "../server/providers/forms";
 import { Button, ButtonLink } from "../ui/Button";
@@ -171,29 +171,7 @@ export default function MyEnquiryPage({
   const busy = useNavigation().state !== "idle";
   const closed = e.state === "closed";
   const answered = e.answered !== null;
-  const steps: Step[] = [
-    { title: "Enquiry sent", note: e.sent, state: "done" },
-    answered
-      ? { title: "Business replied", note: e.answered ?? "", state: "done" }
-      : {
-          title: `${e.business} replies`,
-          note: "With a price range or a question",
-          state: closed ? "next" : "now",
-        },
-    {
-      title: "You decide",
-      note: "Visit, ask more, or close",
-      // Only the customer closing it is the customer deciding.
-      state: closed
-        ? e.closedBy === "customer"
-          ? "done"
-          : "next"
-        : answered
-          ? "now"
-          : "next",
-    },
-    { title: "Leave a review", note: "After your visit", state: "next" },
-  ];
+  const steps = enquirySteps(e);
   return (
     <PublicShell>
       <section className="cx-enq cx-flow" aria-labelledby="mine-h">

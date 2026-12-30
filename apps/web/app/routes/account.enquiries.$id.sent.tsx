@@ -58,8 +58,8 @@ export default function EnquirySent({ loaderData: e }: Route.ComponentProps) {
           Your enquiry is on its way
         </h1>
         <p className="cx-sub">
-          You haven&rsquo;t paid anything. {e.business}&rsquo;s reply will show
-          in My enquiries.
+          You haven&rsquo;t paid anything. We&rsquo;ll email you when{" "}
+          {e.business} replies.
         </p>
         <div className="cx-card cx-ask-form">
           <Steps

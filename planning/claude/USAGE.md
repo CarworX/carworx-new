@@ -16,3 +16,6 @@ One row per closed sub-session, so the owner can see what the model rules (D-101
 | 2026-12-30 | Staging form tests, first try (blocked at sign-in) | Sonnet medium | 4.2 | $1.23 | – | – |
 | 2026-12-30 | Review PR 212 | Opus low | 1.6 | $1.48 | – | – |
 | 2026-12-30 | Main session, evening: form tests and the four fixes in PR 212 (cost includes its Sonnet agents) | Opus low | 41.2 | $12.56 | – | – |
+| 2026-12-30 | Review PR 215 (two rounds) | Opus medium | – | – | – | – |
+| 2026-12-30 | Review PR 216 (two rounds) | Opus medium | – | – | – | – |
+| 2026-12-30 | Review PR 217 (two rounds) | Opus medium | – | – | – | – |

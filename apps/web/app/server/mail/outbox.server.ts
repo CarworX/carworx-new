@@ -1,4 +1,5 @@
 import type { ServerConfig } from "../security/config";
+import { clean } from "../mail-templates/format";
 import { canonicalEmail } from "../security/recipient-policy";
 
 /** Server only. No method returns a recipient, token, body or provider error. */
@@ -12,7 +13,18 @@ export interface MailConfig extends MailEnvelopeConfig {
   apiKey: string;
   dailyLimit: number;
 }
+export const ENQUIRY_MAIL_EVENTS = ["sent", "new", "reply", "answer"] as const;
+export type EnquiryMailEvent = (typeof ENQUIRY_MAIL_EVENTS)[number];
 export type MailMessage =
+  /** D-103: news about an enquiry. Never what was written in it. */
+  | {
+      kind: "enquiry";
+      to: string;
+      event: EnquiryMailEvent;
+      enquiryId: string;
+      business: string;
+      expiresAt: string;
+    }
   | { kind: "security_alert"; to: string; expiresAt: string }
   /** D-098: the last email to a deleted account (copied at deletion time). */
   | { kind: "account_deleted"; to: string; expiresAt: string }
@@ -167,7 +179,8 @@ function message(
       kind !== "auth_signup" &&
       kind !== "auth_recovery" &&
       kind !== "security_alert" &&
-      kind !== "account_deleted")
+      kind !== "account_deleted" &&
+      kind !== "enquiry")
   )
     return null;
   const expiresAt = m["expiresAt"];
@@ -179,13 +192,39 @@ function message(
       now +
         (kind === "invite" || kind === "account_deleted"
           ? 7 * 86400_000
-          : kind === "security_alert"
+          : kind === "security_alert" || kind === "enquiry"
             ? 86400_000
             : 600_000)
   )
     return null;
   if (kind === "security_alert" || kind === "account_deleted")
     return { kind, to, expiresAt: expiresAt as string };
+  if (kind === "enquiry") {
+    const event = ENQUIRY_MAIL_EVENTS.find((e) => e === m["event"]);
+    const { enquiryId, business } = m;
+    // A business name is somebody's own text: one plain line, no links.
+    const name =
+      typeof business === "string"
+        ? clean(business.replace(/\p{Cf}/gu, ""), 80)
+        : "";
+    const dots = name.normalize("NFKC").replaceAll("\u3002", ".");
+    return event !== undefined &&
+      typeof enquiryId === "string" &&
+      UUID.test(enquiryId)
+      ? {
+          kind,
+          to,
+          event,
+          enquiryId,
+          business:
+            name === "" ||
+            /:\/\/|www\.|[\p{L}\p{N}]\.[\p{L}]{2,}|\d+(\.\d+){3}/iu.test(dots)
+              ? "the business"
+              : name,
+          expiresAt: expiresAt as string,
+        }
+      : null;
+  }
   if (
     kind === "invite" &&
     typeof m["token"] === "string" &&
@@ -255,7 +294,47 @@ async function open(
     ? m
     : null;
 }
+function enquiryWords(
+  event: EnquiryMailEvent,
+  business: string,
+): { subject: string; line: string; path: string } {
+  switch (event) {
+    case "sent":
+      return {
+        subject: `Your enquiry to ${business} is on its way`,
+        line: `We've passed your enquiry to ${business}. You haven't paid anything. We'll email you when they reply.`,
+        path: "/account/enquiries/",
+      };
+    case "reply":
+      return {
+        subject: `${business} replied to your enquiry`,
+        line: `${business} replied to your enquiry on CarworX. Read it and answer here:`,
+        path: "/account/enquiries/",
+      };
+    case "new":
+      return {
+        subject: `New enquiry for ${business}`,
+        line: `A customer sent ${business} an enquiry on CarworX. Read it and reply here:`,
+        path: "/provider/enquiries/",
+      };
+    case "answer":
+      return {
+        subject: `A customer answered ${business}`,
+        line: `A customer added to their enquiry to ${business} on CarworX. Read it and reply here:`,
+        path: "/provider/enquiries/",
+      };
+  }
+}
 function rendered(config: MailConfig, m: MailMessage) {
+  if (m.kind === "enquiry") {
+    const { subject, line, path } = enquiryWords(m.event, m.business);
+    return {
+      from: config.from,
+      to: [m.to],
+      subject: subject.charAt(0).toUpperCase() + subject.slice(1),
+      text: `${line.charAt(0).toUpperCase()}${line.slice(1)}\n\n${config.origin}${path}${m.enquiryId}\n\nReply on CarworX, not to this email. Nobody reads this address.`,
+    };
+  }
   if (m.kind === "account_deleted") {
     return {
       from: config.from,
