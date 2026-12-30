@@ -277,9 +277,9 @@ export default function AskPage({
             {e.signedIn ? (
               <>
                 <ConsentCheckbox name="consent" required>
-                  Share my name, email and this enquiry with {e.business} so
-                  they can reply. CarworX keeps a copy for 12 months, on servers
-                  outside South Africa.
+                  Share my name and this enquiry with {e.business} so they can
+                  reply. CarworX keeps a copy for 12 months, on servers outside
+                  South Africa.
                 </ConsentCheckbox>
                 <HumanCheck siteKey={e.siteKey} action="enquiry" />
               </>
