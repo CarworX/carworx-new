@@ -98,12 +98,12 @@ export default function Support({
               problem={actionData?.problem}
               title="We couldn't send your message."
             />
-            <div className="cx-field">
+            <div className="cx-field grid-cols-1">
               <label htmlFor="support-topic">What's it about?</label>
               <select
                 id="support-topic"
                 name="topic"
-                className="cx-input"
+                className="cx-input w-full min-w-0"
                 required
                 defaultValue=""
               >
