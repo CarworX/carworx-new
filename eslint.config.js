@@ -14,6 +14,8 @@ export default defineConfig(
     "**/.wrangler/",
     "**/worker-configuration.d.ts",
     "planning/",
+    // The light-run usage hook: a plain Node script outside the app.
+    ".claude/",
     "design/",
     // Generated verbatim from the Sites preview home (#83 @ b88a8ca).
     "apps/web/public/home/",

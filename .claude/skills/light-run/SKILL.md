@@ -23,7 +23,10 @@ Nothing else without the owner's OK. Step up once, only after a real failure, an
 
 ## Delegate
 
-Do small tasks directly. Delegate only sizeable work or independent review. Reuse a session for follow-ups.
+Do small tasks directly. Delegate only sizeable work or independent review.
+
+- Existing sub-session: a follow-up on the same files or review, while its context is under 200k.
+- New sub-session: a different task, a review that must be independent, or a session past 200k.
 
 ## Brief
 
@@ -34,6 +37,13 @@ About 200 words where possible. Point to paths; don't paste content.
 - Limits:
 - Done:
 - Report:
+
+## Switch
+
+Every step rereads the whole chat, so cost per result falls off as it grows. Switch at 200k tokens or when a big piece of work is finished, whichever comes first, never mid-task. A hook says when 200k is passed.
+
+- Main session: tell the owner the context size, write a handover of about 300 words (state, open items, permissions, next step) in the project's notes, and ask one question: open a new main session and archive this one? Do both only after a yes.
+- Sub-session: finish, report to its main session, and let that session decide.
 
 ## Run light
 

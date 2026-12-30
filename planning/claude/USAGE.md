@@ -1,0 +1,13 @@
+# Sub-session usage
+
+One row per closed sub-session, so the owner can see what the model rules (D-101) and the `light-run` skill save. Figures come from the session record. Costs are estimates in US dollars, not a bill.
+
+"Same on Opus" prices the same tokens at the Opus rates implied by the Opus sessions here (per million: input 4, output 20, cache write 8, cache read 0.20). It is an estimate: the same task never runs twice.
+
+| Closed | Task | Model, effort | Tokens (millions) | Cost | Same on Opus | Saved |
+| --- | --- | --- | --: | --: | --: | --: |
+| 2026-12-30 | Review PR 206 | Opus medium | 3.4 | $1.95 | – | – |
+| 2026-12-30 | Build PRs 207 and 209 | Sonnet medium | 35.6 | $8.49 | $16.55 | $8.06 |
+| 2026-12-30 | Review PR 207 | Opus low | 6.4 | $3.68 | – | – |
+| 2026-12-30 | Build the light-run skill | Sonnet low | 2.5 | $0.72 | $1.44 | $0.72 |
+| 2026-12-30 | Review PR 209 (two rounds) | Opus medium | 3.9 | $2.51 | – | – |

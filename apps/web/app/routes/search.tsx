@@ -21,6 +21,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const { model, cookie } = await cataloguePage(
     request,
     context.cloudflare.env,
+    { withHours: true },
   );
   const config = context.security.config;
   if (config && (model.kind === "results" || model.kind === "browse")) {
