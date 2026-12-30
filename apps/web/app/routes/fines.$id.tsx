@@ -2,13 +2,26 @@
  * /fines/:id: one notice on this ID (A6). Its details, and a single payment
  * when the issuer takes payment here. Staging only, like the list it comes from.
  */
-import { data, Form, Link, redirect } from "react-router";
+import {
+  data,
+  Form,
+  Link,
+  redirect,
+  type ShouldRevalidateFunctionArgs,
+} from "react-router";
 
 import { throwRedirect, throwStatus } from "../auth/http.server";
 import { requireSignedIn } from "../auth/session.server";
 import { CsrfField } from "../auth/ui";
 import { FINES_HOME, VERIFY } from "../fines/fine-links";
-import { fineById, rand, shortDate } from "../fines/fine-view";
+import {
+  fineById,
+  PRICE_CHANGED_TEXT,
+  rand,
+  shortDate,
+  shownCents,
+} from "../fines/fine-view";
+import { PRICE_CHANGED } from "../server/fines/adapter";
 import {
   hasApprovedIdentity,
   parseScenario,
@@ -48,6 +61,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
   if (!sandboxEnabled(env)) throwStatus(404);
   const auth = await requireSignedIn(request, context.security);
   if (!(await hasApprovedIdentity(auth))) throwRedirect(VERIFY, auth.headers);
+  const form = await request.formData();
   const result = await sandboxAdapter(env, auth).lookup(auth.user.id);
   const fine = fineById(result, params.id);
   if (fine === null) throwStatus(404, auth.headers);
@@ -60,14 +74,28 @@ export async function action({ request, context, params }: Route.ActionArgs) {
     const { url } = await sandboxAdapter(env, auth).startCheckout(
       auth.user.id,
       [fine.id],
+      shownCents(form.get("shown")),
     );
     return redirect(url, { headers: auth.headers });
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.message === PRICE_CHANGED)
+      return data(
+        { problem: PRICE_CHANGED_TEXT },
+        { status: 409, headers: auth.headers },
+      );
     return data(
       { problem: "We couldn't start the payment. Nothing was charged." },
       { status: 409, headers: auth.headers },
     );
   }
+}
+
+/** A refused payment (409) reloads the prices; by default it would not. */
+export function shouldRevalidate({
+  actionStatus,
+  defaultShouldRevalidate,
+}: ShouldRevalidateFunctionArgs) {
+  return actionStatus === 409 || defaultShouldRevalidate;
 }
 
 export function headers({ loaderHeaders, actionHeaders }: Route.HeadersArgs) {
@@ -124,6 +152,7 @@ export default function FineDetail({
           {fine.payable ? (
             <Form method="post" className="cx-card cx-pay-box">
               <CsrfField token={csrf} />
+              <input type="hidden" name="shown" value={fine.payCents} />
               <p className="cx-eyebrow">To pay</p>
               {fine.discounted ? (
                 <>

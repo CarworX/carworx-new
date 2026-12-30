@@ -422,3 +422,10 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 - Before: 38 screens measured at 1280 and 390 px had headings from 24 to 64 px in three weights; 12 pages showed a breadcrumb trail. After: one heading, 64 px (36 px on phones), weight 600; headings inside cards keep their card size.
 - Display only: no database or server change, and no legal wording changed. The draft notice on the privacy and terms pages moved, word for word, into the announcement bar. The Contact support form no longer runs off a phone screen.
 - Checked with made-up accounts on a local copy, not yet on staging.
+
+## 2026-12-31 — Claude, the fine price shown is the price charged
+
+- Closes the point noted with PR #213: sandbox checkout charged `fine.cents` while the pages showed the discounted price. Both now use one function, `priceOf` in `apps/web/app/fines/fine-view.ts`.
+- The page sends back the amount it showed. The server works out the price itself and only compares; if they differ (a discount ended while the page was open), it stops before making a payment and says so. The browser's amount is never charged.
+- The staging sample gained a third made-up fine, R600 with a R300 discount until the end of 2027, so the discount can be checked there. No migration.
+- **Before real payments:** `private.start_fines_payment` hands back an existing unfinished checkout for the same fines at its original amount, even if the price has changed since. The payment page shows that original amount. Decide with the payment partner when an unfinished checkout should expire; it needs a migration.

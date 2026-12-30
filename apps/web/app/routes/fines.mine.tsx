@@ -5,7 +5,13 @@
  * receipt. Outside staging this page does not exist: no fines provider is live.
  */
 import { useEffect, useRef, useState } from "react";
-import { data, Form, Link, redirect } from "react-router";
+import {
+  data,
+  Form,
+  Link,
+  redirect,
+  type ShouldRevalidateFunctionArgs,
+} from "react-router";
 
 import sentIll from "../../../../planning/design/brand/exports/studio/illustrations/carworx-ill-sent.svg?url";
 import errorIll from "../../../../planning/design/brand/exports/studio/illustrations/carworx-ill-error.svg?url";
@@ -17,13 +23,16 @@ import { FINES_HOME, VERIFY, fineHref } from "../fines/fine-links";
 import {
   finesView,
   paymentView,
+  PRICE_CHANGED_TEXT,
   rand,
   shortDate,
+  shownCents,
   sastTime,
   type FineRow,
   type FinesView,
   type PaymentView,
 } from "../fines/fine-view";
+import { PRICE_CHANGED } from "../server/fines/adapter";
 import {
   hasApprovedIdentity,
   PAYMENT_ID,
@@ -117,9 +126,19 @@ export async function action({ request, context }: Route.ActionArgs) {
       const { url } = await sandboxAdapter(env, auth).startCheckout(
         auth.user.id,
         notices as string[],
+        // The amounts the page showed, so a changed price stops the payment.
+        [...new Set(notices as string[])].reduce(
+          (sum, id) => sum + shownCents(form.get(`shown:${id}`)),
+          0,
+        ),
       );
       return redirect(url, { headers: auth.headers });
-    } catch {
+    } catch (error) {
+      if (error instanceof Error && error.message === PRICE_CHANGED)
+        return data(
+          { problem: PRICE_CHANGED_TEXT },
+          { status: 409, headers: auth.headers },
+        );
       return data(
         { problem: "We couldn't start the payment. Nothing was charged." },
         { status: 409, headers: auth.headers },
@@ -152,6 +171,14 @@ export async function action({ request, context }: Route.ActionArgs) {
   return redirect(`${FINES_HOME}?payment=${paymentId}`, {
     headers: auth.headers,
   });
+}
+
+/** A refused payment (409) reloads the prices; by default it would not. */
+export function shouldRevalidate({
+  actionStatus,
+  defaultShouldRevalidate,
+}: ShouldRevalidateFunctionArgs) {
+  return actionStatus === 409 || defaultShouldRevalidate;
 }
 
 export function headers({ loaderHeaders, actionHeaders }: Route.HeadersArgs) {
@@ -445,6 +472,11 @@ function PayForm({ fines, csrf }: { fines: FineRow[]; csrf: string }) {
           <li key={fine.id} className="cx-fine">
             <label className="pick">
               <input type="checkbox" name="notice" value={fine.id} />
+              <input
+                type="hidden"
+                name={`shown:${fine.id}`}
+                value={fine.payCents}
+              />
               <FineTile />
               <FineWhat fine={fine} />
             </label>

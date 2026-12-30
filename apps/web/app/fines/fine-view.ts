@@ -70,19 +70,40 @@ export function rand(cents: number): string {
   return `R ${whole}`;
 }
 
-function rowOf(fine: Fine): FineRow {
-  const discounted =
+/**
+ * What a fine costs right now. The pages show this and the checkout charges it,
+ * so the two can't drift apart.
+ */
+export function priceOf(fine: Fine): { cents: number; discounted: boolean } {
+  if (
     fine.discountedCents !== undefined &&
     fine.discountUntil !== undefined &&
-    Date.parse(fine.discountUntil) > Date.now();
+    Date.parse(fine.discountUntil) > Date.now()
+  )
+    return { cents: fine.discountedCents, discounted: true };
+  return { cents: fine.cents, discounted: false };
+}
+
+/** An amount a page sent back; anything that isn't whole cents matches no price. */
+export function shownCents(value: FormDataEntryValue | null): number {
+  return typeof value === "string" && /^\d{1,9}$/.test(value)
+    ? Number(value)
+    : Number.NaN;
+}
+
+export const PRICE_CHANGED_TEXT =
+  "The amount changed after you opened this page. Nothing was charged. Check the new amount and try again.";
+
+function rowOf(fine: Fine): FineRow {
+  const price = priceOf(fine);
   return {
     id: fine.id,
     issuer: fine.issuer,
     offence: fine.offence,
     issued: fine.issuedAt,
     amountCents: fine.cents,
-    payCents: discounted ? (fine.discountedCents ?? fine.cents) : fine.cents,
-    discounted,
+    payCents: price.cents,
+    discounted: price.discounted,
     payable: fine.payable,
     reasonNotPayable: fine.reasonNotPayable ?? null,
   };

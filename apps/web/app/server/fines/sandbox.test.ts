@@ -31,7 +31,7 @@ describe("synthetic fines adapter", () => {
     const unverified = sandboxAdapter(env, auth("in_review"));
     expect(await unverified.lookup("customer")).toBe("unavailable");
     await expect(
-      unverified.startCheckout("customer", ["GP-2026-118452"]),
+      unverified.startCheckout("customer", ["GP-2026-118452"], 45000),
     ).rejects.toThrow("identity_required");
     expect(await sandboxAdapter(env, auth("approved")).lookup("other")).toBe(
       "unavailable",
@@ -42,14 +42,18 @@ describe("synthetic fines adapter", () => {
     );
     expect(await outsideStaging.lookup("customer")).toBe("unavailable");
     await expect(
-      outsideStaging.startCheckout("customer", ["GP-2026-118452"]),
+      outsideStaging.startCheckout("customer", ["GP-2026-118452"], 45000),
     ).rejects.toThrow("identity_required");
   });
 
   it("returns synthetic results and refuses non-payable notices", async () => {
     const adapter = sandboxAdapter(env, auth("approved"));
     expect(await adapter.lookup("customer")).toMatchObject({
-      fines: [{ id: "GP-2026-118452" }, { id: "GP-2026-123817" }],
+      fines: [
+        { id: "GP-2026-118452" },
+        { id: "GP-2026-123817" },
+        { id: "GP-2026-131204" },
+      ],
     });
     expect(
       await sandboxAdapter(env, auth("approved"), "empty").lookup("customer"),
@@ -61,7 +65,7 @@ describe("synthetic fines adapter", () => {
     ).toBe("unavailable");
     expect(parseScenario("unknown")).toBe("sample");
     await expect(
-      adapter.startCheckout("customer", ["GP-2026-123817"]),
+      adapter.startCheckout("customer", ["GP-2026-123817"], 25000),
     ).rejects.toThrow("invalid_fines_checkout");
   });
 

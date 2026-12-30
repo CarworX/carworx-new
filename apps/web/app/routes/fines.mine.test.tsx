@@ -80,6 +80,8 @@ describe("/fines/mine", () => {
     expect(html).toContain("Pay selected fines on a secure checkout");
     expect(html).not.toContain("Pay R");
     expect(html).toContain("Last checked today, 08:15 SAST.");
+    // The amount shown goes back with the form, so the checkout can compare it.
+    expect(html).toContain('name="shown:GP-2026-118452" value="45000"');
   });
 
   it("not payable here is shown apart, with the reason, and never as a checkout", () => {
