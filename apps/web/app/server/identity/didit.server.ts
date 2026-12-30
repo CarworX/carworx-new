@@ -3,7 +3,6 @@ import { Client } from "pg";
 import { isHostedDiditSession } from "./hosted-url";
 
 type IdentityEnv = {
-  APP_ORIGIN?: string;
   CARWORX_ENV?: string;
   DIDIT_API_KEY?: string;
   DIDIT_WEBHOOK_SECRET?: string;
@@ -42,7 +41,6 @@ function record(input: unknown): Record<string, unknown> {
 export async function createIdentitySession(
   env: unknown,
   userId: string,
-  returnUrl: string,
 ): Promise<{ url: string }> {
   const config = env as IdentityEnv;
   if (
@@ -50,17 +48,9 @@ export async function createIdentitySession(
     !config.DIDIT_API_KEY ||
     !config.DIDIT_WORKFLOW_ID ||
     !config.FORMS_DB?.connectionString ||
-    !UUID.test(userId) ||
-    !config.APP_ORIGIN
+    !UUID.test(userId)
   )
     throw new Error("identity_unavailable");
-  const callback = new URL(returnUrl, config.APP_ORIGIN);
-  if (
-    callback.origin !== new URL(config.APP_ORIGIN).origin ||
-    callback.username ||
-    callback.password
-  )
-    throw new Error("invalid_identity_return");
 
   const db = identityClient(config.FORMS_DB.connectionString);
   try {
@@ -81,8 +71,8 @@ export async function createIdentitySession(
       body: JSON.stringify({
         workflow_id: config.DIDIT_WORKFLOW_ID,
         vendor_data: userId,
-        callback: callback.href,
-        callback_method: "initiator",
+        // No callback: the check runs in a frame on /fines/verify, and a
+        // redirect inside it would load a CarworX page that refuses framing.
         metadata: {},
       }),
       redirect: "manual",

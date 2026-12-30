@@ -1434,6 +1434,67 @@
     margin: 0;
     text-align: center;
   }
+  /* Didit's check in a frame. Sizes: docs.didit.me, in-context iframe. */
+  .cx-verify-framed {
+    width: 100%;
+    max-width: 960px;
+    margin-inline: auto;
+  }
+  .cx-idframe {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .cx-idframe-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+  .cx-idframe p {
+    margin: 0;
+  }
+  .cx-idframe iframe {
+    display: block;
+    width: 100%;
+    max-width: 500px;
+    height: var(--cx-idframe-h, 700px);
+    max-height: 90dvh;
+    margin-inline: auto;
+    border: 0;
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    box-shadow: var(--sh-2);
+  }
+  @media (min-width: 1024px) {
+    .cx-idframe iframe {
+      max-width: 960px;
+      height: 660px;
+    }
+  }
+  @media (max-width: 540px) {
+    html:has(.cx-idframe) {
+      overflow: hidden;
+    }
+    .cx-idframe {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      gap: 0;
+      background: var(--canvas);
+    }
+    .cx-idframe-bar,
+    .cx-idframe > p {
+      padding: var(--space-2) var(--space-4);
+    }
+    .cx-idframe iframe {
+      max-width: none;
+      height: 100%;
+      max-height: none;
+      border-radius: 0;
+      box-shadow: none;
+    }
+  }
 
   /* ---------- Fines: totals, rows, detail, receipt ---------- */
   .cx-fsum {

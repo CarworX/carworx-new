@@ -398,3 +398,13 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 - Main `bd14cef` (PR #217) deployed directly to `carworx-web-staging` at 00:29 SAST. Worker version `ef39ea1f-2f4f-4f7e-b794-cc18e0a0d762`; previous `a8a9812f-a2d6-41d8-99eb-7fe66a366f5b`. No migration. 71 new asset files, uploaded through a temporary R2 folder that was removed.
 - Checked: `/healthz` 200; production still answers 200; the synthetic owner account sees its enquiry in My enquiries and its conversation; another account gets 404 and a signed-out visitor the sign-in page; no sideways scroll at 390 or 1100 px.
 - Not tested there: sending through the new form, because its human check needs a person.
+
+## 2026-12-31 — Claude, ID check in CarworX branding, inside /fines/verify
+
+- **Owner's choice (31 Dec, 00:51 SAST):** "B. Inside a CarworX page". Brand Didit's hosted check and show it in a frame, so the address stays CarworX. Not chosen: branding only, or `verify.carworx.app` (Didit Scale plan, $299 a month, live application only).
+- **Didit sandbox settings changed:** CarworX logo, icon, name, colours, Geist, rounded buttons; the welcome text names Didit as our verification partner; the Didit login step is off; "Include custom style" is on for the "Basic KYC" workflow. Two synthetic preview sessions were created. The live application is unchanged; repeat the settings there before launch. Branding costs $0.10 per finished live check ($0.33 becomes $0.43); the sandbox is free.
+- **App:** starting a check returns to `/fines/verify`, which frames Didit. The page's policy allows frames from `verify.didit.me` only, and lends it the camera, not the microphone or location. The signed webhook still decides the result. The security boundary no longer allows any redirect to Didit.
+- **New cookie `__Host-cx-idcheck`** (24 hours, tied to the user): continues an open check after a refresh or a closed frame, instead of locking the person out until it expires.
+- **For the privacy notice (owner):** name Didit; the ID photo, selfie, face geometry and last 4 digits; Didit's screen says biometrics are kept up to 12 months; the new cookie. Didit's workflow also has face search (duplicate faces) on: decide whether to keep it.
+- **Known gap:** a phone that scans the code from a computer opens `verify.didit.me`, with our branding.
+- **To test on staging with real phones:** camera on iPhone and Android, inside the frame.

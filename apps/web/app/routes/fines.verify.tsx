@@ -2,10 +2,11 @@
  * /fines/verify: confirm your ID before your traffic fines show (A6, B-21).
  *
  * The screen is decided from my_identity_status (fines/identity-view.ts). The
- * webhook decides the result; the redirect back from Didit never does, so the
- * checking screen polls this page until the server says otherwise.
+ * check runs in a Didit frame on this page. The webhook decides the result; a
+ * message from the frame never does, so the page polls until the server says
+ * otherwise.
  */
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { data, Link, useRevalidator } from "react-router";
 
 import sentIll from "../../../../planning/design/brand/exports/studio/illustrations/carworx-ill-sent.svg?url";
@@ -21,8 +22,16 @@ import {
   parseIdentityRow,
   type IdentityView,
 } from "../fines/identity-view";
+import { DIDIT_FRAME_CSP } from "../fines/didit-frame";
+import { DiditFrame } from "../fines/DiditFrame";
 import { landingFines } from "../fines/fine-links";
 import { createIdentitySession } from "../server/identity/didit.server";
+import {
+  clearIdentityCookie,
+  hasIdentityCookie,
+  identityCookie,
+  readIdentityCookie,
+} from "../server/identity/session-cookie";
 import { Mark } from "../ui/brand/Lockup";
 import { Button } from "../ui/Button";
 import { Crumbs } from "../ui/Crumbs";
@@ -58,14 +67,31 @@ function firstNameOf(auth: SignedIn): string | null {
 export async function loader({ request, context }: Route.LoaderArgs) {
   const auth = await requireSignedIn(request, context.security);
   auth.headers.set("Cache-Control", "private, no-store");
+  auth.headers.set("Content-Security-Policy", DIDIT_FRAME_CSP);
+  const view = await readView(auth);
+  // Only an unfinished check can be continued; any other state ends the cookie.
+  const sessionUrl =
+    view.kind === "checking" ? readIdentityCookie(request, auth.user.id) : null;
+  if (sessionUrl === null && hasIdentityCookie(request))
+    auth.headers.append("Set-Cookie", clearIdentityCookie());
   return data(
     {
       csrf: context.security.csrfToken,
-      view: await readView(auth),
+      view,
+      sessionUrl,
       firstName: firstNameOf(auth),
     },
     { headers: auth.headers },
   );
+}
+
+/** The loader's policy and cookies must reach the page itself. */
+export function headers({ loaderHeaders, actionHeaders }: Route.HeadersArgs) {
+  const headers = new Headers(loaderHeaders);
+  for (const cookie of actionHeaders.getSetCookie())
+    headers.append("Set-Cookie", cookie);
+  headers.set("Cache-Control", "private, no-store");
+  return headers;
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
@@ -77,7 +103,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     return data({ problem: "consent" }, { status: 400, headers: auth.headers });
   let url: string;
   try {
-    ({ url } = await createIdentitySession(env, auth.user.id, VERIFY_PATH));
+    ({ url } = await createIdentitySession(env, auth.user.id));
   } catch {
     // Unavailable (not configured here, or the provider did not answer): say so,
     // and do not start a second check.
@@ -86,7 +112,8 @@ export async function action({ request, context }: Route.ActionArgs) {
       { status: 409, headers: auth.headers },
     );
   }
-  throwRedirect(url, auth.headers);
+  auth.headers.append("Set-Cookie", identityCookie(auth.user.id, url));
+  throwRedirect(VERIFY_PATH, auth.headers);
 }
 
 /** The consent box and the start button; the button waits for the box. */
@@ -138,8 +165,28 @@ export default function VerifyFines({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { view, csrf, firstName } = loaderData;
+  const { view, csrf, firstName, sessionUrl } = loaderData;
   const revalidator = useRevalidator();
+  // What this person did with the frame for one session address.
+  const [ended, setEnded] = useState<{
+    url: string;
+    how: "done" | "left";
+  } | null>(null);
+  const finish = useCallback(
+    (how: "done" | "left") => {
+      if (sessionUrl !== null) setEnded({ url: sessionUrl, how });
+    },
+    [sessionUrl],
+  );
+  const onDone = useCallback(() => {
+    finish("done");
+  }, [finish]);
+  const onLeave = useCallback(() => {
+    finish("left");
+  }, [finish]);
+  const how = ended !== null && ended.url === sessionUrl ? ended.how : null;
+  const framed =
+    view.kind === "checking" && sessionUrl !== null && how === null;
 
   // While the check runs, ask the server again; the webhook decides the result.
   useEffect(() => {
@@ -156,7 +203,7 @@ export default function VerifyFines({
   return (
     <PublicShell signedIn>
       <section
-        className="cx-verify cx-narrow cx-flow"
+        className={`cx-verify cx-flow ${framed ? "cx-verify-framed" : "cx-narrow"}`}
         aria-labelledby="verify-h"
       >
         <Crumbs
@@ -245,14 +292,48 @@ export default function VerifyFines({
               </div>
               <StartForm csrf={csrf} label="Start verification" />
               <p className="cx-small">
-                Opens Didit&apos;s secure screen. On a computer, you can scan a
-                code to continue on your phone.
+                Opens Didit&apos;s secure screen on this page. On a computer,
+                you can scan a code to continue on your phone.
               </p>
             </div>
           </>
         ) : null}
 
-        {view.kind === "checking" ? (
+        {framed ? (
+          <>
+            <h1 id="verify-h" className="cx-h3">
+              Confirm it&apos;s you
+            </h1>
+            <DiditFrame
+              sessionUrl={sessionUrl}
+              onDone={onDone}
+              onLeave={onLeave}
+            />
+          </>
+        ) : null}
+
+        {view.kind === "checking" && how === "left" ? (
+          <div className="cx-card cx-flow">
+            <h1 id="verify-h" className="cx-h3">
+              Your ID check is still open.
+            </h1>
+            <p>
+              Continue where you stopped; it doesn&apos;t use another try. If
+              you finished on your phone, the result shows here by itself.
+            </p>
+            <Button
+              type="button"
+              variant="primary"
+              onClick={() => {
+                setEnded(null);
+              }}
+            >
+              Continue the check
+            </Button>
+          </div>
+        ) : null}
+
+        {view.kind === "checking" && !framed && how !== "left" ? (
           <div className="cx-card cx-waiting">
             <div className="cx-spin" aria-hidden="true">
               <Mark />
