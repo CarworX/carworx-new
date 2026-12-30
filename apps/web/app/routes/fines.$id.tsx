@@ -97,7 +97,7 @@ export default function FineDetail({
             { label: "Fine details" },
           ]}
         />
-        <p className="cx-small">
+        <p className="cx-small cx-back">
           <Link to={FINES_HOME}>← My fines</Link>
         </p>
         <h1 id="fine-h" className="cx-h1">

@@ -15,7 +15,7 @@ import {
 import { AdminShell } from "../ui/admin/AdminShell";
 import { Button } from "../ui/Button";
 import { StatusNote } from "../ui/Note";
-import { initialsOf, Stars } from "../sites/Reviews";
+import { initialsOf, RatedStars } from "../sites/Reviews";
 import type { Route } from "./+types/admin.reviews.$id";
 
 export const meta: Route.MetaFunction = () => [
@@ -82,7 +82,7 @@ export default function ReportedReview({
   return (
     <AdminShell title="Reported review">
       <div className="cx-flow">
-        <p className="cx-small">
+        <p className="cx-small cx-back">
           <Link to="/admin/reviews">← Reported reviews</Link>
         </p>
         <div className="cx-admin-grid">
@@ -99,12 +99,9 @@ export default function ReportedReview({
                     {row.report_count === 1 ? "" : "s"}
                   </small>
                 </div>
-                <Stars rating={row.rating} />
+                <RatedStars rating={row.rating} />
               </div>
-              <p>
-                <span className="cx-vh">{row.rating} / 5. </span>
-                {row.body}
-              </p>
+              <p>{row.body}</p>
             </section>
             <p className="cx-small">
               Hidden reviews don&apos;t count in the rating.
@@ -125,7 +122,7 @@ export default function ReportedReview({
                 <label className="cx-field">
                   Reason for your decision
                   <textarea
-                    className="cx-input"
+                    className="cx-input wide"
                     name="reason"
                     required
                     minLength={10}

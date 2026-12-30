@@ -43,13 +43,15 @@ export function Stars({
   rating: number;
   size?: "" | "lg";
 }) {
-  const full = Math.floor(rating);
-  const half = rating - full >= 0.5;
+  // Only the drawing rounds to half stars; the label gives the real rating.
+  const drawn = Math.round(rating * 2) / 2;
+  const full = Math.floor(drawn);
+  const half = drawn > full;
   return (
     <span
       className={["cx-stars", size].filter(Boolean).join(" ")}
       role="img"
-      aria-label={`${String(rating)} out of 5 stars`}
+      aria-label={`${String(Math.round(rating * 10) / 10)} out of 5 stars`}
     >
       {[0, 1, 2, 3, 4].map((i) => (
         <i
@@ -58,6 +60,16 @@ export function Stars({
           aria-hidden="true"
         />
       ))}
+    </span>
+  );
+}
+
+/** Stars with the number beside them, so the rating isn't shown by colour alone. */
+export function RatedStars({ rating }: { rating: number }) {
+  return (
+    <span className="cx-rated">
+      <Stars rating={rating} />
+      <b aria-hidden="true">{rating} / 5</b>
     </span>
   );
 }
@@ -91,7 +103,7 @@ export function ReviewSummary({
       <p>
         <span className="avg">{aggregate.average.toFixed(1)}</span>
         <br />
-        <Stars rating={Math.round(aggregate.average * 2) / 2} size="lg" />
+        <Stars rating={aggregate.average} size="lg" />
         <br />
         <small>
           out of 5 · {String(total)} {total === 1 ? "review" : "reviews"} for{" "}
@@ -208,7 +220,7 @@ export function ReviewItem({
           <label className="cx-field">
             Anything else? (optional)
             <textarea
-              className="cx-input"
+              className="cx-input wide"
               name="note"
               maxLength={500}
               rows={2}

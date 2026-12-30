@@ -244,7 +244,7 @@ function PaymentBlock({
                 <input type="hidden" name="payment" value={payment.id} />
                 <label className="cx-field">
                   Outcome (staging only)
-                  <select name="status" className="cx-input">
+                  <select name="status" className="cx-input wide">
                     <option value="paid">Issuer confirms settlement</option>
                     <option value="pending_issuer">
                       Still waiting for the issuer

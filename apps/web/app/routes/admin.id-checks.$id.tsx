@@ -93,7 +93,7 @@ export default function IdCheck({
   return (
     <AdminShell title="ID check">
       <div className="cx-flow">
-        <p className="cx-small">
+        <p className="cx-small cx-back">
           <Link to="/admin/id-checks">← ID checks</Link>
         </p>
         <h2 className="cx-h3">
@@ -165,7 +165,7 @@ export default function IdCheck({
                   <label className="cx-field">
                     Note (only for &ldquo;Other&rdquo;)
                     <textarea
-                      className="cx-input"
+                      className="cx-input wide"
                       name="note"
                       maxLength={240}
                     />

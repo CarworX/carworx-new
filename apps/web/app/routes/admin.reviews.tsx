@@ -9,7 +9,7 @@ import { requireAdmin } from "../server/providers/admin.server";
 import { adminReviewQueue } from "../server/reviews/reviews.server";
 import { AdminShell } from "../ui/admin/AdminShell";
 import { StatusNote } from "../ui/Note";
-import { initialsOf, Stars } from "../sites/Reviews";
+import { initialsOf, RatedStars } from "../sites/Reviews";
 import type { Route } from "./+types/admin.reviews";
 
 export const meta: Route.MetaFunction = () => [
@@ -72,7 +72,7 @@ export default function AdminReviews({ loaderData }: Route.ComponentProps) {
                     </div>
                   </td>
                   <td>
-                    <Stars rating={row.rating} />
+                    <RatedStars rating={row.rating} />
                   </td>
                   <td data-label="Reports">
                     {row.report_count} report{row.report_count === 1 ? "" : "s"}

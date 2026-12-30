@@ -155,7 +155,7 @@ export default function WriteReview({
         <Crumbs
           items={[{ label: business, href: back }, { label: "Review" }]}
         />
-        <p className="cx-small">
+        <p className="cx-small cx-back">
           <Link to={back}>← Back to {business}</Link>
         </p>
         {failed ? (
@@ -224,7 +224,7 @@ export default function WriteReview({
                 <label className="cx-field">
                   Which service? (optional)
                   <select
-                    className="cx-input"
+                    className="cx-input wide"
                     name="service"
                     defaultValue={mine?.service_slug ?? ""}
                   >
@@ -240,7 +240,7 @@ export default function WriteReview({
               <label className="cx-field">
                 Your review
                 <textarea
-                  className="cx-input"
+                  className="cx-input wide"
                   name="body"
                   required
                   minLength={BODY_MIN}

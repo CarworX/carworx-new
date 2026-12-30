@@ -18,7 +18,7 @@ import { Button } from "../ui/Button";
 import { Crumbs } from "../ui/Crumbs";
 import { StatusNote } from "../ui/Note";
 import { PublicShell } from "../ui/public/PublicShell";
-import { dateOfReview, initialsOf, Stars } from "../sites/Reviews";
+import { dateOfReview, initialsOf, RatedStars } from "../sites/Reviews";
 import type { Route } from "./+types/provider.reviews";
 
 export const meta: Route.MetaFunction = () => [
@@ -152,7 +152,7 @@ function ReplyBox({
       <label className="cx-field">
         Your public reply
         <textarea
-          className="cx-input"
+          className="cx-input wide"
           name="body"
           required
           minLength={REPLY_MIN}
@@ -196,7 +196,7 @@ export default function ProviderReviews({
           One public reply per review. Keep it short and polite; customers read
           replies as much as reviews.
         </p>
-        <nav aria-label="Reviews tabs" className="cx-tabs">
+        <nav aria-label="Reviews tabs" className="cx-tabs reviews">
           <a
             href="/provider/reviews"
             aria-current={tab === "needs" ? "true" : undefined}
@@ -245,7 +245,7 @@ export default function ProviderReviews({
                       {dateOfReview(review.created_at)} · {review.listing_name}
                     </small>
                   </div>
-                  <Stars rating={review.rating} />
+                  <RatedStars rating={review.rating} />
                 </div>
                 <p>{review.body}</p>
                 {review.reply ? (
