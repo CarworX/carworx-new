@@ -6,6 +6,7 @@ Updated 2026-11-13 (SAST) by Claude. **Launch order (D-093): the directory goes 
 
 ## Current work
 
+- **2026-12-30 23:40 (SAST), Claude:** Turnstile is set up on staging (widget `carworx-staging-forms`, `staging.carworx.app` only; Worker version `5fe60425-c02b-4cc4-8f6d-2dc16b2e63b0`, same code as `49f44ec9`). The message form shows, a send without the check is refused, and a review and its reply were tested. One real send still needs a person. The enquiry flow (D-103) is being built in five steps: database, business inbox, customer screens, emails, staging test.
 - **2026-12-30 22:23 (SAST), Claude:** main `cdab913` (PR #213) is on staging (Worker version `49f44ec9-6e48-4a3a-bcab-daa2a2920ed4`), no migration. The fines pay button shows only the ticked fines' total; not yet checked signed in on staging.
 - **2026-12-30 22:20 (SAST), Claude:** main `7afb93e` (PR #212) is on staging (Worker version `6ced120d-f7e5-4dbc-bec1-4024e240c8fa`). The four form bugs are fixed and retested. Next: Turnstile, with the owner's OK. See the [evening handover](claude/HANDOFF-2026-12-30-evening.md).
 - **2026-12-30 21:53 (SAST), Claude:** main `84ec062` (PR #211) is on staging (Worker version `ccd1df73-c975-4554-889a-092f30340913`). Apply, claim, approve and team invite were tested there and work. Review reply is blocked until Turnstile is set up. Four small bugs were found; details in HISTORY.
@@ -19,7 +20,6 @@ Updated 2026-11-13 (SAST) by Claude. **Launch order (D-093): the directory goes 
 
 - **main** (`7550b1a`) has Phases 1–2, onboarding (#84), the launch gaps (P-1 to P-3, R-1, R-2, BK-1, the no-JS forms) and the first O7 slice (#100, #101, #103: listing and removing authenticators).
 - **Staging Supabase** `gdiyrdqfkthtcglgqnts` has all 12 migrations on main plus the synthetic seed. The `catalogue_server`, `forms_server` and `retention_server` logins are set. The three Hyperdrive configs are made, with caching off over a direct connection (#96). Backups (D2) and retention (E4) are only partly done.
-- **The staging Worker is not deployed yet.** The cloud proxy rewrites the Authorization header on Cloudflare's asset upload, so the owner deploys from their own machine.
 - **Phase 3** is on the shared `phase-3` branch (draft #102 into main). Claude's bookings C1–C7 are merged there (#99), along with Codex's checkout and messaging. The bookings test round is running in its own Claude sub-session.
 - **Codex drafts:** #93, #94 and #97 (the mail pipeline, which is needed for the launch Auth emails), #95 (the sign-in security backend, not a launch blocker) and #83 (Sites).
 
