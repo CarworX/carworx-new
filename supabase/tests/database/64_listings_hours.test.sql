@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 grant execute on all functions in schema extensions to anon, authenticated;
-select plan(14);
+select plan(16);
 
 insert into public.organisations(id, name) values
   ('d6400000-0000-4000-8000-000000000010', 'Synthetic batch hours business');
@@ -23,6 +23,8 @@ select is(pg_get_userbyid((select proowner from pg_proc where oid = 'api.listing
   'listing_projection', 'owned by listing_projection');
 select ok((select prosecdef and provolatile = 's' and proconfig @> array['search_path=""'] from pg_proc where oid = 'api.listings_hours(uuid[])'::regprocedure),
   'STABLE SECURITY DEFINER with an empty search_path');
+select ok(not has_schema_privilege('listing_projection', 'api', 'create'), 'the temporary CREATE on api is gone');
+select ok(not pg_has_role('postgres', 'listing_projection', 'set'), 'the temporary SET on listing_projection is gone');
 select ok(has_function_privilege('catalogue_server', 'api.listings_hours(uuid[])', 'execute'), 'catalogue_server can execute');
 select ok(not has_function_privilege('anon', 'api.listings_hours(uuid[])', 'execute'), 'anon cannot execute');
 select ok(not has_function_privilege('authenticated', 'api.listings_hours(uuid[])', 'execute'), 'authenticated cannot execute');

@@ -1083,7 +1083,7 @@
     letter-spacing: -0.02em;
   }
   .cx-cust-hero .cx-steel {
-    margin: 4px 0 var(--space-5);
+    margin: 4px 0 20px;
     color: var(--muted);
     font: 500 18px var(--font-sans);
   }
@@ -1104,6 +1104,7 @@
     color: var(--ink);
   }
   .cx-linkbtn {
+    min-height: 32px;
     background: none;
     border: 0;
     padding: 0;

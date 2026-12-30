@@ -74,6 +74,8 @@ export const meta: Route.MetaFunction = () => [
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const config = context.security.config;
+  // Alongside the catalogue reads, so a slow hours read hides part of it.
+  const viewing = readViewer(request, config).catch(() => null);
   const found: HomeCatalogue | null = config
     ? await homeCatalogue(config)
     : null;
@@ -89,7 +91,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     })),
   };
   // Signed in, the page carries the visitor's first name: never shared-cached.
-  const viewer = await readViewer(request, config).catch(() => null);
+  const viewer = await viewing;
   // Signed in with pending account terms: the consent page comes first (B-10 2b).
   if (
     viewer !== null &&

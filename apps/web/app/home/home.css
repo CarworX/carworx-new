@@ -92,11 +92,13 @@ svg {
   display: block;
   max-width: 100%;
 }
-a {
+/* The signed-in home's content uses the shared button and link styles, which
+   live in a cascade layer: these unlayered resets must not reach it. */
+a:where(:not(.cx-customer main *)) {
   color: inherit;
   text-decoration: none;
 }
-button {
+button:where(:not(.cx-customer main *)) {
   font: inherit;
   color: inherit;
   border: 0;
