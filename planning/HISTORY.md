@@ -357,10 +357,11 @@ Owner requested page-by-page plans for business setup, staff, accounts and admin
 
 ## 2026-12-30 — Direct staging updates (Claude)
 
-Times are SAST. Staging was updated directly, three times, with owner approval; the deploy workflow was left blocked.
+Times are SAST. Staging was updated directly, four times, with owner approval; the deploy workflow was left blocked.
 
 - About 19:26: main `e76f46c`, Worker version `efedc902-4cc5-4ef7-9622-6dcbdce54908`.
 - About 20:24: main `2faee6f` (PR #207), Worker version `4a459ac5-26d5-4332-bd16-ed76535f58f1`.
 - About 20:51: main `043000d` (PR #209), Worker version `419805e3-17f7-46e0-8c00-ee084459a565`. Migration `listings_hours` was applied to staging first (hosted migration name `listings_hours`); only `catalogue_server` and the owner role can run it, and the temporary grants are gone. Of 14 live listings, the 12 with hours show them and the 2 without say "Hours not listed". A 20-page tour found no missing files, script errors or sideways scrolling.
+- About 21:14: main `7b161a1` (PR #210), Worker version `e9c4852b-7914-4855-b4bb-fc43d8580422`. No migration. Rollback: `419805e3-17f7-46e0-8c00-ee084459a565`. Live check of the Home sign-in fix passed: an expired session shows as signed in on the first Home visit and gets a new 60-minute token; a dead one stays signed out, keeps its cookie and gets a 600-second pause. A 20-page tour found no missing files, script errors or sideways scrolling.
 
-A signed-in page tour was done with four synthetic accounts. Forms have not been tested yet. Known open items: Turnstile isn't set up, so business messages are unavailable on staging; the fines pay button shows the total of all fines even when only some are ticked. Home and the shared header show a visitor as signed out once the one-hour access token expires, until a page that refreshes the session is opened (by design in `viewer.server.ts`; fixed in PR #210 by renewing the session before the page loads, live check pending).
+A signed-in page tour was done with four synthetic accounts. Forms have not been tested yet. Known open items: Turnstile isn't set up, so business messages are unavailable on staging; the fines pay button shows the total of all fines even when only some are ticked. Home and the shared header show a visitor as signed out once the one-hour access token expires, until a page that refreshes the session is opened (by design in `viewer.server.ts`; fixed in PR #210 by renewing the session before the page loads, live check passed).

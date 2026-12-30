@@ -46,6 +46,7 @@ We **don't** collect ID numbers, card details or bank details while CarworX is f
 |---|---|---|
 | `__Host-cx-auth…` (sign-in) | Keeps you signed in. Secure and not readable by page scripts | Until you sign out, or up to about 13 months |
 | `__Host-cx-search` | A random value used only to limit searches | 24 hours |
+| `__Host-cx-renew-pause` | Stops repeated sign-in renewal attempts after one fails. Holds no personal information | Up to 10 minutes |
 | A security cookie for forms | Stops forged form posts | The session |
 
 No advertising or tracking cookies. *Basis: cookie names and lifetimes from `apps/web/app` at `b899190`.*
