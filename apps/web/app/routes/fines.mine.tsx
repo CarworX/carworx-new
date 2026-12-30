@@ -5,7 +5,13 @@
  * receipt. Outside staging this page does not exist: no fines provider is live.
  */
 import { useEffect, useRef, useState } from "react";
-import { data, Form, Link, redirect } from "react-router";
+import {
+  data,
+  Form,
+  Link,
+  redirect,
+  type ShouldRevalidateFunctionArgs,
+} from "react-router";
 
 import sentIll from "../../../../planning/design/brand/exports/studio/illustrations/carworx-ill-sent.svg?url";
 import errorIll from "../../../../planning/design/brand/exports/studio/illustrations/carworx-ill-error.svg?url";
@@ -165,6 +171,14 @@ export async function action({ request, context }: Route.ActionArgs) {
   return redirect(`${FINES_HOME}?payment=${paymentId}`, {
     headers: auth.headers,
   });
+}
+
+/** A refused payment (409) reloads the prices; by default it would not. */
+export function shouldRevalidate({
+  actionStatus,
+  defaultShouldRevalidate,
+}: ShouldRevalidateFunctionArgs) {
+  return actionStatus === 409 || defaultShouldRevalidate;
 }
 
 export function headers({ loaderHeaders, actionHeaders }: Route.HeadersArgs) {

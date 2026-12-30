@@ -2,7 +2,13 @@
  * /fines/:id: one notice on this ID (A6). Its details, and a single payment
  * when the issuer takes payment here. Staging only, like the list it comes from.
  */
-import { data, Form, Link, redirect } from "react-router";
+import {
+  data,
+  Form,
+  Link,
+  redirect,
+  type ShouldRevalidateFunctionArgs,
+} from "react-router";
 
 import { throwRedirect, throwStatus } from "../auth/http.server";
 import { requireSignedIn } from "../auth/session.server";
@@ -82,6 +88,14 @@ export async function action({ request, context, params }: Route.ActionArgs) {
       { status: 409, headers: auth.headers },
     );
   }
+}
+
+/** A refused payment (409) reloads the prices; by default it would not. */
+export function shouldRevalidate({
+  actionStatus,
+  defaultShouldRevalidate,
+}: ShouldRevalidateFunctionArgs) {
+  return actionStatus === 409 || defaultShouldRevalidate;
 }
 
 export function headers({ loaderHeaders, actionHeaders }: Route.HeadersArgs) {
