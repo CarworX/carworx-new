@@ -24,6 +24,8 @@ const { hash } = createRequire(web.resolve("wrangler/package.json"))(
 
 const ignoreFile = path.join(root, ".assetsignore");
 const ignored = new Set([".assetsignore"]);
+// Wrangler reads these from the root as settings, not as files to serve.
+const rootOnly = new Set(["_headers", "_redirects"]);
 if (fs.existsSync(ignoreFile))
   for (const line of fs.readFileSync(ignoreFile, "utf8").split(/\r?\n/)) {
     const name = line.trim();
@@ -39,19 +41,14 @@ const files = {};
 (function walk(dir) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (ignored.has(entry.name)) continue;
+    if (dir === root && rootOnly.has(entry.name)) continue;
     const file = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       walk(file);
       continue;
     }
     const bytes = fs.readFileSync(file);
-    const url =
-      "/" +
-      path
-        .relative(root, file)
-        .split(path.sep)
-        .map(encodeURIComponent)
-        .join("/");
+    const url = "/" + path.relative(root, file).split(path.sep).join("/");
     const digest = hash(
       bytes.toString("base64") + path.extname(file).substring(1),
     )
