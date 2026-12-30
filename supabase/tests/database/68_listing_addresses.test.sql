@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 grant execute on all functions in schema extensions to anon, authenticated;
-select plan(27);
+select plan(28);
 
 -- The address text ----------------------------------------------------------
 select is(private.listing_slug_base('Van Wyk Motors', 'Pretoria / Tshwane'), 'van-wyk-motors-pretoria', 'name, then the first town');
@@ -58,6 +58,10 @@ select is((select former_slugs from public.listings where public_id = 'd6801000-
   array['lion-wash-pretoria'], 'and the current address is never also a former one');
 update public.listings set status = 'draft', display_name = 'Closed Wash' where public_id = 'd6801000-0000-4000-8000-000000000002';
 select is(pg_temp.slug(2), 'zebra-wash-pretoria-2', 'a rename while not live changes nothing yet');
+
+delete from public.listings where public_id = 'd6801000-0000-4000-8000-000000000004';
+do $$ begin perform pg_temp.add(5, 'Zebra Wash', 'live'); end $$;
+select is(pg_temp.slug(5), 'zebra-wash-pretoria-5', 'a deleted listing''s address is not given to another business');
 
 -- Who can see and change it ---------------------------------------------------
 select ok(not has_column_privilege('authenticated', 'public.listings', 'slug', 'update')

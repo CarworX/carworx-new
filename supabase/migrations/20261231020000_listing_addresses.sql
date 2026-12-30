@@ -15,12 +15,12 @@ alter table public.listings
 comment on column public.listings.slug is 'Public page address. Written only by private.assign_listing_slug().';
 comment on column public.listings.former_slugs is 'Earlier page addresses that forward to slug. Written only by private.assign_listing_slug().';
 
--- Every address ever given, so uniqueness covers old ones too. The key is
--- deferred because a listing inserted live reserves its address first.
+-- Every address ever given, so uniqueness covers old ones too. Deliberately no
+-- foreign key: an address stays reserved after its listing is deleted, so an
+-- old link never opens another business. Only the trigger below writes here.
 create table private.listing_slugs (
   slug text primary key,
-  listing_public_id uuid not null
-    references public.listings(public_id) on delete cascade deferrable initially deferred,
+  listing_public_id uuid not null,
   created_at timestamptz not null default now()
 );
 create index listing_slugs_listing_idx on private.listing_slugs(listing_public_id);
