@@ -47,8 +47,8 @@ export function accessTokenFrom(
  * Read only, by design: the access token is verified here (signature and
  * expiry, through getClaims with the token passed in), never refreshed, and
  * no cookie is written. So this can't rotate a refresh token or sign anyone
- * out. An expired token reads as signed out until the next page that refreshes
- * the session. Nothing that makes a decision reads this value; pages keep their
+ * out. An expired session is renewed once, before any loader runs
+ * (auth/renew-session.server.ts); if that fails, it reads as signed out. Nothing that makes a decision reads this value; pages keep their
  * own checks.
  */
 export async function readViewer(

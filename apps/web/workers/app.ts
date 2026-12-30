@@ -24,6 +24,7 @@ import {
   drainScheduledMail,
 } from "../app/server/mail/runtime.server";
 
+import { withFreshSession } from "../app/auth/renew-session.server";
 import {
   withSecurityBoundary,
   type SecurityContext,
@@ -71,7 +72,9 @@ export default {
     // Every request passes the T5 boundary: Origin and CSRF checks before the
     // app runs, cache, cookie, redirect and security headers after it.
     return withSecurityBoundary(request, env, (checked, security) =>
-      requestHandler(checked, { cloudflare: { env, ctx }, security }),
+      withFreshSession(checked, security.config, (fresh) =>
+        requestHandler(fresh, { cloudflare: { env, ctx }, security }),
+      ),
     );
   },
   // Keep the minute mail drain separate from the daily retention job.
