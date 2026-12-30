@@ -152,12 +152,20 @@ export default function WriteReview({
         aria-labelledby="review-h"
       >
         {failed ? (
-          <StatusNote
-            tone="warn"
-            title="We couldn't load your review just now."
-          >
-            Try again in a moment.
-          </StatusNote>
+          <>
+            <h1 id="review-h" className="cx-h1">
+              How was {business}?
+            </h1>
+            <p className="cx-sub">
+              <Link to={back}>Back to {business}</Link>
+            </p>
+            <StatusNote
+              tone="warn"
+              title="We couldn't load your review just now."
+            >
+              Try again in a moment.
+            </StatusNote>
+          </>
         ) : !eligible && mine === null ? (
           <div className="cx-empty center">
             <img src={noreplyIll} alt="" width={160} height={114} />

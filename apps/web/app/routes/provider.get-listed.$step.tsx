@@ -440,6 +440,7 @@ function Application({ loaderData, actionData }: Route.ComponentProps) {
                 <div className="ob-tickbig">
                   <ObIcon name="tick" />
                 </div>
+                <h1 className="t-head">{heading}</h1>
                 <p className="cx-eyebrow">
                   {live
                     ? "Live · In search now"
@@ -447,7 +448,6 @@ function Application({ loaderData, actionData }: Route.ComponentProps) {
                       ? `Sent · ${loaderData.sentAt}`
                       : "Sent"}
                 </p>
-                <h1 className="t-head">{heading}</h1>
                 <p className="t-lede">
                   {live
                     ? "Customers can find your listing. Finish setup to get your team ready."
