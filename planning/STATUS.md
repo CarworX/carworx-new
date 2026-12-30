@@ -2,6 +2,8 @@
 
 Updated 2026-11-13 (SAST) by Claude. **Launch order (D-093): the directory goes live first; Phase 3 (bookings, quotes, payments, messaging) is a second release.** Both agents keep full build and merge authority, with reviews after merge (D-091). The launch plan is the [G-PROD checklist](runbooks/g-prod-checklist.md).
 
+**2026-12-30 (SAST): Codex is paused and Claude works alone (D-101).** Tasks below that name Codex now belong to Claude.
+
 ## Current work
 
 - **2026-11-25 23:10 (SAST), Claude:** main `fe6a955` is on staging (Worker v21); search works again (#161, #162). The owner's fix list for visual direction, navigation, sign-in, copy and in-app fines is confirmed and ordered in the [backlog](claude/BACKLOG.md). In-app fines with an ID check changes D-013 and D-052 and needs a new decision (D-099) before building.
