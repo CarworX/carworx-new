@@ -70,6 +70,8 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
 export async function action({ request, params, context }: Route.ActionArgs) {
   const signedIn = await requireSignedIn(request, context.security);
   signedIn.headers.set("Cache-Control", "private, no-store");
+  // A malformed or unknown ID is a 404 here too, never a failed claim.
+  await liveListing(signedIn.config, params.publicId, signedIn.headers);
   const form = await request.formData();
   const intent = field(form, "intent");
   const fail = (problem: Problem) =>

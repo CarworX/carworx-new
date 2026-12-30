@@ -50,7 +50,7 @@ export async function apply(browser: Browser, form: Record<string, string>) {
         ),
       },
     ],
-    ["check", { intent: "submit", adult: "on", probing: "on" }],
+    ["check", { intent: "submit", adult: "on", consent: "on", probing: "on" }],
   ];
   for (const [step, answers] of steps) {
     await browser.send(`${base}/${step}`);
