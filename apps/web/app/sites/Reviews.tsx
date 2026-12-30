@@ -3,9 +3,12 @@
  * bars, the sort chips, each review with the owner's public reply, and the
  * empty state. Reads come from server/reviews; this file only shows them.
  */
+import fewIll from "../../../../planning/design/brand/exports/studio/illustrations/carworx-ill-few.svg?url";
 import { Link } from "react-router";
 
 import { CsrfField } from "../auth/ui";
+import { Button } from "../ui/Button";
+import { Icon } from "../ui/Icon";
 import { REPORT_REASONS } from "../reviews/report";
 import {
   ratingBreakdown,
@@ -32,18 +35,53 @@ export function dateOfReview(iso: string): string {
   return Number.isNaN(time) ? "" : DATE.format(new Date(time));
 }
 
-/** Stars as text for screen readers, with the visible glyphs hidden from them. */
-export function Stars({ rating }: { rating: number }) {
-  const filled = "★".repeat(rating);
-  const empty = "☆".repeat(5 - rating);
+/** Five stars, drawn filled up to the rating; named for screen readers. */
+export function Stars({
+  rating,
+  size = "",
+}: {
+  rating: number;
+  size?: "" | "lg";
+}) {
+  // Only the drawing rounds to half stars; the label gives the real rating.
+  const drawn = Math.round(rating * 2) / 2;
+  const full = Math.floor(drawn);
+  const half = drawn > full;
   return (
-    <span className="stars" aria-label={`${String(rating)} out of 5 stars`}>
-      <span aria-hidden="true">
-        {filled}
-        {empty}
-      </span>
+    <span
+      className={["cx-stars", size].filter(Boolean).join(" ")}
+      role="img"
+      aria-label={`${String(Math.round(rating * 10) / 10)} out of 5 stars`}
+    >
+      {[0, 1, 2, 3, 4].map((i) => (
+        <i
+          key={i}
+          className={i < full ? "f" : i === full && half ? "h" : ""}
+          aria-hidden="true"
+        />
+      ))}
     </span>
   );
+}
+
+/** Stars with the number beside them, so the rating isn't shown by colour alone. */
+export function RatedStars({ rating }: { rating: number }) {
+  return (
+    <span className="cx-rated">
+      <Stars rating={rating} />
+      <b aria-hidden="true">{rating} / 5</b>
+    </span>
+  );
+}
+
+/** "Lerato M." → "LM", for the avatar disc. */
+export function initialsOf(name: string): string {
+  return name
+    .split(/\s+/)
+    .map((part) => part.charAt(0))
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
 }
 
 /** The average and count come from the whole listing; bars need every review loaded. */
@@ -61,30 +99,31 @@ export function ReviewSummary({
   if (total === 0 || aggregate.average === null) return null;
   const showBars = total >= 3 && reviews.length === total;
   return (
-    <div className="review-summary">
-      <p className="review-average">
-        <span className="review-average-number">
-          {aggregate.average.toFixed(1)}
-        </span>
-        <span className="small muted">
-          {" "}
+    <div className="cx-rsum">
+      <p>
+        <span className="avg">{aggregate.average.toFixed(1)}</span>
+        <br />
+        <Stars rating={aggregate.average} size="lg" />
+        <br />
+        <small>
           out of 5 · {String(total)} {total === 1 ? "review" : "reviews"} for{" "}
           {business}
-        </span>
+        </small>
       </p>
       {showBars ? (
         <ul className="review-bars" aria-label="Ratings by stars">
           {counts.map((row) => (
-            <li key={row.stars}>
-              <span>{row.stars} stars</span>
-              <span className="review-bar" aria-hidden="true">
-                <span
+            <li key={row.stars} className="line">
+              <span>{row.stars} ★</span>
+              <span className="meter" aria-hidden="true">
+                <i
                   style={{
+                    display: "block",
                     width: `${String(total === 0 ? 0 : Math.round((row.count / total) * 100))}%`,
                   }}
                 />
               </span>
-              <span className="small muted">{row.count}</span>
+              <b>{row.count}</b>
             </li>
           ))}
         </ul>
@@ -101,7 +140,7 @@ export function SortChips({
   pathname: string;
 }) {
   return (
-    <nav aria-label="Sort reviews" className="review-sorts">
+    <nav aria-label="Sort reviews" className="cx-sorts">
       {SORTS.map((s) => (
         <Link
           key={s.key}
@@ -111,7 +150,7 @@ export function SortChips({
               : `${pathname}?sort=${s.key}#reviews`
           }
           aria-current={current === s.key ? "true" : undefined}
-          className={current === s.key ? "chip on" : "chip"}
+          className={current === s.key ? "cx-chip on" : "cx-chip"}
         >
           {s.label}
         </Link>
@@ -132,31 +171,31 @@ export function ReviewItem({
   csrf: string;
 }) {
   return (
-    <article className="review-item" aria-labelledby={`review-${review.id}`}>
-      <header>
+    <article className="cx-review" aria-labelledby={`review-${review.id}`}>
+      <header className="top">
+        <span className="cx-av" aria-hidden="true">
+          {initialsOf(review.author_display)}
+        </span>
+        <div>
+          <h3 id={`review-${review.id}`}>{review.author_display}</h3>
+          <small>
+            {dateOfReview(review.created_at)}
+            {review.edited_at
+              ? ` · Edited ${dateOfReview(review.edited_at)}`
+              : ""}
+            {review.service_slug
+              ? ` · ${review.service_slug.replace(/-/g, " ")}`
+              : ""}
+          </small>
+        </div>
         <Stars rating={review.rating} />
-        <h3 id={`review-${review.id}`} className="review-author">
-          {review.author_display}
-        </h3>
-        <p className="small muted">
-          {dateOfReview(review.created_at)}
-          {review.edited_at
-            ? ` · Edited ${dateOfReview(review.edited_at)}`
-            : ""}
-          {review.service_slug
-            ? ` · ${review.service_slug.replace(/-/g, " ")}`
-            : ""}
-        </p>
       </header>
       <p>{review.body}</p>
       {review.reply ? (
-        <aside className="review-reply" aria-label={`Reply from ${business}`}>
-          <p className="small">
+        <aside className="cx-reply" aria-label={`Reply from ${business}`}>
+          <p>
             <strong>Reply from {business}</strong>
-            <span className="muted">
-              {" "}
-              · {dateOfReview(review.reply.created_at)}
-            </span>
+            <span> · {dateOfReview(review.reply.created_at)}</span>
           </p>
           <p>{review.reply.body}</p>
         </aside>
@@ -165,24 +204,31 @@ export function ReviewItem({
         <summary>Report this review</summary>
         <form method="post" action={reportTo}>
           <CsrfField token={csrf} />
-          <p className="small">
+          <p className="cx-small">
             Our team checks every report. The reviewer isn&apos;t told who
             reported it.
           </p>
-          <fieldset>
+          <fieldset className="cx-fieldset">
             <legend>Why?</legend>
             {REPORT_REASONS.map((reason) => (
-              <label key={reason} className="report-option">
+              <label key={reason} className="cx-radio">
                 <input type="radio" name="reason" value={reason} required />{" "}
                 {reason}
               </label>
             ))}
           </fieldset>
-          <label>
+          <label className="cx-field">
             Anything else? (optional)
-            <textarea name="note" maxLength={500} rows={2} />
+            <textarea
+              className="cx-input wide"
+              name="note"
+              maxLength={500}
+              rows={2}
+            />
           </label>
-          <button type="submit">Send report</button>
+          <Button type="submit" variant="primary" size="sm">
+            Send report
+          </Button>
         </form>
       </details>
     </article>
@@ -207,59 +253,62 @@ export function ReviewsSection({
   eligibility: "write" | "message_first" | "sign_in" | "unavailable";
 }) {
   return (
-    <section id="reviews" className="card reviews" aria-labelledby="reviews-h">
-      <h2 id="reviews-h">Reviews</h2>
-      <p className="small muted">
-        Only customers who contacted this business through CarworX can review
-        it.
-      </p>
-      {eligibility === "write" ? (
-        <p>
-          <Link to={`${pathname}/review`} className="pill">
-            Write a review
-          </Link>
-        </p>
-      ) : null}
-      {eligibility === "message_first" ? (
-        <div className="review-note">
-          <p>
-            <strong>Message them first.</strong>
-          </p>
-          <p className="small muted">
-            Only customers who contacted {business} through CarworX can review
-            it. That keeps reviews from real customers.
-          </p>
-          <a href="#enquiry" className="pill">
-            Send a message
-          </a>
-        </div>
-      ) : null}
-      {eligibility === "sign_in" ? (
-        <p className="small">
-          <a href={`/auth/sign-in?returnTo=${encodeURIComponent(pathname)}`}>
-            Sign in
-          </a>{" "}
-          to write a review once you have messaged {business}.
-        </p>
-      ) : null}
-      {reviews.length === 0 ? (
-        <div className="empty">
-          <p>No reviews yet.</p>
-          <p className="small muted">
-            {business} is new on CarworX. Customers who send them a message can
-            leave the first review.
-          </p>
-          <a href="#enquiry" className="pill">
-            Send a message
-          </a>
-        </div>
-      ) : (
-        <>
+    <section id="reviews" className="cx-reviews" aria-labelledby="reviews-h">
+      <div className="side">
+        <h2 id="reviews-h">Reviews</h2>
+        {reviews.length > 0 ? (
           <ReviewSummary
             reviews={reviews}
             business={business}
             aggregate={aggregate}
           />
+        ) : null}
+        <p className="cx-small">
+          <Icon name="shield" size="sm" /> Only customers who contacted this
+          business through CarworX can review it.
+        </p>
+        {eligibility === "write" ? (
+          <Link to={`${pathname}/review`} className="cx-btn primary">
+            Write a review
+          </Link>
+        ) : null}
+        {eligibility === "message_first" ? (
+          <div className="cx-card cx-flow">
+            <p>
+              <strong>Message them first.</strong>
+            </p>
+            <p className="cx-small">
+              Only customers who contacted {business} through CarworX can review
+              it. That keeps reviews from real customers.
+            </p>
+            <a href="#enquiry" className="cx-btn outlined sm">
+              Send a message
+            </a>
+          </div>
+        ) : null}
+        {eligibility === "sign_in" ? (
+          <p className="cx-small">
+            <a href={`/auth/sign-in?returnTo=${encodeURIComponent(pathname)}`}>
+              Sign in
+            </a>{" "}
+            to write a review once you have messaged {business}.
+          </p>
+        ) : null}
+      </div>
+      {reviews.length === 0 ? (
+        <div className="cx-empty center">
+          <img src={fewIll} alt="" width={160} height={114} />
+          <h2>No reviews yet.</h2>
+          <p>
+            {business} is new on CarworX. Customers who send them a message can
+            leave the first review.
+          </p>
+          <a href="#enquiry" className="cx-btn primary">
+            Send a message
+          </a>
+        </div>
+      ) : (
+        <div className="main">
           <SortChips current={sort} pathname={pathname} />
           {reviews.map((review) => (
             <ReviewItem
@@ -270,7 +319,7 @@ export function ReviewsSection({
               csrf={csrf}
             />
           ))}
-        </>
+        </div>
       )}
     </section>
   );

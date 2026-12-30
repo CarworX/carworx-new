@@ -15,16 +15,19 @@ const ICON: Record<NoteTone, IconName> = {
 export function StatusNote({
   tone = "info",
   title,
+  alert = tone === "err",
   children,
 }: {
   tone?: NoteTone;
   title: string;
+  /** Announce it; errors are by default. */
+  alert?: boolean;
   children?: ReactNode;
 }) {
   return (
     <div
       className={tone === "info" ? "cx-note" : `cx-note ${tone}`}
-      role={tone === "err" ? "alert" : undefined}
+      role={alert ? "alert" : undefined}
     >
       <Icon name={ICON[tone]} />
       <p>

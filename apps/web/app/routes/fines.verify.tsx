@@ -5,9 +5,13 @@
  * webhook decides the result; the redirect back from Didit never does, so the
  * checking screen polls this page until the server says otherwise.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { data, Link, useRevalidator } from "react-router";
 
+import sentIll from "../../../../planning/design/brand/exports/studio/illustrations/carworx-ill-sent.svg?url";
+import errorIll from "../../../../planning/design/brand/exports/studio/illustrations/carworx-ill-error.svg?url";
+import pausedIll from "../../../../planning/design/brand/exports/studio/illustrations/carworx-ill-paused.svg?url";
+import reviewIll from "../../../../planning/design/brand/exports/studio/illustrations/carworx-ill-review.svg?url";
 import { throwRedirect } from "../auth/http.server";
 import { requireSignedIn, type SignedIn } from "../auth/session.server";
 import { CsrfField } from "../auth/ui";
@@ -17,8 +21,11 @@ import {
   parseIdentityRow,
   type IdentityView,
 } from "../fines/identity-view";
+import { landingFines } from "../fines/fine-links";
 import { createIdentitySession } from "../server/identity/didit.server";
+import { Mark } from "../ui/brand/Lockup";
 import { Button } from "../ui/Button";
+import { Crumbs } from "../ui/Crumbs";
 import { ConsentCheckbox } from "../ui/Field";
 import { StatusNote } from "../ui/Note";
 import { useHydrated } from "../ui/useHydrated";
@@ -109,9 +116,21 @@ function StartForm({ csrf, label }: { csrf: string; label: string }) {
         {label}
       </Button>
       {!ticked ? (
-        <p className="type-caption">Tick the box above to continue.</p>
+        <p className="cx-small">Tick the box above to continue.</p>
       ) : null}
     </form>
+  );
+}
+
+/** The tries meter: one bar per try, the used ones red, then the words. */
+function Tries({ used, children }: { used: number; children: ReactNode }) {
+  return (
+    <p className="cx-tries">
+      {Array.from({ length: MAX_TRIES }, (_, i) => (
+        <i key={i} className={i < used ? "used" : ""} aria-hidden="true" />
+      ))}
+      <span>{children}</span>
+    </p>
   );
 }
 
@@ -136,7 +155,17 @@ export default function VerifyFines({
   const problem = actionData?.problem;
   return (
     <PublicShell signedIn>
-      <section className="cx-verify" aria-labelledby="verify-h">
+      <section
+        className="cx-verify cx-narrow cx-flow"
+        aria-labelledby="verify-h"
+      >
+        <Crumbs
+          items={[
+            { label: "Home", href: "/" },
+            { label: "Fines", href: landingFines },
+            { label: "Verify your ID" },
+          ]}
+        />
         {problem === "consent" ? (
           <StatusNote tone="err" title="Tick the box to continue.">
             We need your agreement before Didit checks your ID.
@@ -150,154 +179,249 @@ export default function VerifyFines({
 
         {view.kind === "intro" ? (
           <>
-            <p className="type-eyebrow">Traffic fines</p>
-            <h1 id="verify-h">Confirm it&apos;s you.</h1>
-            <p className="lede">Once, then your fines show here.</p>
-            <p>
-              Traffic fines are linked to your ID number, so we need to know
-              it&apos;s really you before we show them. It takes about two
-              minutes on your phone.
-            </p>
-            <ol className="cx-verify-steps">
-              <li>
-                <strong>Photograph your ID</strong>
-                <span>
-                  Front of your smart ID card, the photo page of your green ID
-                  book, or your driver&apos;s licence card.
-                </span>
-              </li>
-              <li>
-                <strong>Take a quick selfie</strong>
-                <span>
-                  A short video check that you&apos;re a real person, matched to
-                  the photo on your ID.
-                </span>
-              </li>
-              <li>
-                <strong>Come back here</strong>
-                <span>
-                  Most checks finish in under a minute. Your fines appear
-                  straight after.
-                </span>
-              </li>
-            </ol>
-            <p className="type-caption">
-              Smart ID card · Green ID book · Driver&apos;s licence
-            </p>
-            <StatusNote title="Your photos stay with our verification partner.">
-              Both steps happen on the secure screen of Didit, our verification
-              partner. Didit checks the document, that you&apos;re really there,
-              and that your face matches. CarworX never receives or stores your
-              ID photo or selfie. We keep only the result and the last 4 digits
-              of your ID number, and use them only to find and pay your fines.
-              They are never shown to businesses.
-            </StatusNote>
-            <StartForm csrf={csrf} label="Start verification" />
-            <p className="type-caption">
-              Opens Didit&apos;s secure screen. On a computer, you can scan a
-              code to continue on your phone.
-            </p>
+            <h1 id="verify-h" className="cx-h1">
+              Confirm it&apos;s you.{" "}
+              <span className="grey">Once, then your fines show here.</span>
+            </h1>
+            <div className="cx-card cx-flow">
+              <p>
+                Traffic fines are linked to your ID number, so we need to know
+                it&apos;s really you before we show them. It takes about two
+                minutes on your phone.
+              </p>
+              <ol className="cx-steps timeline cx-verify-steps">
+                <li>
+                  <span className="k" aria-hidden="true">
+                    1
+                  </span>
+                  <div>
+                    <strong>Photograph your ID</strong>
+                    <span>
+                      Front of your smart ID card, the photo page of your green
+                      ID book, or your driver&apos;s licence card.
+                    </span>
+                  </div>
+                </li>
+                <li>
+                  <span className="k" aria-hidden="true">
+                    2
+                  </span>
+                  <div>
+                    <strong>Take a quick selfie</strong>
+                    <span>
+                      A short video check that you&apos;re a real person,
+                      matched to the photo on your ID.
+                    </span>
+                  </div>
+                </li>
+                <li>
+                  <span className="k" aria-hidden="true">
+                    3
+                  </span>
+                  <div>
+                    <strong>Come back here</strong>
+                    <span>
+                      Most checks finish in under a minute. Your fines appear
+                      straight after.
+                    </span>
+                  </div>
+                </li>
+              </ol>
+              <ul className="cx-docs" aria-label="Accepted documents">
+                <li>Smart ID card</li>
+                <li>Green ID book</li>
+                <li>Driver&apos;s licence</li>
+              </ul>
+              <div className="cx-privacy">
+                <StatusNote title="Your photos stay with our verification partner.">
+                  Both steps happen on the secure screen of Didit, our
+                  verification partner. Didit checks the document, that
+                  you&apos;re really there, and that your face matches. CarworX
+                  never receives or stores your ID photo or selfie. We keep only
+                  the result and the last 4 digits of your ID number, and use
+                  them only to find and pay your fines. They are never shown to
+                  businesses.
+                </StatusNote>
+              </div>
+              <StartForm csrf={csrf} label="Start verification" />
+              <p className="cx-small">
+                Opens Didit&apos;s secure screen. On a computer, you can scan a
+                code to continue on your phone.
+              </p>
+            </div>
           </>
         ) : null}
 
         {view.kind === "checking" ? (
-          <>
-            <h1 id="verify-h">Checking…</h1>
+          <div className="cx-card cx-waiting">
+            <div className="cx-spin" aria-hidden="true">
+              <Mark />
+            </div>
+            <h1 id="verify-h" className="cx-h3">
+              Checking…
+            </h1>
             <p>
               {firstName !== null ? `Thanks, ${firstName}. ` : "Thanks. "}
               This usually takes under a minute. This page updates by itself, so
               you can leave it and come back to see the result.
             </p>
-            <ol className="cx-verify-steps" aria-label="Progress">
-              <li>
-                <strong>ID photographed</strong>
+            <ol
+              className="cx-steps timeline cx-verify-steps"
+              aria-label="Progress"
+            >
+              <li className="done">
+                <span className="k" aria-hidden="true">
+                  ✓
+                </span>
+                <div>
+                  <strong>ID photographed</strong>
+                </div>
               </li>
-              <li>
-                <strong>Selfie taken</strong>
+              <li className="done">
+                <span className="k" aria-hidden="true">
+                  ✓
+                </span>
+                <div>
+                  <strong>Selfie taken</strong>
+                </div>
               </li>
-              <li>
-                <strong>Didit is checking</strong>
+              <li className="now" aria-current="step">
+                <span className="k" aria-hidden="true">
+                  3
+                </span>
+                <div>
+                  <strong>Didit is checking</strong>
+                </div>
               </li>
             </ol>
-          </>
+          </div>
         ) : null}
 
         {view.kind === "approved" ? (
-          <>
-            <h1 id="verify-h">You&apos;re verified.</h1>
-            <p>Your ID is confirmed. We&apos;re looking up your fines now.</p>
-            <StatusNote tone="ok" title="Done once, for good.">
-              You won&apos;t need to do this again unless you change your ID
-              number.
-            </StatusNote>
-            <Link className="cx-btn primary" to="/fines/mine">
-              See my fines
-            </Link>
-          </>
+          <div className="cx-status">
+            <img src={sentIll} alt="" width={180} height={128} />
+            <div>
+              <h1 id="verify-h">You&apos;re verified.</h1>
+              <p>Your ID is confirmed. We&apos;re looking up your fines now.</p>
+            </div>
+            <div className="more">
+              <StatusNote tone="ok" title="Done once, for good.">
+                You won&apos;t need to do this again unless you change your ID
+                number.
+              </StatusNote>
+              <div className="cx-actions">
+                <Link className="cx-btn primary" to="/fines/mine">
+                  See my fines
+                </Link>
+              </div>
+            </div>
+          </div>
         ) : null}
 
         {view.kind === "in_review" ? (
-          <>
-            <h1 id="verify-h">A person is checking it.</h1>
-            <p>
-              Didit passed most checks but asked for a second look. Usually
-              within one business day.
-            </p>
-            <ol className="cx-verify-steps" aria-label="Progress">
-              <li>
-                <strong>Photos taken on Didit</strong>
-              </li>
-              <li>
-                <strong>Automatic checks</strong>
-                <span>One needs a second look.</span>
-              </li>
-              <li>
-                <strong>Our team decides</strong>
-                <span>You&apos;ll see the result on this page.</span>
-              </li>
-            </ol>
-          </>
+          <div className="cx-status">
+            <img src={reviewIll} alt="" width={180} height={128} />
+            <div>
+              <h1 id="verify-h">A person is checking it.</h1>
+              <p>
+                Didit passed most checks but asked for a second look. Usually
+                within one business day.
+              </p>
+            </div>
+            <div className="more">
+              <ol
+                className="cx-steps timeline cx-verify-steps"
+                aria-label="Progress"
+              >
+                <li className="done">
+                  <span className="k" aria-hidden="true">
+                    ✓
+                  </span>
+                  <div>
+                    <strong>Photos taken on Didit</strong>
+                  </div>
+                </li>
+                <li className="done">
+                  <span className="k" aria-hidden="true">
+                    ✓
+                  </span>
+                  <div>
+                    <strong>Automatic checks</strong>
+                    <span>One needs a second look.</span>
+                  </div>
+                </li>
+                <li className="now" aria-current="step">
+                  <span className="k" aria-hidden="true">
+                    3
+                  </span>
+                  <div>
+                    <strong>Our team decides</strong>
+                    <span>You&apos;ll see the result on this page.</span>
+                  </div>
+                </li>
+              </ol>
+              <div className="cx-actions">
+                <Link className="cx-btn outlined" to="/">
+                  Back to home
+                </Link>
+              </div>
+            </div>
+          </div>
         ) : null}
 
         {view.kind === "declined" ? (
-          <>
-            <h1 id="verify-h">We couldn&apos;t confirm your ID.</h1>
-            <p>
-              Nothing is wrong with your account. It usually works on the next
-              try.
-            </p>
-            <StatusNote tone="err" title="Why">
-              {view.reason}
-            </StatusNote>
-            <p className="cx-tries">
-              Try {view.used} of {MAX_TRIES} used · {view.left} left
-            </p>
-            <StartForm csrf={csrf} label="Try again" />
-            <Link className="cx-btn outline" to="/support">
-              Contact support
-            </Link>
-          </>
+          <div className="cx-status">
+            <img src={errorIll} alt="" width={180} height={128} />
+            <div>
+              <h1 id="verify-h">We couldn&apos;t confirm your ID.</h1>
+              <p>
+                Nothing is wrong with your account. It usually works on the next
+                try.
+              </p>
+            </div>
+            <div className="more">
+              <StatusNote tone="err" title="Why">
+                {view.reason}
+              </StatusNote>
+              <Tries used={view.used}>
+                Try {view.used} of {MAX_TRIES} used · {view.left} left
+              </Tries>
+              <StartForm csrf={csrf} label="Try again" />
+              <div className="cx-actions">
+                <Link className="cx-btn outlined" to="/support">
+                  Contact support
+                </Link>
+              </div>
+            </div>
+          </div>
         ) : null}
 
         {view.kind === "locked" ? (
-          <>
-            <h1 id="verify-h">
-              We couldn&apos;t confirm it after {MAX_TRIES} tries.
-            </h1>
-            <p>Our team will help you finish it another way.</p>
-            <StatusNote tone="err" title="Why">
-              {view.reason}
-            </StatusNote>
-            <p className="cx-tries">
-              {MAX_TRIES} of {MAX_TRIES} tries used
-            </p>
-            <Link className="cx-btn primary" to="/support">
-              Contact support
-            </Link>
-            <Link className="cx-btn outline" to="/">
-              Back to home
-            </Link>
-          </>
+          <div className="cx-status">
+            <img src={pausedIll} alt="" width={180} height={128} />
+            <div>
+              <h1 id="verify-h">
+                We couldn&apos;t confirm it after {MAX_TRIES} tries.
+              </h1>
+              <p>Our team will help you finish it another way.</p>
+            </div>
+            <div className="more">
+              <StatusNote tone="err" title="Why">
+                {view.reason}
+              </StatusNote>
+              <Tries used={MAX_TRIES}>
+                {MAX_TRIES} of {MAX_TRIES} tries used
+              </Tries>
+              <div className="cx-actions">
+                <Link className="cx-btn primary" to="/support">
+                  Contact support
+                </Link>
+                <Link className="cx-btn outlined" to="/">
+                  Back to home
+                </Link>
+              </div>
+            </div>
+          </div>
         ) : null}
       </section>
     </PublicShell>

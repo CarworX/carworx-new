@@ -8,6 +8,7 @@ import {
 import { field, parsePassword } from "../forms";
 import { getSignedInIgnoringTerms } from "../session.server";
 import { AuthPage, CsrfField, Notice, PasswordField } from "../ui";
+import { Button } from "../../ui/Button";
 import type { Route } from "./+types/reset-password";
 
 export const meta: Route.MetaFunction = () => [
@@ -92,7 +93,9 @@ export default function ResetPassword({
           autoComplete="new-password"
           label="New password again"
         />
-        <button type="submit">Save new password</button>
+        <Button type="submit" variant="primary" block>
+          Save new password
+        </Button>
       </Form>
     </AuthPage>
   );

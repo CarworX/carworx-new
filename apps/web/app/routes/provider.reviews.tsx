@@ -15,8 +15,10 @@ import {
   type Review,
 } from "../server/reviews/reviews.server";
 import { Button } from "../ui/Button";
+import { Crumbs } from "../ui/Crumbs";
 import { StatusNote } from "../ui/Note";
 import { PublicShell } from "../ui/public/PublicShell";
+import { dateOfReview, initialsOf, RatedStars } from "../sites/Reviews";
 import type { Route } from "./+types/provider.reviews";
 
 export const meta: Route.MetaFunction = () => [
@@ -144,12 +146,13 @@ function ReplyBox({
 }) {
   const editing = review.reply !== null;
   return (
-    <Form method="post" className="cx-review-reply-form">
+    <Form method="post" className="cx-replybox cx-review-reply-form">
       <CsrfField token={csrf} />
       <input type="hidden" name="review" value={review.id} />
-      <label>
+      <label className="cx-field">
         Your public reply
         <textarea
+          className="cx-input wide"
           name="body"
           required
           minLength={REPLY_MIN}
@@ -158,7 +161,7 @@ function ReplyBox({
           defaultValue={review.reply?.body ?? ""}
         />
       </label>
-      <p className="type-caption">
+      <p className="cx-small">
         Shows as &ldquo;Reply from {review.listing_name}&rdquo;. You can edit
         it, not add a second one.
       </p>
@@ -176,19 +179,30 @@ export default function ProviderReviews({
   const { reviews, csrf, tab, failed } = loaderData;
   return (
     <PublicShell signedIn>
-      <section className="cx-provider-reviews" aria-labelledby="reviews-h">
-        <h1 id="reviews-h">Reviews</h1>
-        <p>
+      <section
+        className="cx-provider-reviews cx-mid cx-flow"
+        aria-labelledby="reviews-h"
+      >
+        <Crumbs
+          items={[
+            { label: "Your business", href: "/provider" },
+            { label: "Reviews" },
+          ]}
+        />
+        <h1 id="reviews-h" className="cx-h1">
+          Reviews
+        </h1>
+        <p className="cx-sub">
           One public reply per review. Keep it short and polite; customers read
           replies as much as reviews.
         </p>
-        <nav aria-label="Reviews tabs">
+        <nav aria-label="Reviews tabs" className="cx-tabs reviews">
           <a
             href="/provider/reviews"
             aria-current={tab === "needs" ? "true" : undefined}
           >
             Needs a reply
-          </a>{" "}
+          </a>
           <a
             href="/provider/reviews?tab=all"
             aria-current={tab === "all" ? "true" : undefined}
@@ -202,33 +216,55 @@ export default function ProviderReviews({
           </StatusNote>
         ) : null}
         {failed ? (
-          <p role="alert">
-            We couldn&apos;t load your reviews. Try again in a moment.
-          </p>
+          <StatusNote tone="warn" alert title="We couldn't load your reviews.">
+            Try again in a moment.
+          </StatusNote>
         ) : reviews.length === 0 ? (
-          <p>
-            {tab === "needs"
-              ? "Nothing needs a reply right now."
-              : "No reviews yet."}
-          </p>
+          <div className="cx-empty center">
+            <h2>
+              {tab === "needs"
+                ? "Nothing needs a reply right now."
+                : "No reviews yet."}
+            </h2>
+          </div>
         ) : (
-          reviews.map((review) => (
-            <article
-              key={review.id}
-              className="review-item"
-              aria-labelledby={`r-${review.id}`}
-            >
-              <h2 id={`r-${review.id}`}>
-                {review.author_display} · {review.rating} / 5 ·{" "}
-                {review.listing_name}
-              </h2>
-              <p>{review.body}</p>
-              {review.reply ? (
-                <p className="small muted">Your reply: {review.reply.body}</p>
-              ) : null}
-              <ReplyBox review={review} csrf={csrf} />
-            </article>
-          ))
+          <div>
+            {reviews.map((review) => (
+              <article
+                key={review.id}
+                className="cx-review"
+                aria-labelledby={`r-${review.id}`}
+              >
+                <div className="top">
+                  <span className="cx-av" aria-hidden="true">
+                    {initialsOf(review.author_display)}
+                  </span>
+                  <div>
+                    <h2 id={`r-${review.id}`}>{review.author_display}</h2>
+                    <small>
+                      {dateOfReview(review.created_at)} · {review.listing_name}
+                    </small>
+                  </div>
+                  <RatedStars rating={review.rating} />
+                </div>
+                <p>{review.body}</p>
+                {review.reply ? (
+                  <>
+                    <div className="cx-reply">
+                      <b>Your reply</b>
+                      <p>{review.reply.body}</p>
+                    </div>
+                    <details className="cx-edit">
+                      <summary>Edit reply</summary>
+                      <ReplyBox review={review} csrf={csrf} />
+                    </details>
+                  </>
+                ) : (
+                  <ReplyBox review={review} csrf={csrf} />
+                )}
+              </article>
+            ))}
+          </div>
         )}
       </section>
     </PublicShell>

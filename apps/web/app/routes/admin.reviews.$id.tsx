@@ -15,6 +15,7 @@ import {
 import { AdminShell } from "../ui/admin/AdminShell";
 import { Button } from "../ui/Button";
 import { StatusNote } from "../ui/Note";
+import { initialsOf, RatedStars } from "../sites/Reviews";
 import type { Route } from "./+types/admin.reviews.$id";
 
 export const meta: Route.MetaFunction = () => [
@@ -80,46 +81,82 @@ export default function ReportedReview({
   const { csrf, row } = loaderData;
   return (
     <AdminShell title="Reported review">
-      <p>
-        <Link to="/admin/reviews">← Reported reviews</Link>
-      </p>
-      <h1>Reported review</h1>
-      <section aria-labelledby="review-h">
-        <h2 id="review-h">The review</h2>
-        <p>
-          {row.author_display} · {row.rating} / 5 · {row.report_count} report
-          {row.report_count === 1 ? "" : "s"}
+      <div className="cx-flow">
+        <p className="cx-small cx-back">
+          <Link to="/admin/reviews">← Reported reviews</Link>
         </p>
-        <blockquote>{row.body}</blockquote>
-      </section>
-      <p className="type-caption">
-        Hidden reviews don&apos;t count in the rating.
-      </p>
-      {actionData?.problem ? (
-        <StatusNote tone="err" title="That didn't save.">
-          {actionData.problem}
-        </StatusNote>
-      ) : null}
-      <section aria-labelledby="decide-h">
-        <h2 id="decide-h">Your decision</h2>
-        <form method="post">
-          <CsrfField token={csrf} />
-          <label>
-            Reason for your decision
-            <textarea name="reason" required minLength={10} maxLength={500} />
-          </label>
-          <Button type="submit" name="intent" value="dismiss" variant="outline">
-            Keep review
-          </Button>{" "}
-          <Button type="submit" name="intent" value="hide" variant="primary">
-            Hide review
-          </Button>
-        </form>
-        <p className="type-caption">
-          Both sides get an email with your reason. A low rating alone is never
-          a reason to hide.
-        </p>
-      </section>
+        <div className="cx-admin-grid">
+          <div>
+            <section aria-labelledby="review-h" className="cx-review">
+              <div className="top">
+                <span className="cx-av" aria-hidden="true">
+                  {initialsOf(row.author_display)}
+                </span>
+                <div>
+                  <h2 id="review-h">{row.author_display}</h2>
+                  <small>
+                    {row.report_count} report
+                    {row.report_count === 1 ? "" : "s"}
+                  </small>
+                </div>
+                <RatedStars rating={row.rating} />
+              </div>
+              <p>{row.body}</p>
+            </section>
+            <p className="cx-small">
+              Hidden reviews don&apos;t count in the rating.
+            </p>
+          </div>
+          <div>
+            {actionData?.problem ? (
+              <StatusNote tone="err" title="That didn't save.">
+                {actionData.problem}
+              </StatusNote>
+            ) : null}
+            <section aria-labelledby="decide-h" className="cx-card cx-flow">
+              <h2 id="decide-h" className="cx-h3">
+                Your decision
+              </h2>
+              <form method="post">
+                <CsrfField token={csrf} />
+                <label className="cx-field">
+                  Reason for your decision
+                  <textarea
+                    className="cx-input wide"
+                    name="reason"
+                    required
+                    minLength={10}
+                    maxLength={500}
+                  />
+                </label>
+                <div className="cx-actions">
+                  <Button
+                    type="submit"
+                    name="intent"
+                    value="dismiss"
+                    variant="primary"
+                  >
+                    Keep review
+                  </Button>
+                  <Button
+                    type="submit"
+                    name="intent"
+                    value="hide"
+                    variant="outline"
+                    className="danger"
+                  >
+                    Hide review
+                  </Button>
+                </div>
+              </form>
+              <p className="cx-small">
+                Both sides get an email with your reason. A low rating alone is
+                never a reason to hide.
+              </p>
+            </section>
+          </div>
+        </div>
+      </div>
     </AdminShell>
   );
 }

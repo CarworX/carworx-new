@@ -54,14 +54,21 @@ export default function ReportProblem({
 }: Route.ComponentProps) {
   return (
     <PublicShell signedIn>
-      <section className="card" aria-labelledby="report-h">
-        <h1 id="report-h">Report this review</h1>
+      <section className="cx-narrow cx-card cx-flow" aria-labelledby="report-h">
+        <h1 id="report-h" className="cx-h3">
+          Report this review
+        </h1>
         <StatusNote tone="err" title="That report didn't send.">
           {actionData?.problem ?? "Try again in a moment."}
         </StatusNote>
-        <p>
-          <Link to={`/p/${params.publicId}#reviews`}>Back to the reviews</Link>
-        </p>
+        <div className="cx-actions">
+          <Link
+            className="cx-btn outlined"
+            to={`/p/${params.publicId}#reviews`}
+          >
+            Back to the reviews
+          </Link>
+        </div>
       </section>
     </PublicShell>
   );

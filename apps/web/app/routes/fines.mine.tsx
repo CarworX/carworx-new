@@ -6,17 +6,25 @@
  */
 import { data, Form, Link, redirect } from "react-router";
 
+import sentIll from "../../../../planning/design/brand/exports/studio/illustrations/carworx-ill-sent.svg?url";
+import errorIll from "../../../../planning/design/brand/exports/studio/illustrations/carworx-ill-error.svg?url";
 import { throwRedirect, throwStatus } from "../auth/http.server";
 import { requireSignedIn, type SignedIn } from "../auth/session.server";
 import { CsrfField } from "../auth/ui";
 import { dispatchFinesCallback } from "./api.fines.callback";
-import { FINES_HOME, VERIFY, fineHref } from "../fines/fine-links";
+import {
+  FINES_HOME,
+  VERIFY,
+  fineHref,
+  landingFines,
+} from "../fines/fine-links";
 import {
   finesView,
   paymentView,
   rand,
   shortDate,
   sastTime,
+  type FineRow,
   type FinesView,
   type PaymentView,
 } from "../fines/fine-view";
@@ -30,6 +38,10 @@ import {
   sandboxEnabled,
 } from "../server/fines/sandbox.server";
 import { PublicShell } from "../ui/public/PublicShell";
+import { Lockup } from "../ui/brand/Lockup";
+import { Button } from "../ui/Button";
+import { Crumbs } from "../ui/Crumbs";
+import { Icon } from "../ui/Icon";
 import { StatusNote } from "../ui/Note";
 import type { Route } from "./+types/fines.mine";
 
@@ -164,56 +176,96 @@ function PaymentBlock({
   csrf: string;
 }) {
   const view: PaymentView = payment.view;
+  const paid = view.kind === "paid";
   return (
-    <section aria-labelledby="payment-h" className="cx-payment">
-      <h2 id="payment-h">{view.kind === "paid" ? "Paid" : "Your payment"}</h2>
-      <p>{payment.amount}</p>
+    <section
+      aria-labelledby="payment-h"
+      className="cx-payment cx-narrow cx-flow"
+    >
       {view.kind === "paid" ? (
-        <StatusNote tone="ok" title="Payment confirmed by the issuer.">
-          Receipt {view.receipt}. Keep it for your records.
-        </StatusNote>
-      ) : view.kind === "checkout" ? (
-        <StatusNote
-          tone="info"
-          title="Checkout started. Waiting for the payment outcome."
-        >
-          Nothing has been paid yet. Finish on the payment partner&apos;s page;
-          this page updates once the outcome is in.
-        </StatusNote>
-      ) : view.kind === "awaiting" ? (
-        <StatusNote
-          tone="info"
-          title="Payment received. Waiting for the issuer."
-        >
-          The issuer usually confirms within 1 to 3 business days. We mark the
-          fine &quot;Paid&quot; only once it does.
-        </StatusNote>
-      ) : (
-        <StatusNote tone="err" title="The payment didn't go through.">
-          {view.text}
-        </StatusNote>
-      )}
-      {view.kind === "awaiting" || view.kind === "checkout" ? (
-        // Staging only: this form exists where the sandbox provider is on.
-        <Form method="post">
-          <CsrfField token={csrf} />
-          <input type="hidden" name="intent" value="simulate" />
-          <input type="hidden" name="payment" value={payment.id} />
-          <label>
-            Outcome (staging only)
-            <select name="status">
-              <option value="paid">Issuer confirms settlement</option>
-              <option value="pending_issuer">
-                Still waiting for the issuer
-              </option>
-              <option value="cancelled">Checkout cancelled</option>
-              <option value="failed">Checkout failed</option>
-            </select>
-          </label>
-          <button type="submit">Apply outcome</button>
-        </Form>
+        <>
+          <h2 id="payment-h" className="cx-h1">
+            Paid <span className="grey">Here&apos;s your receipt.</span>
+          </h2>
+          <div className="cx-receipt-torn">
+            <Lockup />
+            <span className="stamp" aria-hidden="true">
+              PAID
+            </span>
+            <dl className="cx-kv">
+              <dt>Total paid</dt>
+              <dd>{payment.amount}</dd>
+            </dl>
+          </div>
+          <StatusNote tone="ok" title="Payment confirmed by the issuer.">
+            Receipt {view.receipt}. Keep it for your records.
+          </StatusNote>
+        </>
       ) : null}
-      <Link to={FINES_HOME}>Back to my fines</Link>
+      {!paid ? (
+        <div className="cx-status">
+          <img
+            src={view.kind === "stopped" ? errorIll : sentIll}
+            alt=""
+            width={180}
+            height={128}
+          />
+          <div>
+            <h2 id="payment-h">Your payment</h2>
+            <p>{payment.amount}</p>
+          </div>
+          <div className="more">
+            {view.kind === "checkout" ? (
+              <StatusNote
+                tone="info"
+                title="Checkout started. Waiting for the payment outcome."
+              >
+                Nothing has been paid yet. Finish on the payment partner&apos;s
+                page; this page updates once the outcome is in.
+              </StatusNote>
+            ) : view.kind === "awaiting" ? (
+              <StatusNote
+                tone="info"
+                title="Payment received. Waiting for the issuer."
+              >
+                The issuer usually confirms within 1 to 3 business days. We mark
+                the fine &quot;Paid&quot; only once it does.
+              </StatusNote>
+            ) : (
+              <StatusNote tone="err" title="The payment didn't go through.">
+                {view.text}
+              </StatusNote>
+            )}
+            {view.kind === "awaiting" || view.kind === "checkout" ? (
+              // Staging only: this form exists where the sandbox provider is on.
+              <Form method="post" className="cx-simulate">
+                <CsrfField token={csrf} />
+                <input type="hidden" name="intent" value="simulate" />
+                <input type="hidden" name="payment" value={payment.id} />
+                <label className="cx-field">
+                  Outcome (staging only)
+                  <select name="status" className="cx-input wide">
+                    <option value="paid">Issuer confirms settlement</option>
+                    <option value="pending_issuer">
+                      Still waiting for the issuer
+                    </option>
+                    <option value="cancelled">Checkout cancelled</option>
+                    <option value="failed">Checkout failed</option>
+                  </select>
+                </label>
+                <Button type="submit" variant="outline" size="sm">
+                  Apply outcome
+                </Button>
+              </Form>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+      <div className="cx-actions">
+        <Link className="cx-btn outlined" to={FINES_HOME}>
+          Back to my fines
+        </Link>
+      </div>
     </section>
   );
 }
@@ -225,8 +277,31 @@ export default function MyFines({
   const { csrf, view, checkedAt, payment } = loaderData;
   return (
     <PublicShell signedIn>
-      <section className="cx-fines-page" aria-labelledby="fines-h">
-        <h1 id="fines-h">Your fines</h1>
+      <section
+        className="cx-fines-page cx-mid cx-flow"
+        aria-labelledby="fines-h"
+      >
+        <Crumbs
+          items={[
+            { label: "Home", href: "/" },
+            { label: "Fines", href: landingFines },
+            { label: "My fines" },
+          ]}
+        />
+        <h1 id="fines-h" className="cx-h1">
+          Your fines
+        </h1>
+        <div className="cx-actions">
+          <span className="cx-badge ok">ID verified</span>
+          {payment === null &&
+          view.kind !== "unavailable" &&
+          checkedAt !== null ? (
+            <span className="cx-small">
+              Last checked today, {sastTime(checkedAt)} SAST.{" "}
+              <a href={FINES_HOME}>Check again</a>
+            </span>
+          ) : null}
+        </div>
         {actionData?.problem ? (
           <StatusNote tone="err" title="That didn't work.">
             {actionData.problem}
@@ -234,28 +309,41 @@ export default function MyFines({
         ) : null}
         {payment !== null ? (
           <PaymentBlock payment={payment} csrf={csrf} />
-        ) : null}
-        {payment === null ? (
-          <FinesBody view={view} checkedAt={checkedAt} csrf={csrf} />
-        ) : null}
-        <p className="type-caption">
+        ) : (
+          <FinesBody view={view} csrf={csrf} />
+        )}
+        <p className="cx-small">
           Fines come from the issuers&apos; records through our payment partner.
-          If something looks wrong, tell us.
+          If something looks wrong, <a href="/support">tell us</a>.
         </p>
       </section>
     </PublicShell>
   );
 }
 
-function FinesBody({
-  view,
-  checkedAt,
-  csrf,
-}: {
-  view: FinesView;
-  checkedAt: string | null;
-  csrf: string;
-}) {
+/** The words of one fine: offence, issuer and date, discount, and any reason. */
+function FineWhat({ fine }: { fine: FineRow }) {
+  return (
+    <span className="what">
+      <strong>{fine.offence}</strong>
+      <span>
+        {fine.issuer} · {shortDate(fine.issued)}
+      </span>
+      {fine.discounted ? <span className="cx-badge info">Discount</span> : null}
+      {fine.reasonNotPayable ? <span>{fine.reasonNotPayable}</span> : null}
+    </span>
+  );
+}
+
+function FineTile() {
+  return (
+    <span className="tile" aria-hidden="true">
+      <Icon name="alert" />
+    </span>
+  );
+}
+
+function FinesBody({ view, csrf }: { view: FinesView; csrf: string }) {
   if (view.kind === "unavailable")
     return (
       <StatusNote
@@ -267,30 +355,38 @@ function FinesBody({
     );
   if (view.kind === "none")
     return (
-      <section>
+      <section className="cx-empty center">
+        <img src={sentIll} alt="" width={160} height={114} />
         <h2>No fines on your ID.</h2>
         <p>
           Nothing to pay right now. We check again each time you open this page.
         </p>
-        <Link to="/">Back to home</Link>
+        <Link className="cx-btn outlined" to="/">
+          Back to home
+        </Link>
       </section>
     );
+  const saving = view.payable.reduce(
+    (sum, fine) => sum + (fine.amountCents - fine.payCents),
+    0,
+  );
   return (
     <>
-      <p className="type-caption">
-        {checkedAt !== null
-          ? `Last checked today, ${sastTime(checkedAt)} SAST.`
-          : null}
-      </p>
-      <dl className="cx-fines-stats">
-        <div>
+      <dl className="cx-fsum cx-fines-stats">
+        <div className="cx-stat">
           <dt>To settle</dt>
           <dd>{rand(view.totalCents)}</dd>
         </div>
-        <div>
+        <div className="cx-stat">
           <dt>Open fines</dt>
           <dd>{view.payable.length + view.notPayable.length}</dd>
         </div>
+        {saving > 0 ? (
+          <div className="cx-stat">
+            <dt>Discount saving</dt>
+            <dd>{rand(saving)}</dd>
+          </div>
+        ) : null}
       </dl>
       {view.onlyNotPayable ? (
         <StatusNote
@@ -302,52 +398,51 @@ function FinesBody({
         </StatusNote>
       ) : null}
       {view.payable.length > 0 ? (
-        <Form method="post" aria-label="Fines to pay">
+        <Form method="post" aria-label="Fines to pay" className="cx-flow">
           <CsrfField token={csrf} />
           <input type="hidden" name="intent" value="checkout" />
           <ul className="cx-fine-list">
             {view.payable.map((fine) => (
               <li key={fine.id} className="cx-fine">
-                <label>
+                <label className="pick">
                   <input type="checkbox" name="notice" value={fine.id} />
-                  <span>
-                    <strong>{fine.offence}</strong>
-                    <span>
-                      {fine.issuer} · {shortDate(fine.issued)}
-                    </span>
-                  </span>
+                  <FineTile />
+                  <FineWhat fine={fine} />
                 </label>
-                <span>{rand(fine.payCents)}</span>
-                <Link to={fineHref(fine.id)}>Details</Link>
+                <span className="amt">
+                  <b>{rand(fine.payCents)}</b>
+                  {fine.discounted ? <s>{rand(fine.amountCents)}</s> : null}
+                  <Link to={fineHref(fine.id)}>Details</Link>
+                </span>
               </li>
             ))}
           </ul>
-          <button type="submit">
+          <Button type="submit" variant="primary" block>
             Pay {rand(view.totalCents)} on a secure checkout
-          </button>
-          <p className="type-caption">
+          </Button>
+          <p className="cx-small">
             On our payment partner&apos;s secure checkout. CarworX never sees
             your card.
           </p>
         </Form>
       ) : null}
       {view.notPayable.length > 0 ? (
-        <section aria-labelledby="np-h">
-          <h2 id="np-h">Not payable here</h2>
-          <p className="type-caption">These need you to contact the issuer.</p>
+        <section aria-labelledby="np-h" className="cx-flow">
+          <h2 id="np-h" className="cx-h3">
+            Not payable here
+          </h2>
+          <p className="cx-small">These need you to contact the issuer.</p>
           <ul className="cx-fine-list muted">
             {view.notPayable.map((fine) => (
               <li key={fine.id} className="cx-fine">
-                <span>
-                  <strong>{fine.offence}</strong>
-                  <span>
-                    {fine.issuer} · {shortDate(fine.issued)}
-                  </span>
-                  {fine.reasonNotPayable ? (
-                    <span>{fine.reasonNotPayable}</span>
-                  ) : null}
+                <span className="pick">
+                  <FineTile />
+                  <FineWhat fine={fine} />
                 </span>
-                <Link to={fineHref(fine.id)}>Details</Link>
+                <span className="amt">
+                  <b>{rand(fine.payCents)}</b>
+                  <Link to={fineHref(fine.id)}>Details</Link>
+                </span>
               </li>
             ))}
           </ul>

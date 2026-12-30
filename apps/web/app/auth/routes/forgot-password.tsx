@@ -7,6 +7,7 @@ import { emailDecision } from "../email-policy.server";
 import { observeEmailProbe } from "../email-probe.server";
 import { appUrl } from "../../server/security/redirect";
 import { AuthPage, CsrfField, EmailField, Notice } from "../ui";
+import { Button } from "../../ui/Button";
 import type { Route } from "./+types/forgot-password";
 
 export const meta: Route.MetaFunction = () => [
@@ -80,9 +81,9 @@ export default function ForgotPassword({
       <Form method="post">
         <CsrfField token={loaderData.csrf} />
         <EmailField />
-        <button type="submit" className="min-h-11">
+        <Button type="submit" variant="primary" block>
           Send reset link
-        </button>
+        </Button>
       </Form>
       <p>
         <Link

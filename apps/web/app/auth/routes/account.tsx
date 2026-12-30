@@ -3,6 +3,7 @@ import { data, Form, Link } from "react-router";
 import { throwStatus } from "../http.server";
 import { requireSignedIn } from "../session.server";
 import { AuthPage, CsrfField, Notice } from "../ui";
+import { Button } from "../../ui/Button";
 import type { Route } from "./+types/account";
 
 export const meta: Route.MetaFunction = () => [
@@ -72,7 +73,9 @@ export default function Account({ loaderData }: Route.ComponentProps) {
       </p>
       <Form method="post" action="/auth/sign-out" reloadDocument>
         <CsrfField token={loaderData.csrf} />
-        <button type="submit">Sign out</button>
+        <Button type="submit" variant="outline">
+          Sign out
+        </Button>
       </Form>
     </AuthPage>
   );

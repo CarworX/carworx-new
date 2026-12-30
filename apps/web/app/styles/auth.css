@@ -49,4 +49,14 @@
   .auth-card [data-state="error"] {
     color: var(--err);
   }
+
+  .cx-auth-terms {
+    display: grid;
+    gap: var(--space-4);
+  }
+  .cx-auth-terms form + form,
+  .cx-auth-terms form ~ p[role="alert"] + form {
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--hair);
+  }
 }

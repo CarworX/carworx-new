@@ -7,6 +7,7 @@ import { emailDecision } from "../email-policy.server";
 import { observeEmailProbe } from "../email-probe.server";
 import { appUrl } from "../../server/security/redirect";
 import { AuthPage, CsrfField, EmailField, Notice } from "../ui";
+import { Button } from "../../ui/Button";
 import type { Route } from "./+types/check-email";
 
 export const meta: Route.MetaFunction = () => [
@@ -95,7 +96,9 @@ export default function CheckEmail({
       <Form method="post">
         <CsrfField token={loaderData.csrf} />
         <EmailField />
-        <button type="submit">Send a new link</button>
+        <Button type="submit" variant="primary" block>
+          Send a new link
+        </Button>
       </Form>
       <p>
         <Link to="/auth/sign-in">Back to sign in</Link>
