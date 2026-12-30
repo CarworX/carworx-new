@@ -376,3 +376,9 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 - **Bugs:** the application form's "These details are true" tick was not checked by the server; claims showed an ID instead of the business name; business pages offered messages while they are off; a malformed claim link gave 503 instead of 404.
 - **Not tested:** invite email delivery and expiry, manager invites, disputed claims, claims on owned businesses.
 - **Left on staging:** "Form test Wash A" (live), "Form test Mobile B" (waiting for review), an approved claim that gives the staff account Spark Auto Electrical, and the customer account's staff access to Example Motors.
+
+## 2026-12-30 22:14 (SAST) — Claude: fines pay button names only the ticked fines
+
+- The button summed every payable fine while checkout charges the ticked ones. It now sums the ticked ones; with none ticked, or without JavaScript, it names no amount. Display only.
+- Noticed, not changed: sandbox `startCheckout` charges `fine.cents`, while the page shows the discounted `payCents`. No sandbox fine has a discount today; settle before real payments.
+- Checks: `pnpm run check` passed locally.

@@ -4,6 +4,7 @@
  * (K3); a payment is "paid" only once the issuer has confirmed it, with its
  * receipt. Outside staging this page does not exist: no fines provider is live.
  */
+import { useEffect, useRef, useState } from "react";
 import { data, Form, Link, redirect } from "react-router";
 
 import sentIll from "../../../../planning/design/brand/exports/studio/illustrations/carworx-ill-sent.svg?url";
@@ -398,33 +399,7 @@ function FinesBody({ view, csrf }: { view: FinesView; csrf: string }) {
         </StatusNote>
       ) : null}
       {view.payable.length > 0 ? (
-        <Form method="post" aria-label="Fines to pay" className="cx-flow">
-          <CsrfField token={csrf} />
-          <input type="hidden" name="intent" value="checkout" />
-          <ul className="cx-fine-list">
-            {view.payable.map((fine) => (
-              <li key={fine.id} className="cx-fine">
-                <label className="pick">
-                  <input type="checkbox" name="notice" value={fine.id} />
-                  <FineTile />
-                  <FineWhat fine={fine} />
-                </label>
-                <span className="amt">
-                  <b>{rand(fine.payCents)}</b>
-                  {fine.discounted ? <s>{rand(fine.amountCents)}</s> : null}
-                  <Link to={fineHref(fine.id)}>Details</Link>
-                </span>
-              </li>
-            ))}
-          </ul>
-          <Button type="submit" variant="primary" block>
-            Pay {rand(view.totalCents)} on a secure checkout
-          </Button>
-          <p className="cx-small">
-            On our payment partner&apos;s secure checkout. CarworX never sees
-            your card.
-          </p>
-        </Form>
+        <PayForm fines={view.payable} csrf={csrf} />
       ) : null}
       {view.notPayable.length > 0 ? (
         <section aria-labelledby="np-h" className="cx-flow">
@@ -449,5 +424,58 @@ function FinesBody({ view, csrf }: { view: FinesView; csrf: string }) {
         </section>
       ) : null}
     </>
+  );
+}
+
+/**
+ * The payable fines with their ticks. The button names an amount only for what
+ * is ticked; with nothing ticked, or without JavaScript, it names none.
+ */
+function PayForm({ fines, csrf }: { fines: FineRow[]; csrf: string }) {
+  const form = useRef<HTMLFormElement>(null);
+  const [ticked, setTicked] = useState<FormDataEntryValue[]>([]);
+  const readTicks = () => {
+    if (form.current) setTicked(new FormData(form.current).getAll("notice"));
+  };
+  // A box can be ticked before the page is interactive, or restored by the
+  // browser on the way back.
+  useEffect(readTicks, []);
+  const cents = fines
+    .filter((fine) => ticked.includes(fine.id))
+    .reduce((sum, fine) => sum + fine.payCents, 0);
+  return (
+    <Form
+      ref={form}
+      method="post"
+      aria-label="Fines to pay"
+      className="cx-flow"
+      onChange={readTicks}
+    >
+      <CsrfField token={csrf} />
+      <input type="hidden" name="intent" value="checkout" />
+      <ul className="cx-fine-list">
+        {fines.map((fine) => (
+          <li key={fine.id} className="cx-fine">
+            <label className="pick">
+              <input type="checkbox" name="notice" value={fine.id} />
+              <FineTile />
+              <FineWhat fine={fine} />
+            </label>
+            <span className="amt">
+              <b>{rand(fine.payCents)}</b>
+              {fine.discounted ? <s>{rand(fine.amountCents)}</s> : null}
+              <Link to={fineHref(fine.id)}>Details</Link>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <Button type="submit" variant="primary" block>
+        Pay {cents > 0 ? rand(cents) : "selected fines"} on a secure checkout
+      </Button>
+      <p className="cx-small">
+        On our payment partner&apos;s secure checkout. CarworX never sees your
+        card.
+      </p>
+    </Form>
   );
 }
