@@ -1873,6 +1873,37 @@
   .cx-enq-reply {
     margin-top: 0;
   }
+  /* The customer's form and confirmation: one narrow column. */
+  .cx-ask {
+    width: 100%;
+    max-width: 664px;
+    margin-inline: auto;
+  }
+  .cx-ask-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+  }
+  .cx-ask-form .cx-input {
+    width: 100%;
+    min-width: 0;
+  }
+  /* "today, 14:20" starts a line here. */
+  .cx-enq-steps li div > span::first-letter {
+    text-transform: uppercase;
+  }
+  .cx-steps.timeline.cx-enq-steps .done .k {
+    background: var(--ok);
+  }
+  .cx-steps.timeline.cx-enq-steps .now .k {
+    background: var(--blue);
+    box-shadow: none;
+    color: var(--white);
+  }
+  .cx-steps.timeline.cx-enq-steps .k .cx-ic {
+    width: 16px;
+    height: 16px;
+  }
   .cx-enq-prices {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

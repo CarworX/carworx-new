@@ -12,7 +12,8 @@ import type { Demand, Enquiry, Support } from "./parse";
 export const SQL = {
   // D-097: the signed-in user's id, validated by the Auth server in the
   // route; the database reads the sender's name and email from the account.
-  enquiry: "select public.submit_enquiry($1, $2, $3, true, $4)",
+  enquiry:
+    "select public.submit_enquiry_details($1, $2, $3, true, $4, $5, $6, $7) as id",
   demand: "select public.capture_demand($1, $2, $3, true, $4)",
   support: "select public.open_support_case($1, $2, $3)",
 } as const;
@@ -45,7 +46,10 @@ export function outcomeFrom(error: unknown): DbOutcome {
 }
 
 export function createFormsDb(connectionString: string) {
-  async function run(sql: string, params: unknown[]): Promise<DbOutcome> {
+  async function query(
+    sql: string,
+    params: unknown[],
+  ): Promise<{ outcome: DbOutcome; id: string | null }> {
     const client = new Client({
       connectionString,
       application_name: "carworx-forms",
@@ -55,17 +59,29 @@ export function createFormsDb(connectionString: string) {
     });
     try {
       await client.connect();
-      await client.query(sql, params);
-      return "ok";
+      const { rows } = await client.query<{ id?: unknown }>(sql, params);
+      const id = rows[0]?.id;
+      return { outcome: "ok", id: typeof id === "string" ? id : null };
     } catch (error) {
-      return outcomeFrom(error);
+      return { outcome: outcomeFrom(error), id: null };
     } finally {
       await client.end().catch(() => undefined);
     }
   }
+  const run = async (sql: string, params: unknown[]) =>
+    (await query(sql, params)).outcome;
   return {
+    /** Also answers with the new enquiry's id, for its confirmation page. */
     enquiry: (listing: string, userId: string, e: Enquiry, notice: string) =>
-      run(SQL.enquiry, [listing, userId, e.message, notice]),
+      query(SQL.enquiry, [
+        listing,
+        userId,
+        e.message,
+        notice,
+        e.service,
+        e.car,
+        e.timing,
+      ]),
     demand: (d: Demand, notice: string) =>
       run(SQL.demand, [d.email, d.category, d.province, notice]),
     support: (s: Support) => run(SQL.support, [s.email, s.topic, s.message]),

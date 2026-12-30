@@ -43,9 +43,7 @@ function renderListing(extra: Record<string, unknown> = {}) {
             today: 1,
             status: openStatus([], new Date("2026-11-16T08:00:00Z")),
             csrf: "csrf-token-for-test",
-            siteKey: null,
-            sent: false,
-            draft: "",
+            canMessage: false,
             ...extra,
           }}
         />
@@ -71,75 +69,6 @@ describe("/p/:publicId: the preview listing view", () => {
     expect(h).not.toMatch(/fictional|example listing|demo/i);
   });
 
-  it("signed in: asks only for the message, sending as the account (D-097)", () => {
-    const h = renderListing({
-      siteKey: "1x00000000000000000000AA",
-      sender: { email: "sam@example.test" },
-    });
-    for (const name of ["message", "consent", "csrf"])
-      expect(h).toMatch(new RegExp(`name="${name}`));
-    expect(h).not.toMatch(/name="name"|name="email"/);
-    expect(h).toContain("Sending as <strong>sam@example.test</strong>");
-    expect(h).toContain('data-human-check="enquiry"');
-    expect(h).toContain("Send enquiry →");
-    expect(h).not.toContain('class="gate"');
-  });
-
-  it("signed out: the message box and the sign-in step, closed until sent", () => {
-    const h = renderListing({
-      siteKey: "1x00000000000000000000AA",
-      sender: null,
-    });
-    expect(h).toContain('data-form="enquiry"');
-    expect(h).toMatch(/<textarea[^>]*name="message"/);
-    expect(h).not.toMatch(/name="name"|name="email"|name="consent"/);
-    expect(h).toMatch(/<dialog class="gate"(?![^>]*\bopen)/);
-    expect(h).toContain("Sign in to send your enquiry");
-    expect(h).toContain(
-      "Your message is kept. You'll come straight back here.",
-    );
-    const back = encodeURIComponent(`/p/${ID}#enquiry`);
-    expect(h).toContain(`href="/auth/sign-up?returnTo=${back}"`);
-    expect(h).toContain(`href="/auth/sign-in?returnTo=${back}"`);
-  });
-
-  it("without JavaScript a signed-out post comes back with the step open and the message kept", () => {
-    const Page = ListingPage as unknown as (p: {
-      loaderData: unknown;
-      actionData?: unknown;
-    }) => React.JSX.Element;
-    const Stub = createRoutesStub([
-      {
-        path: "/",
-        Component: () => (
-          <Page
-            loaderData={{
-              listing,
-              reviews: [],
-              sort: "recent",
-              eligibility: "sign_in",
-              hours: [],
-              today: 1,
-              status: openStatus([], new Date("2026-11-16T08:00:00Z")),
-              csrf: "csrf-token-for-test",
-              siteKey: "1x00000000000000000000AA",
-              sent: false,
-              sender: null,
-              draft: "",
-            }}
-            actionData={{
-              problem: "account_required",
-              message: "Do you do weekend washes?",
-            }}
-          />
-        ),
-      },
-    ]);
-    const h = renderToStaticMarkup(<Stub />).replace(/&#x27;/g, "'");
-    expect(h).toMatch(/<dialog class="gate"[^>]*\bopen/);
-    expect(h).toContain(">Do you do weekend washes?</textarea>");
-  });
-
   it("a mobile provider shows no address", () => {
     const h = renderListing({
       listing: { ...listing, mode: "mobile", public_address: null },
@@ -148,43 +77,26 @@ describe("/p/:publicId: the preview listing view", () => {
     expect(h).not.toContain("Kestrel Lane");
   });
 
-  it("signed in after the step: the kept message is back in the box", () => {
-    const h = renderListing({
-      siteKey: "1x00000000000000000000AA",
-      sender: { email: "sam@example.test" },
-      draft: "Do you do weekend washes?",
-    });
-    expect(h).toContain(">Do you do weekend washes?</textarea>");
-    expect(h).toContain("Your message is kept.");
-  });
-
   it("messages unavailable: keeps the notice and invites nobody to message", () => {
     for (const eligibility of ["sign_in", "message_first"]) {
-      const h = renderListing({ eligibility, sender: null });
+      const h = renderListing({ eligibility });
       expect(h).toContain("Messages aren't available right now.");
       expect(h).toContain("Nothing is booked or paid through CarworX.");
-      expect(h).not.toContain("Send a message from your free account");
+      expect(h).not.toContain("from your free account");
+      expect(h).not.toContain(`/p/${ID}/enquiry`);
       expect(h).not.toContain("Customers who send them a message");
       expect(h).not.toContain("Message them first.");
       expect(h).not.toMatch(/<(a|button)\b[^>]*>\s*Send a message/);
     }
   });
 
-  it("messages available: the invitations stay", () => {
-    const h = renderListing({
-      siteKey: "1x00000000000000000000AA",
-      sender: { email: "sam@example.test" },
-      eligibility: "message_first",
-    });
-    expect(h).toContain("Send a message from your free account");
+  it("messages available: every invitation opens the enquiry page", () => {
+    const h = renderListing({ canMessage: true, eligibility: "message_first" });
+    expect(h).toContain("Send an enquiry from your free account");
     expect(h).toContain("Message them first.");
-    expect(h.match(/<a href="#enquiry"[^>]*>Send a message/g)).toHaveLength(2);
-  });
-
-  it("says when a message was sent", () => {
-    const h = renderListing({ sent: true });
-    expect(h).toContain("Message sent.");
-    expect(h).toContain("reply to your account email");
+    const to = `<a [^>]*href="/p/${ID}/enquiry"[^>]*>Send a`;
+    expect(h.match(new RegExp(to, "g"))).toHaveLength(3);
+    expect(h).not.toMatch(/name="message"/);
   });
 });
 

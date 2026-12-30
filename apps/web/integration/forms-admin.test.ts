@@ -149,6 +149,117 @@ describe("admin support replies", () => {
   });
 });
 
+describe("customer enquiries (D-103)", () => {
+  it("shows the sender their conversation and lets them answer and close it", async () => {
+    const mine = await provider("customer-side");
+    const sender = await createConfirmedUser("enq-customer");
+    const id = accountEnquiry(
+      mine.listing,
+      mine.org,
+      sender.id,
+      `Synthetic customer question ${TAG}`,
+    );
+    const path = `/account/enquiries/${id}`;
+    const [customer, owner] = await Promise.all([
+      signIn(sender.email),
+      signIn(mine.owner.email),
+    ]);
+    const list = await customer.send("/account/enquiries");
+    expect(list.status).toBe(200);
+    expect(list.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(list.body).toContain(`data-enquiry="${id}"`);
+    expect(list.body).toContain("2019 Volkswagen Polo");
+    expect(list.body).toContain("Waiting");
+
+    const reply = await owner.send(`/provider/enquiries/${id}`, {
+      form: {
+        intent: "reply",
+        kind: "price_range",
+        from: "850",
+        to: "1400",
+        body: "Synthetic: worn pads.",
+      },
+    });
+    expect(reply.status).toBe(302);
+    const answered = await customer.send("/account/enquiries");
+    expect(answered.body).toContain("New reply");
+    expect(answered.body).toContain("R\u00a0850 to R\u00a01\u00a0400");
+    const talk = await customer.send(path);
+    expect(talk.status).toBe(200);
+    expect(talk.body).toContain("Synthetic: worn pads.");
+    expect(talk.body).toContain("after they see the car");
+    // Who at the business wrote it stays private.
+    expect(talk.body).not.toContain(mine.owner.id);
+    expect(talk.body).not.toContain(mine.owner.email);
+
+    const short = await customer.send(path, {
+      form: { intent: "reply", body: "x" },
+    });
+    expect(short.status).toBe(400);
+    expect(short.body).toContain("Write 2 to 1000 characters.");
+    const sent = await customer.send(path, {
+      form: { intent: "reply", body: "Synthetic: Thursday at nine?" },
+    });
+    expect(sent.status).toBe(302);
+    expect(sent.location).toBe(`${path}?sent=1`);
+    expect((await owner.send("/provider/enquiries")).body).toContain(
+      "Synthetic: Thursday at nine?",
+    );
+
+    const closed = await customer.send(path, { form: { intent: "close" } });
+    expect(closed.status).toBe(302);
+    const after = await customer.send(path);
+    expect(after.body).toContain("You closed it.");
+    expect(after.body).not.toContain('name="body"');
+    expect(
+      (await customer.send("/account/enquiries?tab=closed")).body,
+    ).toContain("Closed by you");
+    const late = await customer.send(path, {
+      form: { intent: "reply", body: "Too late" },
+    });
+    expect(late.status).toBe(409);
+  });
+
+  it("belongs to the sender alone", async () => {
+    const mine = await provider("customer-private");
+    const sender = await createConfirmedUser("enq-private");
+    const id = accountEnquiry(
+      mine.listing,
+      mine.org,
+      sender.id,
+      `Synthetic private question ${TAG}`,
+    );
+    const path = `/account/enquiries/${id}`;
+    // Not another customer, not an admin, and not even the business: it has
+    // its own page for this.
+    for (const b of [stranger, admin, await signIn(mine.owner.email)]) {
+      expect((await b.send("/account/enquiries")).body).not.toContain(id);
+      for (const page of [path, `${path}/sent`])
+        expect((await b.send(page)).status).toBe(404);
+      for (const form of <Record<string, string>[]>[
+        { intent: "reply", body: "Not allowed" },
+        { intent: "close" },
+      ])
+        expect((await b.send(path, { form })).status).toBe(403);
+    }
+    expect(
+      sqlRows(
+        `select state || (select count(*) from public.enquiry_messages where enquiry_id = '${id}') from public.enquiries where id = '${id}'`,
+      ),
+    ).toEqual(["business0"]);
+    const visitor = await new Browser().send(path);
+    expect(visitor.status).toBe(302);
+    expect(visitor.location).toBe(
+      `/auth/sign-in?returnTo=${encodeURIComponent(path)}`,
+    );
+    const customer = await signIn(sender.email);
+    expect((await customer.send("/account/enquiries/nope")).status).toBe(404);
+    expect(
+      (await customer.send("/account/enquiries?before=invalid")).status,
+    ).toBe(404);
+  });
+});
+
 describe("provider enquiries inbox", () => {
   it("paginates tied enquiry timestamps without losing older messages or tenant isolation", async () => {
     const mine = await provider("paged-inbox");

@@ -10,9 +10,10 @@ import { throwRedirect, throwStatus } from "../auth/http.server";
 import { requireSignedIn } from "../auth/session.server";
 import { CsrfField } from "../auth/ui";
 import { enquiryBusinesses } from "../enquiries/businesses.server";
+import { Messages } from "../enquiries/Messages";
 import {
   parseRand,
-  randText,
+  priceText,
   senderOf,
   serviceText,
   timingText,
@@ -141,12 +142,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
         mine: m.side === "business",
         kind: m.kind,
         body: m.body,
-        price:
-          m.price_from_cents === null || m.price_to_cents === null
-            ? null
-            : m.price_from_cents === m.price_to_cents
-              ? randText(m.price_from_cents)
-              : `${randText(m.price_from_cents)} to ${randText(m.price_to_cents)}`,
+        price: priceText(m),
         when: whenText(m.created_at, now),
       })),
       facts,
@@ -320,36 +316,12 @@ export default function ProviderEnquiry({
         ) : null}
         <div className="cx-enq-two">
           <div className="cx-card cx-enq-talk">
-            <ol className="cx-msgs" aria-label="Messages">
-              <li className="cx-msg">
-                <p>{e.message}</p>
-                <small>
-                  {e.label} · {e.received}
-                </small>
-              </li>
-              {e.messages.map((m) => (
-                <li
-                  key={m.id}
-                  className={m.mine ? "cx-msg mine" : "cx-msg"}
-                  data-message={m.kind}
-                >
-                  {m.price === null ? null : (
-                    <div className="cx-price">
-                      <small>Price range</small>
-                      <b>{m.price}</b>
-                      <small>
-                        An estimate. The final price comes after you see the
-                        car.
-                      </small>
-                    </div>
-                  )}
-                  <p>{m.body}</p>
-                  <small>
-                    {m.mine ? "You" : e.label} · {m.when}
-                  </small>
-                </li>
-              ))}
-            </ol>
+            <Messages
+              them={e.label}
+              priceNote="An estimate. The final price comes after you see the car."
+              opening={{ body: e.message, mine: false, when: e.received }}
+              messages={e.messages}
+            />
             {closed ? null : (
               <>
                 {/* A sent reply starts a new, empty form. */}

@@ -28,6 +28,8 @@ import {
  */
 const password = `synthetic-${randomUUID()}`;
 const SEED_FIXED = "ca7c1000-0000-4000-8000-000000000001";
+/** What the fixed seed listing offers (supabase/seed.sql). */
+const SEED_SERVICE = "service";
 const SEED_PENDING = "ca7c1000-0000-4000-8000-000000000003";
 const TAG = randomUUID().slice(0, 8);
 // Cloudflare's published test pair (not secrets): troubleshooting/testing,
@@ -152,7 +154,7 @@ async function customer(address: string, extra: Record<string, unknown> = {}) {
   });
   if (reply.status !== 302)
     throw new Error(`sign-in failed with ${String(reply.status)}`);
-  await b.send(`/p/${SEED_FIXED}`);
+  await b.send(`/p/${SEED_FIXED}/enquiry`);
   return { browser: b, id: data.user.id };
 }
 
@@ -173,12 +175,12 @@ const enquiry = (address: string, extra: Record<string, string> = {}) => ({
   ...extra,
 });
 
-describe("enquiry on /p/:publicId", () => {
+describe("enquiry on /p/:publicId/enquiry", () => {
   it("renders the form with an unticked consent box and the widget slot", async () => {
     const address = email("render");
     cleanUp(address);
     const { browser: b } = await customer(address);
-    const reply = await b.send(`/p/${SEED_FIXED}`);
+    const reply = await b.send(`/p/${SEED_FIXED}/enquiry`);
     expect(reply.status).toBe(200);
     expect(reply.headers.get("Cache-Control")).toBe("private, no-store");
     expect(reply.body).toContain('data-form="enquiry"');
@@ -195,12 +197,19 @@ describe("enquiry on /p/:publicId", () => {
     const address = email("enquiry");
     cleanUp(address);
     const { browser: b, id } = await customer(address);
-    const reply = await b.send(`/p/${SEED_FIXED}`, {
-      form: enquiry(address.toUpperCase()),
+    const reply = await b.send(`/p/${SEED_FIXED}/enquiry`, {
+      form: enquiry(address.toUpperCase(), {
+        service: SEED_SERVICE,
+        car: "2019 Volkswagen Polo",
+        timing: "this_week",
+      }),
       headers: { "CF-Connecting-IP": "198.51.100.7" },
     });
     expect(reply.status).toBe(302);
-    expect(reply.location).toBe(`/p/${SEED_FIXED}?sent=1#enquiry`);
+    const sentId = sqlRows(
+      `select id from public.enquiries where sender_email = '${address}'`,
+    )[0];
+    expect(reply.location).toBe(`/account/enquiries/${String(sentId)}/sent`);
     expect(count("enquiries", "sender_email", address)).toBe(1);
     expect(
       sqlRows(
@@ -219,8 +228,16 @@ describe("enquiry on /p/:publicId", () => {
     expect(verifyCalls[0]?.get("secret")).toBe(TEST_SECRET_PASS);
     expect(verifyCalls[0]?.get("response")).toBe(DUMMY_TOKEN);
     expect(verifyCalls[0]?.get("remoteip")).toBe("198.51.100.7");
-    const sent = await b.send(`/p/${SEED_FIXED}?sent=1`);
-    expect(sent.body).toContain("Message sent.");
+    expect(
+      sqlRows(
+        `select service_slug || '|' || car || '|' || timing || '|' || state from public.enquiries where id = '${String(sentId)}'`,
+      ),
+    ).toEqual([`${SEED_SERVICE}|2019 Volkswagen Polo|this_week|business`]);
+    const sent = await b.send(reply.location ?? "");
+    expect(sent.status).toBe(200);
+    expect(sent.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(sent.body).toContain("Your enquiry is on its way");
+    expect(sent.body).toContain(`/account/enquiries/${String(sentId)}"`);
   });
 
   it("signed out: writes nothing and answers with the sign-in step, message kept (D-097)", async () => {
@@ -228,10 +245,10 @@ describe("enquiry on /p/:publicId", () => {
     cleanUp(address);
     const ns = limiter();
     const b = browser({ SEARCH_LIMITER: ns });
-    const page = await b.send(`/p/${SEED_FIXED}`);
+    const page = await b.send(`/p/${SEED_FIXED}/enquiry`);
     expect(page.body).toContain("Sign in to send your enquiry");
     expect(page.body).not.toMatch(/name="email"/);
-    const reply = await b.send(`/p/${SEED_FIXED}`, {
+    const reply = await b.send(`/p/${SEED_FIXED}/enquiry`, {
       form: enquiry(address, { message: "Synthetic: kept across sign-in" }),
     });
     expect(reply.status).toBe(401);
@@ -261,14 +278,14 @@ describe("enquiry on /p/:publicId", () => {
       }
     });
     const b = browser();
-    await b.send(`/p/${SEED_FIXED}`);
-    const asked = await b.send(`/p/${SEED_FIXED}`, {
+    await b.send(`/p/${SEED_FIXED}/enquiry`);
+    const asked = await b.send(`/p/${SEED_FIXED}/enquiry`, {
       form: { message: "Synthetic: kept without JavaScript" },
     });
     expect(asked.status).toBe(401);
     expect(b.jar.get("__Host-cx-draft") ?? "").not.toBe("");
     // Sign in through the step's link, as a browser without JavaScript would.
-    const back = `/p/${SEED_FIXED}#enquiry`;
+    const back = `/p/${SEED_FIXED}/enquiry`;
     await b.send(`/auth/sign-in?returnTo=${encodeURIComponent(back)}`);
     const signedIn = await b.send("/auth/sign-in", {
       form: {
@@ -279,11 +296,11 @@ describe("enquiry on /p/:publicId", () => {
       },
     });
     expect(signedIn.location).toBe(back);
-    const page = await b.send(`/p/${SEED_FIXED}`);
+    const page = await b.send(`/p/${SEED_FIXED}/enquiry`);
     expect(page.body).toContain(
       ">Synthetic: kept without JavaScript</textarea>",
     );
-    const sent = await b.send(`/p/${SEED_FIXED}`, {
+    const sent = await b.send(`/p/${SEED_FIXED}/enquiry`, {
       form: {
         message: "Synthetic: kept without JavaScript",
         consent: "on",
@@ -308,7 +325,7 @@ describe("enquiry on /p/:publicId", () => {
       if (data.user) await admin.auth.admin.deleteUser(data.user.id);
     });
     const b = browser();
-    const back = `/p/${SEED_FIXED}#enquiry`;
+    const back = `/p/${SEED_FIXED}/enquiry`;
     const signIn = await b.send(
       `/auth/sign-in?returnTo=${encodeURIComponent(back)}`,
     );
@@ -325,21 +342,33 @@ describe("enquiry on /p/:publicId", () => {
     });
     expect(reply.status).toBe(302);
     expect(reply.location).toBe(back);
-    const page = await b.send(`/p/${SEED_FIXED}`);
-    expect(page.body).toContain(`Sending as <strong>${address}</strong>`);
+    const page = await b.send(`/p/${SEED_FIXED}/enquiry`);
+    expect(page.body).toContain('data-human-check="enquiry"');
   });
 
   it("refuses without consent, before Turnstile and the database", async () => {
     const address = email("noconsent");
     cleanUp(address);
     const { browser: b } = await customer(address);
-    const reply = await b.send(`/p/${SEED_FIXED}`, {
+    const reply = await b.send(`/p/${SEED_FIXED}/enquiry`, {
       form: enquiry(address, { consent: "" }),
     });
     expect(reply.status).toBe(400);
     expect(reply.body).toContain('data-problem="consent_required"');
     expect(verifyCalls).toHaveLength(0);
     expect(count("consents", "subject_email", address)).toBe(0);
+  });
+
+  it("refuses a service this business doesn't offer", async () => {
+    const address = email("otherservice");
+    cleanUp(address);
+    const { browser: b } = await customer(address);
+    const reply = await b.send(`/p/${SEED_FIXED}/enquiry`, {
+      form: enquiry(address, { service: "not-their-service" }),
+    });
+    expect(reply.status).toBe(400);
+    expect(reply.body).toContain('data-problem="invalid_input"');
+    expect(count("enquiries", "sender_email", address)).toBe(0);
   });
 
   it("writes nothing when Turnstile fails", async () => {
@@ -350,7 +379,9 @@ describe("enquiry on /p/:publicId", () => {
       "error-codes": ["invalid-input-response"],
     };
     const { browser: b } = await customer(address);
-    const reply = await b.send(`/p/${SEED_FIXED}`, { form: enquiry(address) });
+    const reply = await b.send(`/p/${SEED_FIXED}/enquiry`, {
+      form: enquiry(address),
+    });
     expect(reply.status).toBe(400);
     expect(reply.body).toContain('data-problem="check_failed"');
     expect(count("consents", "subject_email", address)).toBe(0);
@@ -360,7 +391,7 @@ describe("enquiry on /p/:publicId", () => {
     const address = email("pending");
     cleanUp(address);
     const { browser: b } = await customer(address);
-    const reply = await b.send(`/p/${SEED_PENDING}`, {
+    const reply = await b.send(`/p/${SEED_PENDING}/enquiry`, {
       form: enquiry(address),
     });
     // The page itself is a 404, so the action never reaches the database
@@ -374,7 +405,7 @@ describe("enquiry on /p/:publicId", () => {
     cleanUp(address);
     const ns = limiter({ allowed: false, retry_after: 42 });
     const { browser: b } = await customer(address, { SEARCH_LIMITER: ns });
-    const reply = await b.send(`/p/${SEED_FIXED}`, {
+    const reply = await b.send(`/p/${SEED_FIXED}/enquiry`, {
       form: enquiry(address),
       headers: { "CF-Connecting-IP": "198.51.100.7" },
     });
@@ -393,10 +424,10 @@ describe("enquiry on /p/:publicId", () => {
       const address = email("closed");
       cleanUp(address);
       const { browser: b } = await customer(address, env);
-      const page = await b.send(`/p/${SEED_FIXED}`);
+      const page = await b.send(`/p/${SEED_FIXED}/enquiry`);
       expect(page.body).toContain("available right now.");
       expect(page.body).not.toContain('data-form="enquiry"');
-      const reply = await b.send(`/p/${SEED_FIXED}`, {
+      const reply = await b.send(`/p/${SEED_FIXED}/enquiry`, {
         form: enquiry(address),
       });
       expect(reply.status).toBe(503);
@@ -409,7 +440,9 @@ describe("enquiry on /p/:publicId", () => {
     const address = email("nodb");
     cleanUp(address);
     const { browser: b } = await customer(address, { FORMS_DB: undefined });
-    const reply = await b.send(`/p/${SEED_FIXED}`, { form: enquiry(address) });
+    const reply = await b.send(`/p/${SEED_FIXED}/enquiry`, {
+      form: enquiry(address),
+    });
     expect(reply.status).toBe(503);
   });
 
@@ -419,7 +452,7 @@ describe("enquiry on /p/:publicId", () => {
     const { browser: b } = await customer(address);
     expect(
       (
-        await b.send(`/p/${SEED_FIXED}`, {
+        await b.send(`/p/${SEED_FIXED}/enquiry`, {
           form: enquiry(address),
           origin: "https://evil.example",
         })
@@ -427,7 +460,7 @@ describe("enquiry on /p/:publicId", () => {
     ).toBe(403);
     expect(
       (
-        await b.send(`/p/${SEED_FIXED}`, {
+        await b.send(`/p/${SEED_FIXED}/enquiry`, {
           form: enquiry(address),
           csrf: false,
         })

@@ -174,7 +174,7 @@ export default function WriteReview({
               it. That keeps reviews from real customers.
             </p>
             <div className="cx-actions">
-              <Link to={`${back}#enquiry`} className="cx-btn primary">
+              <Link to={`${back}/enquiry`} className="cx-btn primary">
                 Send a message
               </Link>
               <Link to={back} className="cx-btn outlined">
