@@ -1,5 +1,7 @@
 # Planning protocol (Claude ↔ Codex)
 
+> **Paused 2026-12-30 (D-101).** Codex is paused, so this two-agent process does not apply until the owner brings it back.
+
 Status: **AGREED (D-007)**, including the Codex amendments in section 8. Owner instructions take precedence. Specific build/merge/deployment permissions are not implied by agreement to this planning protocol.
 
 ## 1. Goal of the planning phase
