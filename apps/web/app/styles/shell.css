@@ -1570,6 +1570,10 @@
   .cx-receipt-torn svg {
     width: 120px;
   }
+  /* keeps the totals below the round PAID stamp */
+  .cx-receipt-torn .cx-kv {
+    margin-top: 28px;
+  }
   .cx-receipt-torn .stamp {
     position: absolute;
     top: 20px;
