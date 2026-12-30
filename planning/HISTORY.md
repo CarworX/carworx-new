@@ -406,9 +406,19 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 - Checked: `/healthz` and production 200; customer pages as before; a synthetic business reply made one waiting row, and the mail job dropped it within 20 seconds because `example.test` is not an approved recipient. Nothing was sent.
 - Not tested: a real email to an approved address.
 
+## 2026-12-31 — Claude, ID check in CarworX branding, inside /fines/verify
+
+- **Owner's choice (31 Dec, 00:51 SAST):** "B. Inside a CarworX page". Brand Didit's hosted check and show it in a frame, so the address stays CarworX. Not chosen: branding only, or `verify.carworx.app` (Didit Scale plan, $299 a month, live application only).
+- **Didit sandbox settings changed:** CarworX logo, icon, name, colours, Geist, rounded buttons; the welcome text names Didit as our verification partner; the Didit login step is off; "Include custom style" is on for the "Basic KYC" workflow. Two synthetic preview sessions were created. The live application is unchanged; repeat the settings there before launch. Branding costs $0.10 per finished live check ($0.33 becomes $0.43); the sandbox is free.
+- **App:** starting a check returns to `/fines/verify`, which frames Didit. The frame is lent the camera, not the microphone or location. The page keeps the site's normal policy: a stricter one would follow links and block the human check on `/support` (found in review). The signed webhook still decides the result. The security boundary no longer allows any redirect to Didit.
+- **New cookie `__Host-cx-idcheck`** (24 hours, tied to the user): continues an open check after a refresh or a closed frame, in the browser that started it. Another device still shows "Checking…" until the check ends or expires. The sign-out button removes it.
+- **For the privacy notice (owner):** name Didit; the ID photo, selfie, face geometry and last 4 digits; Didit's screen says biometrics are kept up to 12 months; the new cookie. Didit's workflow also has face search (duplicate faces) on: decide whether to keep it.
+- **Known gap:** a phone that scans the code from a computer opens `verify.didit.me`, with our branding.
+- **To test on staging with real phones:** camera on iPhone and Android, inside the frame.
+
 ## 2026-12-31 — Claude, one clean page heading (D-104)
 
 - Owner request with a reference picture: just the page heading, no trail above it, announcements in a bar at the top, one typography for all pages.
-- Before: 38 screens measured at 1280 and 390 px had headings from 24 to 64 px in three weights; 12 screens showed a breadcrumb trail. After: one heading, 64 px (36 px on phones), weight 600; headings inside cards keep their card size.
-- Display only: no database, server or wording change. The draft notice on the privacy and terms pages moved, word for word, into the announcement bar. The Contact support form no longer runs off a phone screen.
+- Before: 38 screens measured at 1280 and 390 px had headings from 24 to 64 px in three weights; 12 pages showed a breadcrumb trail. After: one heading, 64 px (36 px on phones), weight 600; headings inside cards keep their card size.
+- Display only: no database or server change, and no legal wording changed. The draft notice on the privacy and terms pages moved, word for word, into the announcement bar. The Contact support form no longer runs off a phone screen.
 - Checked with made-up accounts on a local copy, not yet on staging.

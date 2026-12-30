@@ -7,7 +7,11 @@ import VerifyFines from "./fines.verify";
 
 function render(
   view: IdentityView,
-  extra: { firstName?: string | null; problem?: string } = {},
+  extra: {
+    firstName?: string | null;
+    problem?: string;
+    sessionUrl?: string;
+  } = {},
 ): string {
   const Page = VerifyFines as unknown as (p: {
     loaderData: unknown;
@@ -22,6 +26,7 @@ function render(
             csrf: "t",
             view,
             firstName: extra.firstName ?? null,
+            sessionUrl: extra.sessionUrl ?? null,
           }}
           actionData={extra.problem ? { problem: extra.problem } : undefined}
         />
@@ -53,6 +58,25 @@ describe("/fines/verify", () => {
     expect(html).toContain("Checking…");
     expect(html).toContain("Thanks, Thandi.");
     expect(html).toContain("This page updates by itself");
+  });
+
+  it("checking with an open session: shows Didit in a frame and names it", () => {
+    const html = render(
+      { kind: "checking" },
+      { sessionUrl: "https://verify.didit.me/session/abc" },
+    );
+    expect(html).toContain("<iframe");
+    expect(html).toContain("Didit, our verification partner, runs this check.");
+    expect(html).not.toContain("Checking…");
+  });
+
+  it("a decided check never shows the frame", () => {
+    expect(
+      render(
+        { kind: "approved" },
+        { sessionUrl: "https://verify.didit.me/session/abc" },
+      ),
+    ).not.toContain("<iframe");
   });
 
   it("approved: says so and links to the fines", () => {
