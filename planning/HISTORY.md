@@ -398,3 +398,10 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 - Main `bd14cef` (PR #217) deployed directly to `carworx-web-staging` at 00:29 SAST. Worker version `ef39ea1f-2f4f-4f7e-b794-cc18e0a0d762`; previous `a8a9812f-a2d6-41d8-99eb-7fe66a366f5b`. No migration. 71 new asset files, uploaded through a temporary R2 folder that was removed.
 - Checked: `/healthz` 200; production still answers 200; the synthetic owner account sees its enquiry in My enquiries and its conversation; another account gets 404 and a signed-out visitor the sign-in page; no sideways scroll at 390 or 1100 px.
 - Not tested there: sending through the new form, because its human check needs a person.
+
+## 2026-12-31 — Claude, enquiry flow step 4 on staging
+
+- Main `38ee916` (PR #218). Migration `enquiry_mail` applied to staging first (hosted name `enquiry_mail`), then the site was deployed at about 00:49 SAST. Worker version `75ec2056-0239-4825-bbaf-5d727463302e`; previous `ef39ea1f-2f4f-4f7e-b794-cc18e0a0d762`. 4 new asset files, uploaded through a temporary R2 folder that was removed.
+- The five mail functions and their grants on staging match the tested local copy.
+- Checked: `/healthz` and production 200; customer pages as before; a synthetic business reply made one waiting row, and the mail job dropped it within 20 seconds because `example.test` is not an approved recipient. Nothing was sent.
+- Not tested: a real email to an approved address.
