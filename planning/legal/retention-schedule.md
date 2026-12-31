@@ -33,7 +33,7 @@
 | Mobile number (optional) | 2 | Contact | The person, admin | While on the profile; the person can clear it at any time; **deleted with the account** | s14(1). Built in PR 6 |
 | Customer addresses and access notes | 3 | Fulfilment | Customer, assigned staff (7 days), admin (audited) | Job completion → **90 days**, longer only while a dispute is open | s14(1): needed only to do the job and handle early complaints; the booking keeps the suburb for proof. **Confirm before Phase 3** |
 | Mobile base location and radius | 2 | Matching | Provider owner, admin | Listing removal → **30 days** (PLAN) | s14(1) |
-| Enquiries, demand requests | 2 | Service, recruitment | Parties, admin | Last activity → **12 months** (PLAN) | s14(1)(b): one year shows seasonal demand |
+| Enquiries, demand requests | 2 | Service, recruitment | Parties, admin | Enquiry: sent → **12 months**, replies included (as built, D-103). Demand request: last activity → **12 months** (PLAN) | s14(1)(b): one year shows seasonal demand |
 | Verification evidence (raw) | 2 | Trust labels | Admin | Decision → **raw evidence deleted ≤ 30 days** (PLAN) | s10 (minimality), s14(1) |
 | Verification method record (who checked what, how, when) | 2 | Proof of a label | Admin | Label removed → **3 years** NEW | s14(3) (decision record), s14(1)(b) |
 | Claims and transfer-of-control records | 2 | Prevent hijacks | Admin | Decision → **3 years** NEW | s14(3), CPA s116(1) |
@@ -49,7 +49,7 @@
 | Integration events (raw) | 3 | Reconciliation | System, admin | Reconciled → **90 days** (PLAN) | s14(1) |
 | Reviews | 3 | Trust | Public (text), admin | While the listing is live; on account closure the author's name is removed and the text kept **de-identified** | s14(4) de-identify; confirm before Phase 3 |
 | Business reviews | K5 (proposed) | Customer feedback | Public when visible; subject and AAL2 platform admin can read hidden reviews | Keep review text for the life of the listing. On final account closure, replace the author label with Former customer and clear the account link. | D-099, K5; owner approval pending |
-| Didit identity outcome | K2 (proposed) | Verify access to fines | Subject, AAL2 review admin | While the account is active, delete at final closure. Hosted biometric evidence stays in Didit and uses the shortest supported retention setting, pending owner approval and verification. | D-099, K4 erasure hook |
+| Didit identity outcome | K2 (proposed) | Verify access to fines | Subject, AAL2 review admin | While the account is active, delete at final closure. Hosted biometric evidence stays in Didit and uses the shortest supported retention setting, pending owner approval and verification. Didit's shortest is 1 month. Deleting the check leaves Didit's user profile; that gap is README OQ-L11. | D-099, K4 erasure hook |
 | Fines payment records | K3 (proposed) | Receipts and reconciliation | Subject, AAL2 platform admin | Keep five years under D-096. Final account erasure removes the user link and keeps the payment record. Financial holds take precedence. | D-099, K3; owner approval pending |
 | Financial records | G-LIVEPAY | Tax and accounting | Admin | Return submitted → **at least 5 years**, plus while any audit, objection or appeal is open | TAA s29(3)(a). **None exist in Phase 2.** Accountant review (D-047). OQ-R2 |
 | Backups | 2 | Recovery | Owner | **7 daily + 4 weekly sets (about 5 weeks)**, then overwritten | s14(4)–(5); deleted data leaves backups within 5 weeks. [backup-and-pause.md](../runbooks/backup-and-pause.md) |
