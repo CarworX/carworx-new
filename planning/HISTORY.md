@@ -521,3 +521,15 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 - A signed-in customer can save businesses and remove them, also when a business is no longer listed. Nobody can see another person's list.
 - A business can change a live listing. New text stays unpublished until an admin approves it; services, place and reach change at once.
 - Merged to main as 67d4200. Not on staging yet: its two migrations (071000, 072000) are in the SQL file the owner runs.
+
+## 31 December 2026 — sign-in recovery and two-step rules (C4, PR 240)
+
+- Backup codes (D-108), an admin reset of a person's two-step, and a team rule that requires two-step sign-in. The email code is built and stays off until its staging login, Hyperdrive and pepper secret are approved.
+- Merged to main as c965ccf. Not on staging yet: migration 100000 goes in with the bookings SQL file.
+- Open for launch: a person's own authenticator app is not asked for at sign-in, only on admin and team pages.
+
+## 31 December 2026 — launch settings and pages (D1)
+
+- Production has its settings written in `wrangler.jsonc`, with mail switched off and a placeholder database connection. Nothing was created or deployed.
+- Search engine files (indexable only in production), icons, a web manifest, a plain error page, and error logs without request details.
+- Not built: mail for production. The mail code runs on staging only.

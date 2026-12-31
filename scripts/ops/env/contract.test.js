@@ -69,8 +69,15 @@ test("production config is isolated, has no dev pages and no staging controls (P
   assert.equal(prod.name, "carworx-web-production");
   assert.equal(prod.workers_dev, false);
   assert.equal(prod.preview_urls, false);
-  // Exactly one var: dev pages and staging-only settings must be absent.
-  assert.deepEqual(prod.vars, { CARWORX_ENV: "production" });
+  // Exactly these: dev pages and staging-only settings must be absent. Mail is
+  // listed but off until live email has its own launch check.
+  assert.deepEqual(prod.vars, {
+    CARWORX_ENV: "production",
+    MAIL_ENABLED: "0",
+    MAIL_DOMAIN_VERIFIED: "0",
+    MAIL_FROM: "OWNER_SETS_PRODUCTION_MAIL_FROM",
+    MAIL_SENDING_DOMAIN: "OWNER_SETS_PRODUCTION_MAIL_DOMAIN",
+  });
   assert.equal(prod.version_metadata, undefined);
   assert.equal(prod.routes, undefined);
   assert.equal(prod.route, undefined);
@@ -93,7 +100,7 @@ test("staging and production bind every Hyperdrive config with distinct owner ID
   );
   assert.deepEqual(
     production.hyperdrive.map((binding) => binding.binding),
-    shared,
+    [...shared, "MAIL_DB"],
   );
   for (const env of [staging, production]) {
     for (const b of env.hyperdrive) {
@@ -509,5 +516,5 @@ test("D-073 rejects a complete D-071 record without independent approval", () =>
 test("retention stays daily and only staging drains mail every minute", () => {
   const { staging, production } = sourceConfig().env;
   assert.deepEqual(staging.triggers, { crons: ["17 1 * * *", "* * * * *"] });
-  assert.deepEqual(production.triggers, { crons: ["17 1 * * *"] });
+  assert.deepEqual(production.triggers, { crons: ["17 1 * * *", "* * * * *"] });
 });

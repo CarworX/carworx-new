@@ -48,6 +48,8 @@ export default [
   route("notify-me", "routes/demand.tsx"),
   route("support", "routes/support.tsx"),
   // G-PROD E1 and E2: rendered from planning/legal/ (drafts until approved).
+  route("robots.txt", "routes/robots.ts"),
+  route("sitemap.xml", "routes/sitemap.ts"),
   route("privacy", "routes/privacy.tsx"),
   route("terms", "routes/terms.tsx"),
   // Review tool: guarded by routes/_dev.guard.ts (404 outside local/staging).

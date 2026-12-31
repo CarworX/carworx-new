@@ -1,7 +1,15 @@
 import { isbot } from "isbot";
 import { renderToReadableStream } from "react-dom/server";
-import type { EntryContext } from "react-router";
+import type { EntryContext, HandleErrorFunction } from "react-router";
 import { ServerRouter } from "react-router";
+
+import { logError } from "./server/security/log-error";
+
+// React Router catches loader, action and render errors itself, and would log
+// them whole.
+export const handleError: HandleErrorFunction = (error, { request }) => {
+  if (!request.signal.aborted) logError(error);
+};
 
 export default async function handleRequest(
   request: Request,
@@ -20,7 +28,7 @@ export default async function handleRequest(
         status = 500;
         // Errors before the shell renders reject and are logged by React Router.
         if (shellRendered) {
-          console.error(error);
+          logError(error);
         }
       },
     },

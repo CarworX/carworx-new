@@ -59,6 +59,10 @@ export function Layout({ children }: { children: ReactNode }) {
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <link rel="icon" href="/favicon.ico" sizes="48x48" />
+        <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+        <link rel="apple-touch-icon" href="/apple-touch-icon-180.png" />
+        <link rel="manifest" href="/site.webmanifest" />
         <Meta />
         <Links />
       </head>
@@ -109,6 +113,10 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
       <div>
         <h1 className="cx-h1">Something went wrong</h1>
         <p className="type-body text-muted mt-2">{details}</p>
+        <p className="type-body mt-4">
+          Try again in a moment. If it keeps happening,{" "}
+          <a href="/support">contact support</a> or <a href="/">go home</a>.
+        </p>
       </div>
     </main>
   );
