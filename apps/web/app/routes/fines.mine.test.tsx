@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { createRoutesStub } from "react-router";
 import { describe, expect, it } from "vitest";
 
-import type { FinesView, PaymentView } from "../fines/fine-view";
+import type { FinesView } from "../fines/fine-view";
 import { testFine } from "../fines/test-fine";
 import MyFines from "./fines.mine";
 
@@ -10,7 +10,6 @@ type Loader = {
   csrf: string;
   view: FinesView;
   checkedAt: string | null;
-  payment: { id: string; amount: string; view: PaymentView } | null;
 };
 
 const payableRow = testFine({});
@@ -30,7 +29,6 @@ function render(loaderData: Partial<Loader> & Pick<Loader, "view">): string {
   const full: Loader = {
     csrf: "t",
     checkedAt: "2026-11-25T06:15:00Z",
-    payment: null,
     ...loaderData,
   };
   const Stub = createRoutesStub([
@@ -112,7 +110,7 @@ describe("/fines/mine", () => {
     });
     expect(html).toContain("Nothing left to pay.");
     expect(html).toContain("Already paid here");
-    expect(html).toContain("payment=pay-1");
+    expect(html).toContain("/fines/mine/payments/pay-1");
     expect(html).toContain("Waiting for the issuer");
     expect(html).not.toContain('type="checkbox"');
     // Today's price may differ from what was paid, so no amount shows here.
@@ -133,6 +131,8 @@ describe("/fines/mine", () => {
       },
     });
     expect(html).toContain("1 fine, but it can&#x27;t be paid online.");
+    // a6-9 has no totals: there is nothing to pay here.
+    expect(html).not.toContain("To settle");
     expect(html).not.toContain("secure checkout");
   });
 
@@ -140,32 +140,6 @@ describe("/fines/mine", () => {
     const html = render({ view: { kind: "unavailable" }, checkedAt: null });
     expect(html).toContain("We can&#x27;t reach the fines records right now.");
     expect(html).not.toContain("No fines on your ID.");
-  });
-
-  it("a payment waiting for the issuer is not shown as paid", () => {
-    const html = render({
-      view: { kind: "none" },
-      payment: {
-        id: "de3c1000-0000-4000-8000-000000000009",
-        amount: "R 450,00",
-        view: { kind: "awaiting" },
-      },
-    });
-    expect(html).toContain("Waiting for the issuer.");
-    expect(html).not.toContain("Receipt");
-  });
-
-  it("a confirmed payment shows its receipt", () => {
-    const html = render({
-      view: { kind: "none" },
-      payment: {
-        id: "de3c1000-0000-4000-8000-000000000009",
-        amount: "R 450,00",
-        view: { kind: "paid", receipt: "CXF-ABC12345" },
-      },
-    });
-    expect(html).toContain("Payment confirmed by the issuer.");
-    expect(html).toContain("CXF-ABC12345");
   });
 
   it("uses no fictional, demo, mock, sandbox or pilot wording on the page", () => {

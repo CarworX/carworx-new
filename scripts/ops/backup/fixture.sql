@@ -92,9 +92,10 @@ insert into private.fines_mail(user_id, event, subject_id, pending)
   values ('5eed0000-0000-4000-8000-000000000001', 'id_approved', 'b1900000-0000-4000-8000-000000000001', false);
 
 -- K3: one unpaid synthetic checkout to verify export and restore.
-insert into public.fines_payments(id,user_id,notice_ids,cents,provider_ref)
+insert into public.fines_payments(id,user_id,notice_ids,cents,provider_ref,lines)
   values ('b2000000-0000-4000-8000-000000000001','5eed0000-0000-4000-8000-000000000001',
-    array['GP-2026-118452'],45000,'sandbox:b2000000-0000-4000-8000-000000000001');
+    array['GP-2026-118452'],45000,'sandbox:b2000000-0000-4000-8000-000000000001',
+    '[{"id":"GP-2026-118452","issuer":"Sample Metro","offence":"Sample","cents":45000}]');
 
 -- K5: synthetic review, business reply and report for recovery coverage.
 insert into public.reviews(id,listing_public_id,organisation_id,author_id,author_display,rating,body)
@@ -140,3 +141,25 @@ insert into public.saved_listings(user_id, listing_public_id) values
   ('5eed0000-0000-4000-8000-000000000003','ca7c1000-0000-4000-8000-000000000001');
 insert into public.listing_edits(listing_public_id, organisation_id, display_name, description) values
   ('ca7c1000-0000-4000-8000-000000000001','5eed0000-0000-4000-8000-0000000000a1','Synthetic Wash Edited','Synthetic new description');
+-- Payments (B2): one synthetic row per money table.
+insert into private.payment_accounts(organisation_id,subaccount) values('5eed0000-0000-4000-8000-0000000000a1','ACCT_BK1synthetic');
+insert into private.payment_attempts(id,hold_id,booking_id,customer_id,organisation_id,amount_minor,subaccount,hold_expires_at,state,provider_id,reference)
+values('bac30000-0000-4000-8000-000000000001','bac30000-0000-4000-8000-000000000002','bac30000-0000-4000-8000-000000000003',
+'5eed0000-0000-4000-8000-000000000001','5eed0000-0000-4000-8000-0000000000a1',10000,'ACCT_BK1synthetic',now()+interval '1 hour','paid','9900000001','cx_bac30000000040008000000000000001');
+insert into private.payment_inbox(event_key,reference,kind,provider_id,amount_minor,currency,status,state,applied_at)
+values(repeat('b',64),'cx_bac30000000040008000000000000001','charge.success','9900000001',10000,'ZAR','success','applied',now());
+insert into private.payment_effects(attempt_id,provider_id,event_key)
+values('bac30000-0000-4000-8000-000000000001','9900000001',repeat('b',64));
+insert into private.payment_event(booking_id,kind) values('bac30000-0000-4000-8000-000000000003','paid');
+insert into private.payment_cases(attempt_id,kind) values('bac30000-0000-4000-8000-000000000001','settlement_mismatch');
+insert into private.payment_refunds(id,attempt_id,amount_minor,reason,actor,state,provider_id)
+values('bac30000-0000-4000-8000-000000000004','bac30000-0000-4000-8000-000000000001',1000,'Synthetic BK-1 refund','bk1/refund','processed','9900000002');
+insert into private.payment_disputes(provider_id,attempt_id,amount_minor,state)
+values('9900000003','bac30000-0000-4000-8000-000000000001',9000,'open');
+-- The settlements cursor is created on first use, not by a migration;
+-- give BK-1 non-default progress so the restore proves it survives.
+insert into private.payment_reconcile_cursor(job,page,checked_at) values('settlements',3,'2026-11-13T12:00:00Z') on conflict(job) do nothing;
+insert into private.payment_settlements(provider_id,gross_minor,fees_minor,net_minor,state)
+values('9900000004',10000,300,9700,'matched');
+insert into private.payment_settlement_lines(settlement_id,provider_id,reference,amount_minor,fees_minor,subaccount)
+values('9900000004','9900000001','cx_bac30000000040008000000000000001',10000,300,'ACCT_BK1synthetic');

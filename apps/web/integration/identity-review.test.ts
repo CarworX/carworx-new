@@ -138,7 +138,7 @@ describe("an ID check that needs a second look", () => {
     // The admin sees who, why and which document, but no photo or full number.
     const list = await read(admin, LIST);
     expect(list).toContain(user.email);
-    expect(list).toContain("Low face match similarity");
+    expect(list).toContain("The selfie may not match the ID photo");
     expect(asked).toContain(id);
     const page = await read(admin, `${LIST}/${id}`);
     expect(page).toContain("71%");

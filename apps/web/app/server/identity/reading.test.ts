@@ -57,8 +57,8 @@ describe("what an admin sees of a Didit check", () => {
       "Document readable: Check",
     ]);
     expect(reading.warnings).toEqual([
-      "First name and/or last name not detected",
-      "Low face match similarity",
+      "The name couldn't be read",
+      "The selfie may not match the ID photo",
     ]);
     expect(reading.document).toBe("ID card or book");
     expect(reading.nameOnDocument).toBe("Pat Synthetic");
@@ -74,6 +74,36 @@ describe("what an admin sees of a Didit check", () => {
       "1990-01-01",
     ])
       expect(text).not.toContain(secret);
+  });
+
+  it("drops free text that could carry a number, a date or a link", () => {
+    const reading = parseReading({
+      session_id: SESSION,
+      id_verifications: [
+        {
+          status: "Declined",
+          document_type: "9001010009081",
+          full_name: "Pat 9001010009081",
+          warnings: [
+            {
+              risk: "SOMETHING_NEW",
+              log_type: "error",
+              short_description:
+                "9001010009081 born 1990-01-01 https://photos.example.test/a.jpg",
+            },
+          ],
+        },
+      ],
+    });
+    expect(JSON.stringify(reading)).not.toMatch(/9001|1990|photos/);
+    expect(reading.warnings).toEqual([
+      "Another warning: open Didit's console to read it",
+    ]);
+    expect(reading.nameOnDocument).toBeNull();
+    expect(
+      parseReading({ id_verifications: [{ full_name: "Zoë O'Neill-Dlamini" }] })
+        .nameOnDocument,
+    ).toBe("Zoë O'Neill-Dlamini");
   });
 
   it("copes with a simulated check that has no results", () => {

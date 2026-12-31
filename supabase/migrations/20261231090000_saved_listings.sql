@@ -35,12 +35,8 @@ create trigger saved_listings_limit before insert on public.saved_listings
   for each row execute function private.limit_saved_listings();
 
 -- "Download my data" gains the list; the rest is unchanged.
-CREATE OR REPLACE FUNCTION private.personal_data(p_uid uuid)
- RETURNS jsonb
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO ''
-AS $function$
+create or replace function private.personal_data(p_uid uuid) returns jsonb
+language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
     'format', 'carworx-personal-data-v1',
     'generated_at', now(),
@@ -85,12 +81,16 @@ AS $function$
          or (c.user_id is null and c.subject_email = (select pg_catalog.lower(u.email) from auth.users u where u.id = p_uid))
          or c.id in (select e.consent_id from public.enquiries e where e.sender_user_id = p_uid)), '[]'::jsonb),
     'identity_checks', coalesce((select jsonb_agg(jsonb_build_object(
-        'status', i.status, 'id_last4', i.id_last4, 'decided_at', i.decided_at)
+        'status', i.status, 'id_last4', i.id_last4, 'decided_at', i.decided_at,
+        'reason', i.decline_reason,
+        -- What the person was told. An approval's note is internal.
+        'note', case when i.status = 'declined' and i.decided_by = 'admin' then i.admin_reason end)
         order by i.created_at, i.id)
       from private.identity_checks i where i.user_id = p_uid), '[]'::jsonb),
     'fines_payments', coalesce((select jsonb_agg(jsonb_build_object(
         'notice_ids', f.notice_ids, 'cents', f.cents, 'status', f.status,
-        'receipt_number', f.receipt_number, 'created_at', f.created_at, 'settled_at', f.settled_at)
+        'receipt_number', f.receipt_number, 'created_at', f.created_at, 'settled_at', f.settled_at,
+        'paid_at', f.paid_at, 'fines', f.lines)
         order by f.created_at, f.id)
       from public.fines_payments f where f.user_id = p_uid), '[]'::jsonb),
     'reviews', coalesce((select jsonb_agg(jsonb_build_object(
@@ -134,4 +134,4 @@ AS $function$
       from public.audit_log a left join public.organisations o on o.id = a.organisation_id
       where a.target_table = 'memberships' and a.details->>'user_id' = p_uid::text), '[]'::jsonb)
   );
-$function$;
+$$;
