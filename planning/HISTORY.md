@@ -596,3 +596,12 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 
 - Not on staging yet. Migration 20261231150000 goes on staging before or with the Worker: until then the app still asks for the code, but the API does not refuse a password-only session, and an emailed code would not count.
 - Way back if the check ever stops API requests: `alter role authenticator reset pgrst.db_pre_request; notify pgrst, 'reload config';`
+
+## 2026-12-31 — Claude, staging update to main `9ecb8c1`
+
+- 18:46 SAST: Worker `carworx-web-staging` is version 50 (`34ab8ed8-0a00-4de3-96ab-83886ff0a3df`). Rollback: version 49 (`f73adac0-7d94-4c85-a454-07d211d78f81`, main `6b0c760`); code only, never the database.
+- Direct update from the cloud. No static files were missing, so nothing went through R2. The migration step was skipped on the owner's word that the database was already up to date.
+- **Passed:** `/healthz`, `carworx.app` still 200, home, search, business page, enquiry form, two service pages, notify me, support, privacy, terms, robots and the 404 page. Signed out, the account, booking, payment, receipt, business, admin and two-step pages send you to sign in, and three made-up POSTs were refused. Home, search, business and sign-in fit computer and phone widths.
+- **Found:** Google sign-in button on staging logs "origin is not allowed for the given client ID" (not compared with the previous version). The Cloudflare analytics script is blocked by the page's content security policy.
+- **Not tested:** anything signed in, including sign-in, the authenticator code, booking, paying and emails.
+
