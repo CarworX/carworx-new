@@ -149,7 +149,7 @@ describe("/services/:category in the preview's search markup", () => {
     const h = render({
       place,
       filters: { type: null, comes_to_you: null, open: "1", radius: null },
-      items: [listing],
+      items: [{ ...listing, distance_km: 2.4 }],
     });
     expect(h).toContain("Rosebank");
     expect(h).toContain("1 business · nearest first");
@@ -160,6 +160,18 @@ describe("/services/:category in the preview's search markup", () => {
     expect(h).toMatch(
       /href="[^"]*near=Rosebank" aria-current="true">Open now</,
     );
+  });
+
+  it("near a place: only says nearest first when something has a distance", () => {
+    const place = { lat: "-26.15", lng: "28.04", near: "Rosebank" };
+    expect(render({ place, items: [listing] })).not.toContain("nearest first");
+    const none = render({
+      place,
+      filters: { type: null, comes_to_you: null, open: "1", radius: null },
+      more: "/services/wash-and-detailing?fixed_cursor=x",
+    });
+    expect(none).toContain("None of these are open right now.");
+    expect(none).not.toContain("0+ businesses");
   });
 
   it("near a place with nothing: offers a wider area and another place", () => {

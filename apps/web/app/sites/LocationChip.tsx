@@ -1,4 +1,4 @@
-import "./location-chip.css";
+import "./listing-card.css";
 import { placeName, type Place } from "../catalogue/place";
 import { LocationPicker } from "./LocationPicker";
 import { UseMyLocation } from "./UseMyLocation";

@@ -48,7 +48,11 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
   const radius = query.get("radius") === WIDEST ? WIDEST : "25";
   const now = new Date();
   const headers = new Headers({
-    "Cache-Control": place ? "private, no-store" : "public, max-age=60",
+    // Even a place we can't use says where somebody is.
+    "Cache-Control":
+      place || query.has("lat") || query.has("lng") || query.has("near")
+        ? "private, no-store"
+        : "public, max-age=60",
   });
   const filters = {
     type: type?.slug ?? null,
@@ -228,11 +232,11 @@ export default function CategoryPage({ loaderData }: Route.ComponentProps) {
         {chip("Open now", filters.open !== null, {
           open: filters.open ? null : "1",
         })}
-        {problem ? null : (
+        {problem || (items.length === 0 && more) ? null : (
           <span className="count" role="status">
             {items.length === 0 && place && !filters.open
               ? `0 businesses within ${radius} km`
-              : `${count}${place && !filters.comes_to_you ? " · nearest first" : ""}`}
+              : `${count}${items.some((i) => "distance_km" in i && i.distance_km !== undefined) ? " · nearest first" : ""}`}
           </span>
         )}
       </nav>
