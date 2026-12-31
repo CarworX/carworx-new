@@ -429,3 +429,10 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 - The page sends back the amount it showed. The server works out the price itself and only compares; if they differ (a discount ended while the page was open), it stops before making a payment and says so. The browser's amount is never charged.
 - The staging sample gained a third made-up fine, R600 with a R300 discount until the end of 2027, so the discount can be checked there. No migration.
 - **Before real payments:** `private.start_fines_payment` hands back an existing unfinished checkout for the same fines at its original amount, even if the price has changed since. The payment page shows that original amount. Decide with the payment partner when an unfinished checkout should expire; it needs a migration.
+
+## 2026-12-31 — Claude, design system matches the clean headings (D-104)
+
+- Updated the live CarworX design system from `1798654949-95c9` to `1798675744-1d48`: new *PageHeading* and *AnnouncementBar* pieces, *CategoryHero* without a trail and in the page heading style, and the brand book's type and page-top rules.
+- *Breadcrumbs* is marked "No longer used" and kept, because the approved 2026-11 mockups still show it. Nothing was deleted, sharing and tokens are unchanged, and the mockups were not touched.
+- The repo copy of the changed files now equals the live ones. That also brings in two parts the repo copy lacked: the Emails section of the brand book and the fines, receipt and breadcrumb styles from 30 December.
+- Pieces changed were rendered at 1080 and 390 px: one heading style (54 and 36 px, weight 600), nothing off the side.
