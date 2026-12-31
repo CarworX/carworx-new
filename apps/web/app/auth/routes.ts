@@ -26,6 +26,10 @@ export const authRoutes: RouteConfigEntry[] = [
   route("account/enquiries", "routes/account.enquiries.tsx"),
   route("account/enquiries/:id", "routes/account.enquiries.$id.tsx"),
   route("account/enquiries/:id/sent", "routes/account.enquiries.$id.sent.tsx"),
+  // B4: my bookings and quotes. 404 on the live site for now.
+  route("account/bookings", "routes/account.bookings.tsx"),
+  route("account/bookings/:id", "routes/account.bookings.$id.tsx"),
+  route("account/quotes/:id", "routes/account.quotes.$id.tsx"),
   route("account/:tab", "routes/account.$tab.tsx"),
   route("my-business/organisation/:orgId", "auth/routes/org.tsx"),
   route("admin", "auth/routes/admin.tsx"),
@@ -36,6 +40,12 @@ export const authRoutes: RouteConfigEntry[] = [
   // D-103: customers' enquiries, by whose turn it is, and one conversation.
   route("my-business/enquiries", "routes/provider.enquiries.tsx"),
   route("my-business/enquiries/:id", "routes/provider.enquiries.$id.tsx"),
+  // B3: bookings and quotes for the business. 404 on the live site for now.
+  route("my-business/bookings", "routes/provider.bookings.tsx"),
+  route("my-business/bookings/setup", "routes/provider.bookings.setup.tsx"),
+  route("my-business/bookings/:id", "routes/provider.bookings.$id.tsx"),
+  route("my-business/quotes/:id", "routes/provider.quotes.$id.tsx"),
+  route("my-business/jobs", "routes/provider.jobs.tsx"),
   route("list-your-business/:step", "routes/provider.get-listed.$step.tsx"),
   route(
     "my-business/setup/:task/:step",

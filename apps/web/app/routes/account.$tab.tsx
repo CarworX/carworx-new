@@ -275,17 +275,23 @@ export async function action({ request, params, context }: Route.ActionArgs) {
             "You're the only owner of a business. Hand it to someone on your team, or close the business, first.",
             409,
           )
-        : why === "admin_account"
-          ? reply(false, "Admin accounts are removed by another admin.", 403)
-          : why === "already_closing"
-            ? reply(false, "Your account is already closing.", 409)
-            : why === "reconfirm_required"
-              ? reply(false, "Please confirm it's you again.", 403)
-              : reply(
-                  false,
-                  "We couldn't close your account. Please try again.",
-                  503,
-                );
+        : why === "bookings_open"
+          ? reply(
+              false,
+              "You have a paid booking coming up, or one you're paying for. Finish or cancel it under My bookings, then close your account.",
+              409,
+            )
+          : why === "admin_account"
+            ? reply(false, "Admin accounts are removed by another admin.", 403)
+            : why === "already_closing"
+              ? reply(false, "Your account is already closing.", 409)
+              : why === "reconfirm_required"
+                ? reply(false, "Please confirm it's you again.", 403)
+                : reply(
+                    false,
+                    "We couldn't close your account. Please try again.",
+                    503,
+                  );
     }
     const until = typeof closed.data === "string" ? closed.data : "";
     // Disabled at once: every session on every device ends now.

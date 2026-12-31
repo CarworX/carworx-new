@@ -1,6 +1,6 @@
 import { ButtonLink, QuietLink } from "../Button";
 import { NavBar, type AccountInfo } from "../NavBar";
-import { useFinesOpen, useSiteViewer } from "./useSiteViewer";
+import { useBookingsOpen, useFinesOpen, useSiteViewer } from "./useSiteViewer";
 
 /**
  * The site header on every public page and the auth pages (redesign A1,
@@ -48,6 +48,7 @@ function SignedOutSheet() {
 export function SiteHeader() {
   const { viewer, csrf } = useSiteViewer();
   const finesOpen = useFinesOpen();
+  const bookingsOpen = useBookingsOpen();
   const nav = SITE_NAV.filter((l) => finesOpen || l.href !== "/#fines");
   if (viewer === null) {
     return (
@@ -67,6 +68,9 @@ export function SiteHeader() {
     csrf,
     links: [
       { href: "/account/enquiries", label: "My enquiries" },
+      ...(bookingsOpen
+        ? [{ href: "/account/bookings", label: "My bookings" }]
+        : []),
       ...(finesOpen ? [{ href: "/fines/mine", label: "My fines" }] : []),
       { href: "/account", label: "Account" },
       { href: "/my-business", label: "My business" },

@@ -26,6 +26,7 @@ import {
   listingByAddress,
 } from "../server/catalogue/public";
 import { siteKeyFor, type FormsEnv } from "../server/forms/submit";
+import { bookingsOpen } from "../server/bookings/open";
 import { UUID } from "../server/providers/forms";
 import coverCss from "../sites/cover.css?url";
 import { SITES_LINKS, SitesShell } from "../sites/SitesShell";
@@ -59,6 +60,19 @@ async function hoursFor(env: HoursEnv, id: string): Promise<HoursRow[] | null> {
   }
 }
 
+/** Can this business be booked online? Any trouble finding out means no. */
+async function bookableFor(env: HoursEnv, id: string): Promise<boolean> {
+  const connection = env.CATALOGUE_DB?.connectionString;
+  if (typeof connection !== "string" || !connection || !UUID.test(id))
+    return false;
+  try {
+    const { readBookable } = await import("../server/catalogue/hours");
+    return await readBookable(connection, id);
+  } catch {
+    return false;
+  }
+}
+
 export async function loader({ request, params, context }: Route.LoaderArgs) {
   const config = context.security.config;
   if (!config) unavailable();
@@ -75,6 +89,9 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   }
   toRealAddress(request, context, params.name, listing);
   const hours = hoursFor(context.cloudflare.env, listing.public_id);
+  const bookable = bookingsOpen(config)
+    ? bookableFor(context.cloudflare.env, listing.public_id)
+    : false;
   // The page carries a CSRF token in its review forms, so it is never cached,
   // and the open-now line is worked out fresh, in South African time.
   const now = new Date();
@@ -111,6 +128,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
       },
       listing,
       hours: opening,
+      bookable: await bookable,
       today: localClock(now).day,
       status: openStatus(opening ?? [], now),
       csrf: context.security.csrfToken,
@@ -165,7 +183,7 @@ export default function ListingPage({ loaderData }: Route.ComponentProps) {
   const now = statusText(status);
   const rating = reviewRatingText(listing);
   // Without a site key the enquiry form isn't offered, so nothing invites it.
-  const { canMessage } = loaderData;
+  const { canMessage, bookable } = loaderData;
   return (
     <SitesShell>
       <RecordView
@@ -333,7 +351,9 @@ export default function ListingPage({ loaderData }: Route.ComponentProps) {
               {canMessage
                 ? "Send an enquiry from your free account. The business replies in My enquiries. "
                 : null}
-              Nothing is booked or paid through CarworX.
+              {bookable
+                ? "To book a time, you pay only after the business accepts."
+                : "Nothing is booked or paid through CarworX."}
             </p>
           </article>
           {reviews === null ? (
@@ -357,6 +377,11 @@ export default function ListingPage({ loaderData }: Route.ComponentProps) {
         <aside className="card" id="enquiry" aria-labelledby="enquiry-h">
           <span className="eyebrow">Free to ask</span>
           <h2 id="enquiry-h">Ask {listing.display_name} for a price</h2>
+          {bookable ? (
+            <a className="btn" href={`${businessHref(listing)}/book`}>
+              Book a time →
+            </a>
+          ) : null}
           {canMessage ? (
             <>
               <p className="muted">

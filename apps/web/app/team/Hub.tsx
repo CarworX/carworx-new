@@ -13,6 +13,7 @@ export function SetupHub({
   configuredHours,
   hasTeam,
   hasCover = false,
+  bookings = false,
 }: {
   org: string;
   name: string;
@@ -24,6 +25,8 @@ export function SetupHub({
   hasTeam: boolean;
   /** A listing of this business has a cover photo (D-098). */
   hasCover?: boolean;
+  /** Bookings are open here (not yet on the live site). */
+  bookings?: boolean;
 }) {
   if (role === "staff")
     return (
@@ -35,9 +38,20 @@ export function SetupHub({
         <div className="cx-setup-tasks">
           <section className="cx-setup-card">
             <h4 className="type-heading">Your requests</h4>
-            <StatusNote title="Bookings are coming later">
-              Requests assigned to you will appear here when bookings open.
-            </StatusNote>
+            {bookings ? (
+              <>
+                <p className="type-body">
+                  Jobs a manager gives you are on your list.
+                </p>
+                <div>
+                  <ButtonLink href="/my-business/jobs">Your jobs</ButtonLink>
+                </div>
+              </>
+            ) : (
+              <StatusNote title="Bookings are coming later">
+                Requests assigned to you will appear here when bookings open.
+              </StatusNote>
+            )}
           </section>
           <section className="cx-setup-card">
             <h4 className="type-heading">Your work and availability</h4>

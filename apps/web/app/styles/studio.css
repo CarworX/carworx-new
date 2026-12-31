@@ -367,6 +367,37 @@
     width: 14px;
     height: 14px;
   }
+  /* A short list of choices that are links (book: service, place). */
+  .cx-booklist {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .cx-booklist a {
+    display: grid;
+    gap: 2px;
+    height: 100%;
+    min-height: 44px;
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--control-edge);
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .cx-booklist small {
+    color: var(--muted);
+  }
+  .cx-booklist a[aria-current] {
+    box-shadow: inset 0 0 0 2px var(--ink);
+  }
+  @media (min-width: 640px) {
+    .cx-booklist.two {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
   .cx-slots {
     display: flex;
     flex-wrap: wrap;
@@ -374,6 +405,9 @@
     border: 0;
     margin: 0;
     padding: 0;
+  }
+  .cx-slots > legend {
+    margin-bottom: var(--space-2);
   }
   .cx-slot {
     position: relative;
@@ -1660,8 +1694,13 @@
   .cx-hours-times {
     grid-column: 1 / -1;
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
+  }
+  /* The longest option ("23:59 (midnight)") must not push the row wider. */
+  .cx-hours-times .cx-input {
+    width: 100%;
+    min-width: 0;
   }
   .cx-hours-row .error {
     grid-column: 1 / -1;

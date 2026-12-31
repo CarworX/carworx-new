@@ -495,3 +495,13 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 - **After review:** payment details follow the team's two-step rule and refuse an account that is closing; a refund is never sent while its payment has a dispute, because the bank may take the same money back (an admin decides, on the B5 money page).
 - Nothing calls Paystack yet; that is B5.
 - The refund job locks a payment before it looks for a dispute, so a refund can't go out while its dispute is still being recorded. A race test covers it, and fails with the earlier function.
+
+## 2026-12-31 — Claude, booking screens (plan steps B3 and B4)
+
+- **Business:** `/my-business/bookings` lists requests, today's and coming jobs and quotes; `/setup` holds prices, bays and teams, opening hours and travel charges. A booking page accepts, declines, moves, cancels, assigns staff and adds extra work; a quote page writes and sends versions. Staff see only their own jobs at `/my-business/jobs`.
+- **Customer:** `/business/<name>/book` (service, place, day, time), `/account/bookings`, one page per booking to move, cancel or approve extra work, and `/account/quotes/<id>` to approve or refuse. The cancel button always says beforehand what is refunded.
+- **Why both in one pull request:** they share the time picker and the same database functions, and neither is useful alone.
+- Migrations `20261231070000_booking_screens` and `20261231071000_customer_booking_screens`. New rules: a job at the customer's place needs a team that travels, and an account with open bookings can't be closed until they are finished or cancelled.
+- Shown locally and on staging only (`bookingsOpen`); production answers 404. "Pay" is a note until the test checkout (B5).
+- Merge only after the B1 and B2 migrations are on staging, because these pages call them.
+- Checked at 1280 and 390 pixels with made-up accounts: no sideways scrolling and no axe findings.

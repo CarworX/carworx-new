@@ -6,6 +6,7 @@ Updated 2026-11-13 (SAST) by Claude. **Launch order (D-093): the directory goes 
 
 ## Current work
 
+- **2026-12-31 11:10 (SAST), Claude:** the payment tables (PR #235, plan step B2) are merged as main `f5659cd`, not on staging yet. Order there: the B1 migrations (`055000` to `055700`), B2's (`061000` to `061300`), then the booking screens' (`070000`, `071000`), then the Worker. The booking screens (B3 and B4) are in review and merge only once B1 and B2 are on staging.
 - **2026-12-31 (SAST), Claude:** the bookings database (PR #230, plan step B1) is merged as main `20d715d` but not on staging yet: Supabase wants the owner to confirm the update first. A Worker built from this main needs those migrations for the last step of its daily clean-up, so apply them first. Migration `close_claim_functions` (PR #229) has been on staging since 05:43.
 - **2026-12-31 06:09 (SAST), Claude:** main `6b0c760` (PRs #231 and #232) is on staging (Worker version `f73adac0-7d94-4c85-a454-07d211d78f81`, rollback `a36ccc22-0faa-4152-aa26-72d4ff5d3735`), migration `decision_mail` applied first. Application and review decisions are emailed once; admins can find hidden and kept reviews; a fine can't be paid twice. The mail job handled a made-up decision; no real email has reached an inbox yet.
 - **2026-12-31 02:37 (SAST), Claude:** main `660df46` is on staging (Worker version `a36ccc22-0faa-4152-aa26-72d4ff5d3735`). Pages have readable, nested addresses and old ones forward (D-105); "claim a business" is removed (D-106). Still to test: a real Google sign-in there.
