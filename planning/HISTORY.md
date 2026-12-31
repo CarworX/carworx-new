@@ -462,3 +462,11 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 - Main `660df46` (PRs #225, #227 and #228) deployed directly to `carworx-web-staging` at about 02:37 SAST, after migration `listing_addresses`. Worker version `a36ccc22-0faa-4152-aa26-72d4ff5d3735`; previous `bbddb766-7ca3-4de6-871a-1b00ef77711e`.
 - Checked live, signed out and signed in with a made-up account: old addresses forward in one step, business pages open by name, no claim text, no page errors, `/healthz` and production 200. Not tested: a real Google sign-in from `/sign-in`.
 - Next: migration `close_claim_functions`, access only, no app change.
+
+## 2026-12-31 — Claude, bookings database on today's code (plan step B1)
+
+- The seven bookings migrations from `phase-3` (PR 102) are re-dated to `20261231055000` to `055600` with no other change; `20261231055700_bookings_on_current_main.sql` fits them to main. The payment tables follow in B2.
+- **Fixed from the PR 102 review:** a late extra-work payment is refund-only and can never take a slot; home addresses are erased 90 days after the job by the daily run; account closing keeps main's newer steps and adds the bookings part.
+- **Also added:** at most 10 unanswered booking requests and 10 unanswered quote requests per person, and no booking more than about two months ahead. Slots offered after a late payment fit the job's real length.
+- No screens yet, so nothing changes for people using staging.
+- **After review:** the team's two-step sign-in rule now covers every bookings table and function; moving a booking has the same 62-day limit as making one; a mobile-only service can't be booked as a workshop visit; an account being closed can't start a booking or quote.
