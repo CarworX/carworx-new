@@ -176,7 +176,7 @@ We'll post any change here with a new version number and date, and email account
 ### Reviewer notes (remove before publishing)
 
 - **Draft 2 (2026-12-31):** brought in line with the app at `b10137e`: enquiry replies on CarworX (D-103, `enquiry_private_sender`), reviews, mobile number, 14-day account closure (D-098), Didit ID check and fines (D-099), Resend, cookies and browser storage. My fines and the ID check run on staging only (`CARWORX_ENV`), so the notice says they aren't open yet.
-- **Not true yet, must be fixed or decided before launch:** see "Before My fines can open" in the [README](README.md) (OQ-L8 to OQ-L12). In particular, deleting a check at Didit leaves Didit's profile of the person (name, date of birth, devices) in place, and no job closes My fines when consent is withdrawn; support must do it by hand.
+- **Not true yet, must be fixed or decided before launch:** see "Before My fines can open" in the [README](README.md) (OQ-L8 to OQ-L12). In particular, no job closes My fines when consent is withdrawn; support must do it by hand.
 - **Enquiries:** the provider is a recipient (s18(1)(h)(i)), named in sections 3 and 6.
 - **Regulation 2.4:** the right to object must be notified at collection (s18(1)(h)(iv)); section 10 does this.
 - **s18 checklist:** (a) section 3; (b) section 1; (c) section 3; (d), (e) section 3 "Must you give it?"; (f) none: no law requires the collection; (g) section 7; (h)(i) section 6; (h)(ii) section 3; (h)(iii), (iv), (v) sections 10 and 11.
