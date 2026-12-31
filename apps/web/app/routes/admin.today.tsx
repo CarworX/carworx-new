@@ -2,6 +2,8 @@ import { data } from "react-router";
 
 import { throwStatus } from "../auth/http.server";
 import { requireAdmin } from "../server/providers/admin.server";
+import { rpc } from "../server/bookings/shared";
+import { moneyView, periodFrom, type MoneyReport } from "../server/money/view";
 import { sast } from "../server/providers/forms";
 import { AdminShell } from "../ui/admin/AdminShell";
 import { StatusNote } from "../ui/Note";
@@ -28,50 +30,68 @@ interface Decision {
 export async function loader({ request, context }: Route.LoaderArgs) {
   const admin = await requireAdmin(request, context.security);
   const db = admin.supabase;
-  const [applications, support, businesses, decisions, reviews, changes] =
-    await Promise.all([
-      db
-        .from("listings")
-        .select("public_id, display_name, submitted_at, created_at", {
-          count: "exact",
-        })
-        .eq("status", "submitted")
-        .order("submitted_at", { ascending: true, nullsFirst: true })
-        .order("public_id")
-        .limit(5)
-        .overrideTypes<Application[], { merge: false }>(),
-      db
-        .from("support_cases")
-        .select("id", { count: "exact", head: true })
-        .eq("status", "open"),
-      db
-        .from("listings")
-        .select("public_id", { count: "exact", head: true })
-        .eq("status", "live"),
-      db
-        .from("listing_decisions")
-        .select("id, listing_public_id, decision, decided_at")
-        .eq("decided_by", admin.user.id)
-        .order("decided_at", { ascending: false })
-        .order("id")
-        .limit(5)
-        .overrideTypes<Decision[], { merge: false }>(),
-      db.rpc("admin_today_review_counts").single().overrideTypes<
-        {
-          pending_identity_reviews: number;
-          reported_reviews: number;
-        },
-        { merge: false }
-      >(),
-      db
-        .from("listing_edits")
-        .select("listing_public_id", { count: "exact", head: true })
-        .eq("status", "waiting"),
-    ]);
+  const month = periodFrom(new URLSearchParams());
+  const [
+    applications,
+    support,
+    businesses,
+    decisions,
+    reviews,
+    value,
+    changes,
+  ] = await Promise.all([
+    db
+      .from("listings")
+      .select("public_id, display_name, submitted_at, created_at", {
+        count: "exact",
+      })
+      .eq("status", "submitted")
+      .order("submitted_at", { ascending: true, nullsFirst: true })
+      .order("public_id")
+      .limit(5)
+      .overrideTypes<Application[], { merge: false }>(),
+    db
+      .from("support_cases")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "open"),
+    db
+      .from("listings")
+      .select("public_id", { count: "exact", head: true })
+      .eq("status", "live"),
+    db
+      .from("listing_decisions")
+      .select("id, listing_public_id, decision, decided_at")
+      .eq("decided_by", admin.user.id)
+      .order("decided_at", { ascending: false })
+      .order("id")
+      .limit(5)
+      .overrideTypes<Decision[], { merge: false }>(),
+    db.rpc("admin_today_review_counts").single().overrideTypes<
+      {
+        pending_identity_reviews: number;
+        reported_reviews: number;
+      },
+      { merge: false }
+    >(),
+    rpc<MoneyReport>(db, "booking_value", {
+      p_from: month.from,
+      p_to: month.to,
+    }),
+    db
+      .from("listing_edits")
+      .select("listing_public_id", { count: "exact", head: true })
+      .eq("status", "waiting"),
+  ]);
   if (
-    [applications, support, businesses, decisions, reviews, changes].some(
-      (result) => result.error !== null,
-    )
+    [
+      applications,
+      support,
+      businesses,
+      decisions,
+      reviews,
+      value,
+      changes,
+    ].some((result) => result.error !== null)
   ) {
     throwStatus(503, admin.headers);
   }
@@ -85,6 +105,11 @@ export async function loader({ request, context }: Route.LoaderArgs) {
         pending_identity_reviews: reviews.data?.pending_identity_reviews ?? 0,
         reported_reviews: reviews.data?.reported_reviews ?? 0,
       },
+      value:
+        value.data === null
+          ? null
+          : (moneyView(value.data, "platform", "month").tiles[0]?.value ??
+            null),
       applications: applications.data ?? [],
       decisions: decisions.data ?? [],
     },
@@ -93,8 +118,18 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 }
 
 export default function AdminToday({ loaderData }: Route.ComponentProps) {
-  const { counts, applications, decisions } = loaderData;
+  const { counts, applications, decisions, value } = loaderData;
   const metrics = [
+    ...(value === null
+      ? []
+      : [
+          {
+            title: "Booking value, past month",
+            value,
+            href: "/admin/money",
+            action: "Open money",
+          },
+        ]),
     {
       title: "Applications waiting",
       value: counts.applications,
@@ -142,7 +177,7 @@ export default function AdminToday({ loaderData }: Route.ComponentProps) {
             {metric.href && (
               <dd>
                 <a className="cx-tlink" href={metric.href}>
-                  Open queue
+                  {"action" in metric ? metric.action : "Open queue"}
                 </a>
               </dd>
             )}

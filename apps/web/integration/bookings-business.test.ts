@@ -323,6 +323,86 @@ describe("B3 business booking screens", () => {
     );
   });
 
+  it("turns an enquiry into a formal quote the customer can open", async () => {
+    const enquiry = randomUUID();
+    const consent = randomUUID();
+    sql(`insert into public.consents(id, purpose, notice_version, subject_email) values ('${consent}', 'enquiry_share_with_provider', 'test', '${customer.email}');
+      insert into public.enquiries(id, listing_public_id, organisation_id, sender_name, sender_email, message, consent_id, sender_user_id)
+        values ('${enquiry}', '${listing}', '${org}', 'Cara Customer', '${customer.email}', 'Grinding brakes (synthetic)', '${consent}', '${customer.id}')`);
+    const path = `/my-business/enquiries/${enquiry}`;
+    expect((await ownerBrowser.send(path)).body).toContain(
+      "Start a formal quote",
+    );
+    expect((await act(path, { intent: "quote", offer: "x" })).status).toBe(400);
+    const started = await act(path, { intent: "quote", offer: quoted });
+    expect(started.status).toBe(302);
+    const quote = started.location ?? "";
+    expect(quote).toMatch(/^\/my-business\/quotes\/[0-9a-f-]{36}$/);
+
+    const customerBrowser = await signIn(customer.email);
+    const theirs = `/account/enquiries/${enquiry}`;
+    const open = `/account/quotes/${quote.split("/").pop() ?? ""}`;
+    expect((await customerBrowser.send(theirs)).body).not.toContain(open);
+    expect((await customerBrowser.send(open)).status).toBe(404);
+    const sent = await act(quote, {
+      "label-0": "Brake pads",
+      "amount-0": "1200",
+      duration: "90",
+      days: "7",
+    });
+    expect(sent.status).toBe(302);
+    expect((await customerBrowser.send(theirs)).body).toContain(open);
+    expect((await customerBrowser.send(open)).status).toBe(200);
+    expect((await ownerBrowser.send(path)).body).toContain("Open the quote");
+  });
+
+  it("shows earnings and history to owners, not to staff or strangers", async () => {
+    const booking = request(offer, slot(9));
+    await act(`/my-business/bookings/${booking}`, { intent: "accept" });
+    pay(booking);
+    sql(
+      `update public.bookings set state = 'completed', completed_at = now() where id = '${booking}'`,
+    );
+    const page = await ownerBrowser.send("/my-business/earnings?period=week");
+    expect(page.status).toBe(200);
+    expect(page.body).toContain("Earned on CarworX, all time");
+    expect(page.body).toContain("These are test payments");
+    expect((await ownerBrowser.send("/my-business")).body).toContain(
+      "Earned, past month",
+    );
+    const to = slot(9).slice(0, 10);
+    const period = `from=${new Date().toISOString().slice(0, 10)}&to=${to}`;
+    const history = await ownerBrowser.send(`/my-business/history?${period}`);
+    expect(history.body).toContain(`data-booking="${booking}"`);
+    expect(
+      (
+        await ownerBrowser.send(
+          `/my-business/history?${period}&status=declined`,
+        )
+      ).body,
+    ).not.toContain(booking);
+    const csv = await ownerBrowser.send(
+      `/my-business/history/bookings.csv?${period}`,
+    );
+    expect(csv.status).toBe(200);
+    expect(csv.body).toContain("Cara Customer");
+    expect(
+      (await ownerBrowser.send(`/my-business/bookings/${booking}`)).body,
+    ).toContain("Accepted by your business");
+
+    for (const who of [staff, stranger, customer]) {
+      const browser = await signIn(who.email);
+      for (const path of ["earnings", "history"]) {
+        const reply = await browser.send(`/my-business/${path}?org=${org}`);
+        expect(reply.status).toBe(404);
+      }
+      const file = await browser.send(
+        `/my-business/history/bookings.csv?org=${org}`,
+      );
+      expect(file.status).toBe(404);
+    }
+  });
+
   it("keeps staff, other businesses and customers out", async () => {
     const booking = request(offer, slot(6));
     const path = `/my-business/bookings/${booking}`;
@@ -404,7 +484,13 @@ describe("B3 business booking screens", () => {
       APP_ORIGIN: workerEnv.APP_ORIGIN,
     });
     for (const [k, v] of ownerBrowser.jar) live.jar.set(k, v);
-    for (const path of ["/my-business/bookings", SETUP, "/my-business/jobs"])
+    for (const path of [
+      "/my-business/bookings",
+      SETUP,
+      "/my-business/jobs",
+      "/my-business/earnings",
+      "/my-business/history",
+    ])
       expect((await live.send(path)).status).not.toBe(200);
   });
 });

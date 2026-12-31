@@ -18,6 +18,7 @@ import {
   hiddenOrMissing,
   managedBusinesses,
 } from "../server/bookings/business.server";
+import { trailText } from "../server/bookings/history";
 import {
   BOOKING_PROBLEM_TEXT,
   BUSINESS_STATE,
@@ -43,6 +44,7 @@ import {
   type DbError,
 } from "../server/bookings/shared";
 import { teamMembers } from "../team/server";
+import "../ui/money/money.css";
 import { Button } from "../ui/Button";
 import { StatusLabel } from "../ui/Chip";
 import { TextField } from "../ui/Field";
@@ -56,6 +58,13 @@ export const meta: Route.MetaFunction = () => [
   { name: "robots", content: "noindex" },
 ];
 
+interface Event {
+  kind: string;
+  occurred_at: string;
+  by_side: string | null;
+  member: string | null;
+  refund_minor: number | null;
+}
 interface Booking {
   id: string;
   organisation_id: string;
@@ -114,7 +123,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   const canMove = job && b.state === "confirmed" && Date.parse(start) > now;
   const query = new URL(request.url).searchParams;
   const day = canMove ? parseDay(query.get("day")) : null;
-  const [names, team, assigned, extras, slots] = await Promise.all([
+  const [names, team, assigned, extras, slots, trail] = await Promise.all([
     customerNames(signedIn, [b.organisation_id]),
     job && b.state === "confirmed"
       ? teamMembers(signedIn, b.organisation_id)
@@ -136,8 +145,9 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     day === null
       ? null
       : startTimes(db, "move_slots", { p_booking: id, p_day: day }),
+    rpc<Event[]>(db, "booking_timeline", { p_booking: id }),
   ]);
-  if (assigned.error !== null || extras.error !== null)
+  if (assigned.error !== null || extras.error !== null || trail.error !== null)
     throwStatus(503, signedIn.headers);
   const who = customerOf(names, b.customer_id);
   const on = new Set(assigned.data.map((a) => a.membership_id));
@@ -173,6 +183,10 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
       cancelledBy: b.cancelled_by,
       facts,
       note: b.customer_note,
+      trail: (trail.data ?? []).flatMap((e) => {
+        const text = trailText(e);
+        return text === null ? [] : [{ text, when: when(e.occurred_at) }];
+      }),
       answerBy: when(b.accept_by),
       travel:
         b.mobile && b.state === "requested"
@@ -599,6 +613,21 @@ export default function ProviderBooking({
                 <b>Their note:</b> &ldquo;{b.note}&rdquo;
               </p>
             ) : null}
+            {b.trail.length === 0 ? null : (
+              <section className="cx-flow" aria-labelledby="trail-h">
+                <h2 id="trail-h" className="cx-h3">
+                  What happened
+                </h2>
+                <ol className="mn-trail">
+                  {b.trail.map((e, i) => (
+                    <li key={String(i)}>
+                      <span className="type-body">{e.text}</span>
+                      <small className="cx-small">{e.when}</small>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            )}
           </aside>
         </div>
       </section>

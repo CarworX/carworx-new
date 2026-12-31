@@ -45,6 +45,8 @@ describe("safeReturnTo", () => {
     "/my-business/bookings/0b0b5f4e-2f8c-4b55-9a52-6a5f3c7d1e20",
     "/my-business/quotes/0b0b5f4e-2f8c-4b55-9a52-6a5f3c7d1e20",
     "/my-business/jobs",
+    "/my-business/earnings?period=week",
+    "/my-business/history",
     "/sign-up/accept-terms",
     "/sign-in/backup-code",
     "/my-business/listing/van-wyk-motors-pretoria",

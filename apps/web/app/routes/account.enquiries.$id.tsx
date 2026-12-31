@@ -13,6 +13,7 @@ import { Messages, type MessageView } from "../enquiries/Messages";
 import { myEnquiries } from "../enquiries/mine.server";
 import { enquirySteps, Steps } from "../enquiries/Steps";
 import { priceText, whenText } from "../enquiries/view";
+import { bookingsOpen } from "../server/bookings/open";
 import { UUID } from "../server/providers/forms";
 import { Button, ButtonLink } from "../ui/Button";
 import { StatusNote } from "../ui/Note";
@@ -61,6 +62,18 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     .limit(MESSAGES_MAX)
     .overrideTypes<Row[], { merge: false }>();
   if (messages.error !== null) throwStatus(503, signedIn.headers);
+  // A quote counts once the business has sent its prices.
+  const quote = bookingsOpen(context.security.config)
+    ? (
+        await db
+          .from("quotes")
+          .select("id")
+          .eq("enquiry_id", id)
+          .neq("state", "requested")
+          .maybeSingle()
+          .overrideTypes<{ id: string }, { merge: false }>()
+      ).data
+    : null;
   const now = Date.now();
   const talk = messages.data.reverse();
   const answer = talk.find((m) => m.side === "business");
@@ -86,6 +99,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
         price: priceText(m),
         when: whenText(m.created_at, now),
       })),
+      quote: quote?.id ?? null,
       justSent: new URL(request.url).searchParams.get("sent") === "1",
     },
     { headers: signedIn.headers },
@@ -192,6 +206,12 @@ export default function MyEnquiryPage({
             It&rsquo;s {e.business}&rsquo;s turn now. You can still add to it.
           </StatusNote>
         ) : null}
+        {e.quote === null ? null : (
+          <StatusNote tone="ok" title={`${e.business} sent you a quote.`}>
+            See the exact prices and approve it if you&rsquo;re happy.{" "}
+            <a href={`/account/quotes/${e.quote}`}>Open the quote</a>
+          </StatusNote>
+        )}
         {closed ? (
           <StatusNote
             title={

@@ -10,9 +10,11 @@ import { field } from "../auth/forms";
 import { throwRedirect, throwStatus } from "../auth/http.server";
 import { CsrfField } from "../auth/ui";
 import { parseRand, randText } from "../enquiries/view";
-import { when } from "../server/bookings/shared";
+import { rpc, todayLocal, when } from "../server/bookings/shared";
+import { moneyView, periodFrom, type MoneyReport } from "../server/money/view";
 import {
   caseText,
+  heldText,
   paymentLabel,
   refundLabel,
   settlementLabel,
@@ -24,6 +26,7 @@ import { UUID } from "../server/providers/forms";
 import { AdminShell } from "../ui/admin/AdminShell";
 import { Button } from "../ui/Button";
 import { TextField } from "../ui/Field";
+import { MoneyView } from "../ui/money/MoneyView";
 import { StatusNote } from "../ui/Note";
 import type { Route } from "./+types/admin.money";
 
@@ -42,18 +45,32 @@ const DONE = {
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const admin = await requireAdmin(request, context.security);
-  const [money, payouts] = await Promise.all([
+  const query = new URL(request.url).searchParams;
+  const period = periodFrom(query);
+  const [money, payouts, value] = await Promise.all([
     admin.supabase.rpc("money_operations"),
     admin.supabase.rpc("settlement_operations"),
+    rpc<MoneyReport>(admin.supabase, "booking_value", {
+      p_from: period.from,
+      p_to: period.to,
+    }),
   ]);
-  if (money.error !== null || payouts.error !== null)
-    throwStatus(503, admin.headers);
-  const done = new URL(request.url).searchParams.get("done") ?? "";
+  if (
+    money.error !== null ||
+    payouts.error !== null ||
+    value.error !== null ||
+    value.data === null
+  )
+    return throwStatus(503, admin.headers);
+  const done = query.get("done") ?? "";
   return data(
     {
       csrf: context.security.csrfToken,
       money: money.data as MoneyOperations,
       payouts: payouts.data as MoneySettlement[],
+      period,
+      max: todayLocal(),
+      view: moneyView(value.data, "platform", period.period),
       // Each refund form carries its own key, so a double tap is one refund.
       key: crypto.randomUUID(),
       done: Object.hasOwn(DONE, done) ? DONE[done as keyof typeof DONE] : null,
@@ -68,6 +85,8 @@ const PROBLEM: Record<string, string> = {
   payment_not_paid: "There's no payment to refund.",
   dispute_open:
     "The dispute is still open. Wait until the bank decides, or close the refund.",
+  dispute_unread:
+    "We're still reading a dispute message on this payment. Try again in a few minutes, or close the refund.",
   wrong_state: "This has already been dealt with. The page shows where it is.",
   unavailable: "Something went wrong on our side. Nothing was changed.",
 };
@@ -215,11 +234,7 @@ export default function Money({
               <h3 className="cx-h3">
                 Refund of {randText(r.amount_minor)} · {r.business}
               </h3>
-              <p className="cx-sub">
-                {r.dispute_open
-                  ? "The customer also asked their bank for this money. Wait for the bank's decision, or close the refund if the bank already paid it back."
-                  : "The bank has decided the dispute on this payment. Send the refund only if the bank did not pay the customer back."}
-              </p>
+              <p className="cx-sub">{heldText(r.waits_for).text}</p>
               <Form method="post" className="cx-replybox">
                 {hidden(r.id)}
                 <TextField
@@ -230,7 +245,7 @@ export default function Money({
                   required
                 />
                 <div className="cx-actions">
-                  {r.dispute_open ? null : (
+                  {!heldText(r.waits_for).canSend ? null : (
                     <Button
                       type="submit"
                       name="intent"
@@ -292,6 +307,15 @@ export default function Money({
             );
           })}
         </section>
+
+        <MoneyView
+          view={d.view}
+          period={d.period.period}
+          from={d.period.from}
+          to={d.period.to}
+          max={d.max}
+          problem={d.period.problem}
+        />
 
         <List
           title="Payments"

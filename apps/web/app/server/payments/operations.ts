@@ -15,7 +15,8 @@ export interface MoneyRefund {
   created_at: string;
   business: string;
   state: string;
-  dispute_open: boolean;
+  /** What a held refund waits for; null when nothing holds it. */
+  waits_for: "dispute" | "message" | "unread" | "decision" | null;
 }
 export interface MoneyDispute {
   provider_id: string;
@@ -52,6 +53,35 @@ export interface MoneySettlement {
   fees_minor: number;
   net_minor: number;
   state: string;
+}
+
+/** What an admin is told about a held refund, and whether it may be sent. */
+export function heldText(waitsFor: MoneyRefund["waits_for"]): {
+  text: string;
+  canSend: boolean;
+} {
+  switch (waitsFor) {
+    case "decision":
+      return {
+        text: "The bank has decided the dispute on this payment. Send the refund only if the bank did not pay the customer back.",
+        canSend: true,
+      };
+    case "unread":
+      return {
+        text: "Paystack told us about a dispute, but we couldn't read it. Look the payment up in Paystack first. Send the refund only if the bank did not pay the customer back.",
+        canSend: true,
+      };
+    case "dispute":
+      return {
+        text: "The customer also asked their bank for this money. Wait for the bank's decision, or close the refund if the bank already paid it back.",
+        canSend: false,
+      };
+    default:
+      return {
+        text: "Paystack told us about a dispute on this payment and we're still reading it. Come back in a few minutes, or close the refund if the bank already paid it back.",
+        canSend: false,
+      };
+  }
 }
 
 type Tone = "ok" | "warn" | "err" | "info" | "plain";
@@ -108,6 +138,10 @@ const CASES: Record<string, { title: string; text: string }> = {
   refund_unknown: {
     title: "We don't know if a refund went out",
     text: "Look it up in Paystack. We never send it a second time by ourselves.",
+  },
+  returned_elsewhere: {
+    title: "Money went back, but not through us",
+    text: "Paystack shows a refund or chargeback we have no record of. Look the payment up there, and check what the customer still gets here.",
   },
   settlement_mismatch: {
     title: "A payout doesn't match this payment",

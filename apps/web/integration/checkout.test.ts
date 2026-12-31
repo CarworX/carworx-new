@@ -485,6 +485,19 @@ describe("B5 test checkout and money page", () => {
     ).toEqual(["25000"]);
   });
 
+  it("asks an admin once when money went back without us", async () => {
+    const id = await accepted(6);
+    const reference = await open(id);
+    const t = succeed(reference);
+    await me.send(`/account/bookings/payment?reference=${reference}`);
+    t.status = "reversed";
+    await lookAgain(id);
+    expect(casesOf(id)).toEqual(["returned_elsewhere"]);
+    expect(await read(admin, "/admin/money")).toContain(
+      "Money went back, but not through us",
+    );
+  });
+
   it("gives only the payer a receipt, and a review once the job is done", async () => {
     const id = await accepted(5);
     const reference = await open(id);
