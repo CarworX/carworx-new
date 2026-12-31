@@ -52,7 +52,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
   const outcome = (await request.formData()).get("outcome");
   const payment = await ownPayment(auth, params.id);
   if (outcome !== "pay" && outcome !== "cancel" && outcome !== "fail")
-    throwStatus(400, auth.headers);
+    throwStatus(403, auth.headers);
   if (payment.state === "ready") {
     const response = await dispatchFinesCallback(
       await sandboxCallbackRequest(env, auth.config.appOrigin, {
