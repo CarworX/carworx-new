@@ -2,6 +2,8 @@
 -- proven they were restored. The RLS suite then runs on the same data as
 -- before BK-1 (its matrix tests count whole tables). The drill runs this
 -- with app triggers paused, so no audit rows are written.
+delete from public.saved_listings where user_id = '5eed0000-0000-4000-8000-000000000003';
+delete from public.listing_edits where listing_public_id = 'ca7c1000-0000-4000-8000-000000000001';
 -- Phase 3 bookings (#99), children first.
 delete from public.travel_bands where listing_public_id = 'ca7c1000-0000-4000-8000-000000000001' and up_to_km = 10;
 delete from public.quote_versions where quote_id = 'b0c00000-0000-4000-8000-000000000004';
