@@ -1,6 +1,5 @@
 -- Phase 3 test round (P3-O2), Claude's bookings lane, part 1: capacity,
 -- holds, the lane contract, quotes, reschedule, cancel and late payment.
--- The refund and rebooking parts that need the payment tables come with them (B2).
 -- A18 (staggered capacity; the N+1 race is in integration/bookings-concurrency),
 -- A19, A20, A22, A23 (rebook half), A27, A28, A29 (cancel half), and T-1.
 -- Time can't move inside one transaction, so "15 minutes pass" or "8 days
@@ -35,6 +34,19 @@ create function tests.span(p_from text, p_to text, p_n int default 0) returns ts
 create function tests.act(p_user uuid, p_aal text default 'aal1') returns void language sql set search_path = '' as $$
   select null::void from (select set_config('request.jwt.claims',
     json_build_object('sub', p_user, 'role', 'authenticated', 'aal', p_aal)::text, true)) s $$;
+-- A synthetic paid attempt in the money lane's table (fixture only), so the
+-- contract call private.request_refund finds a paid payment.
+create function tests.paid(p_booking uuid) returns uuid language plpgsql security definer set search_path = '' as $$
+declare b record; v uuid;
+begin
+  select * into b from public.bookings where id = p_booking;
+  insert into private.payment_attempts(hold_id, booking_id, customer_id, organisation_id, quote_version_id, amount_minor,
+    subaccount, hold_expires_at, state, provider_id)
+  values (b.hold_id, b.id, b.customer_id, b.organisation_id, b.quote_version_id, b.amount_minor, 'ACCT_synthetic1',
+    coalesce((select expires_at from public.reservations where id = b.hold_id), now()), 'paid', 'test_' || b.id)
+  returning id into v;
+  return v;
+end $$;
 grant execute on all functions in schema tests to anon, authenticated, booking_contract;
 
 -- People: owner, manager, two staff of org A; owner of org B; two customers; an admin.
@@ -68,6 +80,7 @@ insert into public.listings(public_id,organisation_id,service_slug,branch_public
   ('c5000000-0000-4000-8000-000000000002','c1000000-0000-4000-8000-00000000000a','bk-wash',null,'Synthetic mobile','Synthetic','Gauteng','mobile','live','admin_import','Synthetic');
 insert into public.service_areas(listing_public_id,organisation_id,centre_latitude,centre_longitude,radius_km,coordinate_source_id) values
   ('c5000000-0000-4000-8000-000000000002','c1000000-0000-4000-8000-00000000000a',-26.1,28.0,40,'c3000000-0000-4000-8000-000000000001');
+insert into private.payment_accounts(organisation_id,subaccount) values ('c1000000-0000-4000-8000-00000000000a','ACCT_synthetic1');
 -- Resources: one bay of capacity 2; two calendars of capacity 1 (A20); one mobile team of capacity 1.
 insert into public.resources(id,organisation_id,kind,name,capacity,mobile) values
   ('c6000000-0000-4000-8000-000000000001','c1000000-0000-4000-8000-00000000000a','bay','Bay cap 2',2,false),
@@ -103,7 +116,7 @@ create function tests.hold(p_k text) returns uuid language sql stable security d
   select hold_id from public.bookings where id = tests.id(p_k) $$;
 grant execute on all functions in schema tests to anon, authenticated, booking_contract;
 
-select plan(118);
+select plan(143);
 
 -- ===== A18 capacity N, staggered case (plan §5 C1). Bay capacity 2, day 0 =====
 select tests.put('r1', private.reserve('c6000000-0000-4000-8000-000000000001', tests.span('09:00','10:00'), 'booking'));
@@ -185,8 +198,9 @@ select ok(not has_function_privilege('authenticated', 'private.hold_snapshot(uui
   and not has_function_privilege('anon', 'public.hold_snapshot(uuid)', 'execute'),
   'contract: app roles cannot execute private.hold_snapshot or private.confirm_paid');
 select ok(has_function_privilege('booking_contract', 'private.confirm_paid(uuid,uuid)', 'execute')
-  and has_function_privilege('booking_contract', 'private.hold_snapshot(uuid)', 'execute'),
-  'contract: booking_contract holds both');
+  and has_function_privilege('booking_contract', 'private.hold_snapshot(uuid)', 'execute')
+  and has_function_privilege('money_server', 'private.confirm_paid(uuid,uuid)', 'execute'),
+  'contract: booking_contract holds both, and money_server inherits them');
 set local role booking_contract;
 select is(private.confirm_paid(tests.id('h2'), 'c9000000-0000-4000-8000-000000000001'), 'confirmed', 'contract: confirm_paid via booking_contract confirms an active hold');
 select is(private.confirm_paid(tests.id('h2'), 'c9000000-0000-4000-8000-000000000001'), 'already_confirmed', 'contract: the same payment again is idempotent');
@@ -208,8 +222,24 @@ reset role; select tests.act('c0000000-0000-4000-8000-000000000007'); set local 
 select throws_ok($$select * from public.rebook_options(tests.id('bh1'))$$, '42501', null, 'A23: another customer cannot list the options');
 select throws_ok($$select public.rebook_after_late_payment(tests.id('bh1'), 'c6000000-0000-4000-8000-000000000001', tests.at('14:00',3))$$,
   '42501', null, 'A23: another customer cannot rebook it');
+reset role; select tests.act('c0000000-0000-4000-8000-000000000006'); set local role authenticated;
+select throws_ok($$select public.rebook_after_late_payment(tests.id('bh1'), 'c6000000-0000-4000-8000-000000000001', tests.at('12:00',3))$$,
+  'P0001', 'capacity_full', 'A23: a slot that is taken is refused');
+select is((select state from public.bookings where id = tests.id('bh1')), 'paid_after_expiry', 'A23: and the booking still waits for resolution');
 reset role;
--- The rebooking itself needs the payment tables: tested with them in B2.
+select tests.put('late_attempt', tests.paid(tests.id('bh1')));
+insert into private.payment_cases(attempt_id, kind) values (tests.id('late_attempt'), 'late_payment');
+set local role authenticated;
+select throws_ok($$select public.rebook_after_late_payment(tests.id('bh1'), 'c6000000-0000-4000-8000-000000000001', tests.at('10:00',55))$$,
+  'P0001', 'too_far', 'A23: rebooking has the same 62-day limit');
+select lives_ok($$select public.rebook_after_late_payment(tests.id('bh1'), 'c6000000-0000-4000-8000-000000000001', tests.at('14:00',3))$$,
+  'A23: the customer rebooks a free slot');
+select throws_ok($$select public.refund_late_payment(tests.id('bh1'))$$, '42501', 'not_allowed',
+  'A23: a late payment cannot be refunded after rebooking');
+reset role;
+select results_eq($$select state, lower(during) from public.bookings where id = tests.id('bh1')$$,
+  $$values ('confirmed'::text, tests.at('14:00',3))$$, 'A23: rebooked and confirmed at the new time');
+select is(private.confirm_paid(tests.id('h1'), 'c9000000-0000-4000-8000-000000000003'), 'already_confirmed', 'A23: replaying the late charge after rebooking is idempotent');
 
 -- ===== Business-hours acceptance clock and SA public holidays =====
 select is(private.add_business_minutes('2026-12-24 16:00+02', 120), '2026-12-28 09:00+02'::timestamptz,
@@ -367,31 +397,46 @@ select results_eq($$select lower(b.during), b.reschedule_count,
 
 -- ===== A29 cancel -> refund request (Claude's half). Bay, day 6 =====
 select tests.put('cx1', tests.book('c0000000-0000-4000-8000-000000000006', 'c7000000-0000-4000-8000-000000000001', tests.at('09:00',6)));
+select tests.put('pa1', tests.paid(tests.id('cx1')));
 select tests.act('c0000000-0000-4000-8000-000000000006'); set local role authenticated;
-select is(public.cancel_booking(tests.id('cx1')), 'cancelled_refund_pending', 'A29: a customer cancelling 24h+ ahead is owed a full refund');
+select is(public.cancel_booking(tests.id('cx1')), 'cancelled_refund_requested', 'A29: a customer cancelling 24h+ ahead gets a full refund request');
 reset role;
-select is((select (data ->> 'amount_minor')::bigint from private.booking_event where booking_id = tests.id('cx1') and kind = 'refund_pending'),
-  25000::bigint, 'A29: the full amount is recorded for the payments step');
+select results_eq($$select r.amount_minor, r.actor from private.payment_refunds r join private.payment_attempts a on a.id = r.attempt_id
+    where a.booking_id = tests.id('cx1')$$, $$values (25000::bigint, 'cancel:' || tests.id('cx1'))$$,
+  'A29: request_refund got the full amount and the key cancel:<booking_id>');
 select is((select count(*)::int from public.reservations where booking_id = tests.id('cx1') and state = 'active'), 0, 'A29: the slot is released');
 select tests.act('c0000000-0000-4000-8000-000000000006'); set local role authenticated;
 select throws_ok($$select public.cancel_booking(tests.id('cx1'))$$, 'P0001', 'wrong_state', 'A29: a second cancel is refused');
 reset role;
+select is((select count(*)::int from private.payment_refunds r join private.payment_attempts a on a.id = r.attempt_id where a.booking_id = tests.id('cx1')), 1,
+  'A29: so there is exactly one refund request');
+select tests.put('rf1', (select r.id from private.payment_refunds r where r.attempt_id = tests.id('pa1')));
 set local role booking_contract;
+select is(private.request_refund(tests.id('cx1'), 25000, 'cancelled_by_customer', 'cancel:' || tests.id('cx1')),
+  tests.id('rf1'), 'A29: a duplicate refund request with the same key collapses');
 select is(private.confirm_paid(tests.hold('cx1'), tests.id('cx1')), 'already_confirmed', 'T-1: replaying the charge after a paid cancellation is idempotent');
 reset role;
 select is((select state from public.bookings where id = tests.id('cx1')), 'cancelled', 'T-1: and the booking stays cancelled');
 select tests.put('cx2', tests.book('c0000000-0000-4000-8000-000000000007', 'c7000000-0000-4000-8000-000000000001', tests.at('09:00',6)));
+do $$ begin perform tests.paid(tests.id('cx2')); end $$;
 update public.bookings set during = tstzrange(now() + interval '2 hours', now() + interval '3 hours', '[)') where id = tests.id('cx2');
 select tests.act('c0000000-0000-4000-8000-000000000007'); set local role authenticated;
 select is(public.cancel_booking(tests.id('cx2')), 'cancelled', 'A29: a customer cancelling under 24h ahead gets no automatic refund');
 reset role;
-select is((select count(*)::int from private.booking_event where booking_id = tests.id('cx2') and kind = 'refund_pending'), 0,
-  'A29: no refund is recorded for the late customer cancel');
+select is((select count(*)::int from private.payment_refunds r join private.payment_attempts a on a.id = r.attempt_id where a.booking_id = tests.id('cx2')), 0,
+  'A29: no refund row for the late customer cancel');
 select tests.put('cx3', tests.book('c0000000-0000-4000-8000-000000000006', 'c7000000-0000-4000-8000-000000000001', tests.at('11:00',6)));
-update public.bookings set during = tstzrange(now() + interval '2 hours', now() + interval '3 hours', '[)') where id = tests.id('cx3');
+do $$ begin
+  perform tests.paid(tests.id('cx3'));
+  perform private.request_refund(tests.id('cx3'), 1000, 'Synthetic partial refund', 'test/partial');
+  perform private.request_refund(tests.id('cx3'), 500, 'Synthetic failed refund', 'test/failed');
+end $$;
+update private.payment_refunds set state = 'failed' where actor = 'test/failed';
 select tests.act('c0000000-0000-4000-8000-000000000001'); set local role authenticated;
-select is(public.cancel_booking(tests.id('cx3')), 'cancelled_refund_pending', 'A29: a provider cancel always owes a refund, even at short notice');
+select is(public.cancel_booking(tests.id('cx3')), 'cancelled_refund_requested', 'A29: a provider cancel requests the remaining refund');
 reset role;
+select is((select amount_minor from private.payment_refunds where actor = 'cancel:' || tests.id('cx3')),
+  24000::bigint, 'A29: a non-failed refund reduces the balance and a failed refund does not');
 select tests.put('cx4', tests.book('c0000000-0000-4000-8000-000000000006', 'c7000000-0000-4000-8000-000000000001', tests.at('13:00',6), false));
 select tests.act('c0000000-0000-4000-8000-000000000006'); set local role authenticated;
 select is(public.cancel_booking(tests.id('cx4')), 'cancelled', 'A29: cancelling while payment is pending requests no refund (nothing paid yet)');
@@ -401,9 +446,17 @@ set local role booking_contract;
 select is(private.confirm_paid(tests.hold('cx4'), 'c9000000-0000-4000-8000-000000000044'), 'hold_expired', 'A29: a payment landing after that cancel is not confirmed');
 reset role;
 select is((select state from public.bookings where id = tests.id('cx4')), 'paid_after_expiry', 'A29+A23: it goes to late-payment resolution');
+select tests.put('pa4', tests.paid(tests.id('cx4')));
+insert into private.payment_cases(attempt_id, kind) values (tests.id('pa4'), 'late_payment');
 select tests.act('c0000000-0000-4000-8000-000000000006'); set local role authenticated;
-select is(public.cancel_booking(tests.id('cx4')), 'cancelled_refund_pending', 'A23: the late payer can cancel and is owed the money back');
+select lives_ok($$select public.refund_late_payment(tests.id('cx4'))$$, 'A23: the late payer can request a refund');
+select throws_ok($$select public.rebook_after_late_payment(tests.id('cx4'),
+    'c6000000-0000-4000-8000-000000000001', tests.at('13:00',6))$$,
+  'P0001', 'refund_already_requested', 'A23: a reserved refund prevents late rebooking');
+select is(public.cancel_booking(tests.id('cx4')), 'cancelled', 'A29: cancellation still succeeds at zero refundable balance');
 reset role;
+select is((select count(*) from private.payment_refunds where attempt_id = tests.id('pa4')), 1::bigint,
+  'A29: cancellation did not add another refund');
 set local role booking_contract;
 select is(private.confirm_paid(tests.hold('cx4'), 'c9000000-0000-4000-8000-000000000044'), 'hold_expired', 'T-1: replaying that charge does not reopen the refunded booking');
 reset role;
@@ -415,11 +468,64 @@ do $$ begin perform public.complete_booking(tests.id('cx5')); end $$;
 reset role; set local role booking_contract;
 select is(private.confirm_paid(tests.hold('cx5'), tests.id('cx5')), 'already_confirmed', 'T-1: replay on a completed job is idempotent (no false late-payment case)');
 reset role;
+do $$ begin perform tests.paid(tests.id('qb3')); end $$;
 select tests.act('c0000000-0000-4000-8000-000000000001'); set local role authenticated;
 do $$ begin perform public.cancel_booking(tests.id('qb3')); end $$;
 reset role;
 select results_eq($$select state from public.bookings where id in (tests.id('qb3'), tests.id('cb')) order by id$$,
   $$values ('cancelled'::text), ('cancelled'::text)$$, 'A29: cancelling a job also cancels its open change payable');
+
+-- ===== Moving a booking is no way round the 24-hour refund rule =====
+select tests.put('mv1', tests.book('c0000000-0000-4000-8000-000000000007', 'c7000000-0000-4000-8000-000000000001', tests.at('07:00',6)));
+select tests.act('c0000000-0000-4000-8000-000000000001'); set local role authenticated;
+select tests.put('mvq', public.start_change_quote(tests.id('mv1'), 'Extra (synthetic)'));
+select tests.put('mvv', public.issue_quote_version(tests.id('mvq'), '[{"label":"Extra work","amount_minor":20000}]', 15));
+reset role; select tests.act('c0000000-0000-4000-8000-000000000007'); set local role authenticated;
+select tests.put('mvc', public.approve_quote_version(tests.id('mvv')));
+reset role;
+do $$ begin
+  perform private.confirm_paid(tests.hold('mvc'), tests.id('mvc'));
+  perform tests.paid(tests.id('mv1')); perform tests.paid(tests.id('mvc'));
+end $$;
+update public.bookings set during = tstzrange(now() + interval '2 hours', now() + interval '3 hours', '[)') where id in (tests.id('mv1'), tests.id('mvc'));
+select tests.act('c0000000-0000-4000-8000-000000000007'); set local role authenticated;
+select lives_ok($$select public.reschedule_booking(tests.id('mv1'), tests.at('07:00',7))$$, 'late move: the customer may still move the job');
+reset role;
+select results_eq($$select lower(during), moved_late, state from public.bookings where id in (tests.id('mv1'), tests.id('mvc'))$$,
+  $$values (tests.at('07:00',7), true, 'confirmed'::text), (tests.at('07:00',7), true, 'confirmed'::text)$$, 'late move: paid extra work moves with its job');
+select tests.act('c0000000-0000-4000-8000-000000000007'); set local role authenticated;
+select is(public.cancel_booking(tests.id('mv1')), 'cancelled', 'late move: cancelling afterwards gives no refund');
+reset role;
+select is((select count(*)::int from private.payment_refunds r join private.payment_attempts a on a.id = r.attempt_id
+  where a.booking_id in (tests.id('mv1'), tests.id('mvc'))), 0, 'late move: not for the extra work either');
+select tests.put('mv2', tests.book('c0000000-0000-4000-8000-000000000007', 'c7000000-0000-4000-8000-000000000001', tests.at('07:00',6)));
+do $$ begin perform tests.paid(tests.id('mv2')); end $$;
+update public.bookings set moved_late = true, during = tstzrange(now() + interval '2 hours', now() + interval '3 hours', '[)') where id = tests.id('mv2');
+select tests.act('c0000000-0000-4000-8000-000000000001'); set local role authenticated;
+do $$ begin perform public.reschedule_booking(tests.id('mv2'), tests.at('07:00',7)); end $$;
+reset role; select tests.act('c0000000-0000-4000-8000-000000000007'); set local role authenticated;
+select is(public.cancel_booking(tests.id('mv2')), 'cancelled_refund_requested', 'late move: if the business moved it, the customer can cancel for a refund');
+reset role;
+-- The business moves a job from days away to a few hours away.
+select tests.put('mv3', tests.book('c0000000-0000-4000-8000-000000000007', 'c7000000-0000-4000-8000-000000000001', tests.at('08:00',6)));
+do $$ begin perform tests.paid(tests.id('mv3')); end $$;
+select tests.act('c0000000-0000-4000-8000-000000000001'); set local role authenticated;
+do $$ begin perform public.reschedule_booking(tests.id('mv3'), tests.at('08:00',7)); end $$;
+reset role;
+select ok((select moved_by_business from public.bookings where id = tests.id('mv3')), 'business move: remembered');
+update public.bookings set during = tstzrange(now() + interval '3 hours', now() + interval '4 hours', '[)') where id = tests.id('mv3');
+savepoint moved_by_business;
+select tests.act('c0000000-0000-4000-8000-000000000007'); set local role authenticated;
+select is(public.cancel_booking(tests.id('mv3')), 'cancelled_refund_requested', 'business move: a full refund, however short the notice');
+reset role;
+select is((select amount_minor from private.payment_refunds r where r.attempt_id = (select id from private.payment_attempts where booking_id = tests.id('mv3'))),
+  25000::bigint, 'business move: all of the money');
+rollback to moved_by_business;
+select tests.act('c0000000-0000-4000-8000-000000000007'); set local role authenticated;
+do $$ begin perform public.reschedule_booking(tests.id('mv3'), tests.at('08:00',7)); end $$;
+reset role;
+select results_eq($$select moved_by_business, moved_late from public.bookings where id = tests.id('mv3')$$, $$values (false, false)$$,
+  'business move: once the customer picks a time themselves, the normal 24-hour rule applies');
 
 -- ===== Late extra-work payment is refund-only (PR 102 review) =====
 select tests.put('lp', tests.book('c0000000-0000-4000-8000-000000000006', 'c7000000-0000-4000-8000-000000000001', tests.at('17:00',6)));
@@ -439,6 +545,15 @@ select throws_ok($$select public.rebook_after_late_payment(tests.id('lc'), 'c600
 reset role;
 select is((select count(*)::int from public.reservations where booking_id = tests.id('lc') and state = 'active'), 0,
   'late extra work: it holds no reservation');
+select tests.put('lpa', tests.paid(tests.id('lc')));
+insert into private.payment_cases(attempt_id, kind) values (tests.id('lpa'), 'late_payment');
+do $$ begin perform private.request_refund(tests.id('lc'), 5000, 'Synthetic partial refund', 'test/late-partial'); end $$;
+select tests.act('c0000000-0000-4000-8000-000000000006'); set local role authenticated;
+select tests.put('lr', public.refund_late_payment(tests.id('lc')));
+select is(public.refund_late_payment(tests.id('lc')), tests.id('lr'), 'late extra work: asking for the refund twice makes one request');
+reset role;
+select is((select amount_minor from private.payment_refunds where id = tests.id('lr')), 15000::bigint,
+  'late extra work: the refund is what is left after a partial refund');
 
 -- A rebooked quote is offered only slots that fit its own, longer duration.
 select tests.act('c0000000-0000-4000-8000-000000000007'); set local role authenticated;
@@ -501,5 +616,9 @@ select ok(exists(select from public.quotes where id = tests.id('q1') and custome
 select ok(exists(select from public.quote_versions v where v.quote_id = tests.id('q1')
     and v.version = (select version + 10 from public.quote_versions where id = tests.id('v2')) and v.issued_by is null),
   'Quote version is retained without the issuer link');
+select ok(exists(select from private.payment_attempts a join private.payment_refunds r on r.attempt_id = a.id
+    where a.id = tests.id('pa1') and a.customer_id is null and r.id = tests.id('rf1')),
+  'Payment and refund records are retained without the account link');
+
 select * from finish();
 rollback;
