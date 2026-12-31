@@ -115,6 +115,8 @@ describe("/fines/mine", () => {
     expect(html).toContain("payment=pay-1");
     expect(html).toContain("Waiting for the issuer");
     expect(html).not.toContain('type="checkbox"');
+    // Today's price may differ from what was paid, so no amount shows here.
+    expect(html).not.toContain("<b>R");
     expect(html).not.toContain("secure checkout");
   });
 

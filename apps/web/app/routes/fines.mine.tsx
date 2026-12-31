@@ -445,13 +445,16 @@ function FineItem({ fine }: { fine: FineRow }) {
         <FineWhat fine={fine} />
       </span>
       <span className="amt">
-        <b>{rand(fine.payCents)}</b>
+        {/* Today's price may not be what was paid: the payment has the amount. */}
         {fine.settled !== null ? (
           <Link to={paymentHref(fine.settled.payment)}>
             {fine.settled.paid ? "Receipt" : "Payment"}
           </Link>
         ) : (
-          <Link to={fineHref(fine.id)}>Details</Link>
+          <>
+            <b>{rand(fine.payCents)}</b>
+            <Link to={fineHref(fine.id)}>Details</Link>
+          </>
         )}
       </span>
     </li>
