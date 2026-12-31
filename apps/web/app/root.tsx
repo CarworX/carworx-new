@@ -13,6 +13,7 @@ import type { Route } from "./+types/root";
 import { canonicalPath } from "./addresses";
 import { SiteDataContext } from "./ui/site/useSiteViewer";
 import { sandboxEnabled } from "./server/fines/sandbox.server";
+import { SavedProvider } from "./sites/saved";
 import { readViewer } from "./ui/site/viewer.server";
 import geist from "./styles/fonts/Geist-latin.woff2?url";
 import stylesheet from "./styles/app.css?url";
@@ -76,7 +77,9 @@ export default function App({ loaderData }: Route.ComponentProps) {
       {loaderData.origin !== null && canonical !== null ? (
         <link rel="canonical" href={`${loaderData.origin}${canonical}`} />
       ) : null}
-      <Outlet />
+      <SavedProvider signedIn={loaderData.viewer !== null}>
+        <Outlet />
+      </SavedProvider>
       <NavigationLoader />
     </SiteDataContext>
   );

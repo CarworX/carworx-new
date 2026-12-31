@@ -12,10 +12,18 @@ export const meta: Route.MetaFunction = () => [
   { title: "Listings · Admin · CarworX" },
 ];
 
-const STATUSES = ["submitted", "live", "suspended", "draft", "all"] as const;
+const STATUSES = [
+  "submitted",
+  "changes",
+  "live",
+  "suspended",
+  "draft",
+  "all",
+] as const;
 type Status = (typeof STATUSES)[number];
 const TITLES: Record<Status, string> = {
   submitted: "Applications",
+  changes: "New words waiting",
   live: "Businesses",
   suspended: "Suspended listings",
   draft: "Returned to the provider",
@@ -27,7 +35,7 @@ interface Row {
   display_name: string;
   metro: string;
   mode: "fixed" | "mobile" | "both";
-  status: Exclude<Status, "all">;
+  status: Exclude<Status, "all" | "changes">;
   submitted_at: string | null;
   created_at: string;
 }
@@ -40,6 +48,36 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const status = STATUSES.find((s) => s === asked);
   const page = parsePage(url.searchParams.get("page"));
   if (status === undefined || page === null) throwStatus(404, admin.headers);
+  if (status === "changes") {
+    // Live listings whose new name or description waits (plan step C2).
+    const waiting = await admin.supabase
+      .from("listing_edits")
+      .select(
+        "submitted_at, listings!inner(public_id, display_name, metro, mode, status, created_at)",
+      )
+      .eq("status", "waiting")
+      .order("submitted_at")
+      .order("listing_public_id")
+      .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+      .overrideTypes<
+        { submitted_at: string; listings: Omit<Row, "submitted_at"> }[],
+        { merge: false }
+      >();
+    if (waiting.error !== null) throwStatus(503, admin.headers);
+    const found: Row[] = waiting.data.map((w) => ({
+      ...w.listings,
+      submitted_at: w.submitted_at,
+    }));
+    return data(
+      {
+        status,
+        page,
+        rows: found.slice(0, PAGE_SIZE),
+        more: found.length > PAGE_SIZE,
+      },
+      { headers: admin.headers },
+    );
+  }
   let query = admin.supabase
     .from("listings")
     .select(
@@ -78,6 +116,7 @@ export default function AdminListings({ loaderData }: Route.ComponentProps) {
         value={status}
         options={[
           { value: "submitted", label: "Waiting" },
+          { value: "changes", label: "New words" },
           { value: "draft", label: "Sent back" },
           { value: "live", label: "Approved" },
           { value: "suspended", label: "Suspended" },
@@ -103,7 +142,10 @@ export default function AdminListings({ loaderData }: Route.ComponentProps) {
                       : r.mode === "both"
                         ? "Workshop + mobile"
                         : "Mobile"}{" "}
-                    · {r.metro} · {status === "submitted" ? "sent" : "created"}{" "}
+                    · {r.metro} ·{" "}
+                    {status === "submitted" || status === "changes"
+                      ? "sent"
+                      : "created"}{" "}
                     {(r.submitted_at ?? r.created_at).slice(0, 10)}
                     {status === "all" ? ` · ${r.status}` : ""}
                   </>

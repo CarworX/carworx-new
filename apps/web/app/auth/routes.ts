@@ -26,6 +26,9 @@ export const authRoutes: RouteConfigEntry[] = [
   route("account/enquiries", "routes/account.enquiries.tsx"),
   route("account/enquiries/:id", "routes/account.enquiries.$id.tsx"),
   route("account/enquiries/:id/sent", "routes/account.enquiries.$id.sent.tsx"),
+  // Plan step C3: the businesses this person saved.
+  route("account/saved", "routes/account.saved.tsx"),
+  route("account/saved/ids", "routes/account.saved.ids.ts"),
   route("account/:tab", "routes/account.$tab.tsx"),
   route("my-business/organisation/:orgId", "auth/routes/org.tsx"),
   route("admin", "auth/routes/admin.tsx"),
@@ -43,6 +46,12 @@ export const authRoutes: RouteConfigEntry[] = [
   ),
   // Claude 26: per-day opening hours after listing (owner/manager edit).
   route("my-business/hours/:name", "routes/provider.hours.$publicId.tsx"),
+  // Plan step C2: change a live listing.
+  route("my-business/listing/:name", "routes/provider.listing.$name.tsx"),
+  route(
+    "my-business/listing/:name/place",
+    "routes/provider.listing.$name.place.tsx",
+  ),
   route("join/:token?", "routes/join.$token.tsx"),
   // P2-7 (Claude 21): admin tools, listed admin at aal2 only.
   // A7 (B-21): the ID checks Didit sent for a second look.
