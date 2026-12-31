@@ -84,6 +84,7 @@ const ownerClaims = (owner: string) =>
 function fixture(capacity: number, requests: number, ownerId?: string) {
   const id = () => randomUUID();
   const [org, listing, resource, offer] = [id(), id(), id(), id()];
+  const [source, branch] = [id(), id()];
   const owner = ownerId ?? id();
   const customers = Array.from({ length: requests }, id);
   const tag = org.slice(0, 8);
@@ -99,8 +100,12 @@ function fixture(capacity: number, requests: number, ownerId?: string) {
     insert into auth.users(id, email, email_confirmed_at) values ${users.join(", ")};
     insert into public.organisations(id, name) values ('${org}', 'Race Bays ${tag} (synthetic)');
     insert into public.memberships(organisation_id, user_id, role, status) values ('${org}', '${owner}', 'owner', 'active');
-    insert into public.listings(public_id, organisation_id, service_slug, display_name, description, metro, mode, status, provenance_kind, provenance_reference)
-      values ('${listing}', '${org}', 'mobile-repair', 'Race listing (synthetic)', 'Synthetic race fixture', 'Gauteng', 'mobile', 'live', 'admin_import', 'synthetic-race');
+    insert into public.coordinate_sources(id, organisation_id, source_kind, licence_note)
+      values ('${source}', '${org}', 'provider_supplied', 'Synthetic');
+    insert into public.branches(public_id, organisation_id, name, public_address, public_latitude, public_longitude, coordinate_source_id)
+      values ('${branch}', '${org}', 'Race workshop', '1 Synthetic Road', -26.1, 28.0, '${source}');
+    insert into public.listings(public_id, organisation_id, branch_public_id, service_slug, display_name, description, metro, mode, status, provenance_kind, provenance_reference)
+      values ('${listing}', '${org}', '${branch}', 'mobile-repair', 'Race listing (synthetic)', 'Synthetic race fixture', 'Gauteng', 'fixed', 'live', 'admin_import', 'synthetic-race');
     insert into public.resources(id, organisation_id, kind, name, capacity) values ('${resource}', '${org}', 'bay', 'Race bay', ${String(capacity)});
     insert into public.resource_hours(resource_id, organisation_id, weekday, opens, closes)
       select '${resource}', '${org}', w, '06:00', '20:00' from generate_series(1, 7) w;
