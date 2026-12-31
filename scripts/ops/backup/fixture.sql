@@ -172,3 +172,9 @@ insert into private.recovery_codes(user_id, code_hash) values
   ('5eed0000-0000-4000-8000-000000000003', decode(repeat('ab', 32), 'hex'));
 insert into private.security_notices(id, user_id, event) values
   ('c4000000-0000-4000-8000-000000000001','5eed0000-0000-4000-8000-000000000003','codes_created');
+-- Booking emails, invoices (B6, B7): one waiting email, the switch (off) and one invoice.
+insert into private.booking_mail(id, event, side, booking_id, recipient_user_id) values
+  ('b6000000-0000-4000-8000-000000000001','confirmed','customer','b0c00000-0000-4000-8000-000000000003','5eed0000-0000-4000-8000-000000000001');
+insert into private.billing_settings(id, invoices_enabled) values (true, false);
+insert into private.provider_invoices(id, organisation_id, business_name, period_start, period_end, lines, jobs, gross_minor, total_minor, vat_registered) values
+  ('b7000000-0000-4000-8000-000000000001','5eed0000-0000-4000-8000-0000000000a1','Synthetic Wash','2026-11-01','2026-11-30','[{"date":"2026-11-13","service":"Synthetic wash","amount_minor":10000}]',1,10000,1000,false);
