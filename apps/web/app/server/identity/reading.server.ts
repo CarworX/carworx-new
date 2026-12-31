@@ -1,5 +1,5 @@
 import { clean } from "../mail-templates/format";
-import { riskReason } from "./risks";
+import { riskReason, riskWords } from "./risks";
 
 /**
  * What Didit found in one check, read for an admin while they look at it and
@@ -16,6 +16,8 @@ export interface DiditReading {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Letters only: a number or a link in the name field is not a name. */
+const NAME = /^[\p{L}\p{M}\p{Zs}.,'’-]+$/u;
 const DOCUMENTS: Record<string, string> = {
   "Identity Card": "ID card or book",
   "Driver's License": "Driver's licence",
@@ -73,6 +75,7 @@ export function parseReading(input: unknown): DiditReading {
   );
   const number = id?.["personal_number"];
   const born = id?.["date_of_birth"];
+  const name = line(id?.["full_name"], 120);
   const type = line(id?.["document_type"], 40);
   return {
     checks: [
@@ -90,15 +93,9 @@ export function parseReading(input: unknown): DiditReading {
             },
           ]),
     ],
-    warnings: [
-      ...new Set(
-        found
-          .map((w) => line(w["short_description"], 120))
-          .filter((w) => w !== null),
-      ),
-    ].slice(0, 6),
-    document: type === null ? null : (DOCUMENTS[type] ?? type),
-    nameOnDocument: line(id?.["full_name"], 120),
+    warnings: [...new Set(found.map((w) => riskWords(w["risk"])))].slice(0, 6),
+    document: type === null ? null : (DOCUMENTS[type] ?? "Another document"),
+    nameOnDocument: name !== null && NAME.test(name) ? name : null,
     birthDate:
       typeof number === "string" &&
       /^\d{13}$/.test(number) &&

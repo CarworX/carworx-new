@@ -77,19 +77,25 @@ describe("staging fines payments", () => {
     const started = await browser.send(path, checkout);
     expect(started.status).toBe(302);
     const location = started.location ?? "";
-    expect(location).toMatch(/^\/fines\/mine\?payment=[a-f0-9-]+$/);
+    expect(location).toMatch(/^\/fines\/mine\/payments\/[a-f0-9-]{36}$/);
     expect((await browser.send(path, checkout)).location).toBe(location);
-    const id =
-      new URL(location, env.APP_ORIGIN).searchParams.get("payment") ?? "";
+    const id = location.split("/").at(-1) ?? "";
     const receipt = "CXF-" + id.slice(0, 8).toUpperCase();
     const record = `select status,cents,coalesce(receipt_number,'') from public.fines_payments where id='${id}'`;
     expect(sqlRows(record)).toEqual(["created|45000|"]);
-    const checkoutPage = (await browser.send(location + "&status=paid")).body;
-    // A created payment shows the checkout state; nothing is "paid" until the issuer confirms.
-    expect(checkoutPage).toContain(
-      "Checkout started. Waiting for the payment outcome.",
+
+    // A link from before the payment had its own page.
+    expect((await browser.send(`${path}?payment=${id}`)).location).toBe(
+      location,
     );
-    expectNeutralCopy(checkoutPage);
+    // a6-11: what is paid and where to, before leaving. Nothing is paid yet,
+    // whatever the address says.
+    const handoff = (await browser.send(location + "?status=paid")).body;
+    expect(handoff).toContain("Continue to secure checkout");
+    expect(handoff).toContain("GP-2026-118452");
+    expect(handoff).not.toContain(receipt);
+    expectNeutralCopy(handoff);
+    expect((await browser.send(`${location}/receipt.pdf`)).status).toBe(404);
 
     const callback = await sendRaw(
       new Request(new URL("/api/fines/callback", env.APP_ORIGIN), {
@@ -99,17 +105,69 @@ describe("staging fines payments", () => {
       env,
     );
     expect(callback.status).toBe(401);
+    // The issuer can't confirm what nobody paid.
+    await browser.send(location, { form: { intent: "confirm" } });
     expect(sqlRows(record)).toEqual(["created|45000|"]);
 
-    const simulate = (status: string) =>
-      browser.send(path, { form: { intent: "simulate", payment: id, status } });
-    expect((await simulate("pending_issuer")).status).toBe(302);
+    const other = await createConfirmedUser("fines-other");
+    approve(other.id);
+    const otherBrowser = await customer(other.email);
+    const pages = [location, `${location}/checkout`, `${location}/receipt.pdf`];
+    for (const page of pages)
+      expect((await otherBrowser.send(page)).status).toBe(404);
+    expect(
+      (
+        await otherBrowser.send(`${location}/checkout`, {
+          form: { outcome: "pay" },
+        })
+      ).status,
+    ).toBe(404);
+    expect(sqlRows(record)).toEqual(["created|45000|"]);
+
+    // a6-12: the partner took the money, the issuer hasn't confirmed.
+    const pay = { form: { outcome: "pay" } };
+    expect((await browser.send(`${location}/checkout`)).status).toBe(200);
+    expect((await browser.send(`${location}/checkout`, pay)).location).toBe(
+      location,
+    );
     expect(sqlRows(record)).toEqual(["pending_issuer|45000|"]);
-    expect((await simulate("paid")).status).toBe(302);
+    const waiting = (await browser.send(location)).body;
+    expect(waiting).toContain("Payment received. Waiting for");
+    expect(waiting).not.toContain(receipt);
+    expect((await browser.send(`${location}/checkout`)).location).toBe(
+      location,
+    );
+    await browser.send(`${location}/checkout`, { form: { outcome: "fail" } });
+    expect(sqlRows(record)).toEqual(["pending_issuer|45000|"]);
+
+    // a6-13: only the issuer's answer makes a receipt.
+    expect(
+      (await browser.send(location, { form: { intent: "confirm" } })).status,
+    ).toBe(302);
     expect(sqlRows(record)).toEqual([`paid|45000|${receipt}`]);
-    expect((await simulate("failed")).status).toBe(302);
-    expect((await browser.send(location)).body).toContain(receipt);
-    expect(sqlRows(record)).toEqual([`paid|45000|${receipt}`]);
+    const page = (await browser.send(location)).body;
+    expect(page).toContain(receipt);
+    expect(page).toContain("Speeding, 72 km/h in a 60 zone");
+    const pdf = await browser.send(`${location}/receipt.pdf`);
+    expect(pdf.status).toBe(200);
+    expect(pdf.body.startsWith("%PDF-1.4")).toBe(true);
+    expect(pdf.body).toContain(receipt);
+    const list = (await browser.send(`${path}/payments`)).body;
+    expect(list).toContain(receipt);
+    expect(list).toContain(location);
+    const none = (await otherBrowser.send(`${path}/payments`)).body;
+    expect(none).toContain("No payments yet.");
+    expect((await otherBrowser.send(location)).status).toBe(404);
+
+    // One email waits already, so asking for it adds none.
+    const emailed = await browser.send(location, { form: { intent: "email" } });
+    expect(emailed.status).toBe(200);
+    expect(emailed.body).toContain("On its way.");
+    expect(
+      sqlRows(
+        `select event,pending from private.fines_mail where subject_id='${id}'`,
+      ),
+    ).toEqual(["fine_paid|t"]);
 
     // A paid fine can't be paid again, from the list or from its own page.
     const after = (await browser.send(path)).body;
@@ -127,19 +185,5 @@ describe("staging fines payments", () => {
         `select count(*) from public.fines_payments where user_id='${user.id}'`,
       ),
     ).toEqual(["1"]);
-
-    const other = await createConfirmedUser("fines-other");
-    approve(other.id);
-    const otherBrowser = await customer(other.email);
-    const otherPage = await otherBrowser.send(location);
-    expect(otherPage.status).toBe(200);
-    expect(otherPage.body).not.toContain(receipt);
-    expect(
-      (
-        await otherBrowser.send(path, {
-          form: { intent: "simulate", payment: id, status: "paid" },
-        })
-      ).status,
-    ).toBe(404);
   });
 });

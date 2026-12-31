@@ -17,7 +17,6 @@ const fine = (id: string, cents: number) => testFine({ id, cents });
 const loaderData = {
   csrf: "t",
   checkedAt: "2026-11-25T06:15:00Z",
-  payment: null,
   view: {
     kind: "list",
     payable: [fine("GP-1", 45000), fine("GP-2", 25000)],

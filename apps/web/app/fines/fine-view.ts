@@ -152,13 +152,21 @@ export function percentOff(fine: FineRow): string {
   return `${String(Math.round((1 - fine.payCents / fine.amountCents) * 100))}% off`;
 }
 
+/** A due date counts until the end of that day in SAST. */
+function dayPassed(iso: string, now = Date.now()): boolean {
+  const end = Date.parse(iso.length === 10 ? `${iso}T23:59:59.999+02:00` : iso);
+  return end < now;
+}
+
 /** What paying now, or later, means for this fine. */
 export function plainWords(fine: FineRow): string {
   const start =
     fine.discounted && fine.discountUntil !== null
       ? `Pay by ${deadline(fine.discountUntil)} and you pay ${rand(fine.payCents)}. After that it's ${rand(fine.amountCents)}. `
       : fine.due !== null
-        ? `Pay by ${deadline(fine.due)}. `
+        ? dayPassed(fine.due)
+          ? `The due date, ${longDate(fine.due)}, has passed. `
+          : `Pay by ${deadline(fine.due)}. `
         : "";
   return `${start}If you think it's wrong, you can make a representation to the issuer instead of paying.`;
 }
@@ -220,32 +228,4 @@ export function fineById(
   if (result === "unavailable") return null;
   const fine = result.fines.find((f) => f.id === id);
   return fine ? rowOf(fine, settled) : null;
-}
-
-/** What a payment's status says to show. */
-export type PaymentView =
-  /** The checkout was started; no payment outcome has come back yet. */
-  | { kind: "checkout" }
-  /** Payment outcome received; the issuer has not confirmed settlement. */
-  | { kind: "awaiting" }
-  | { kind: "paid"; receipt: string }
-  | { kind: "stopped"; text: string };
-
-/**
- * Only a settled payment (paid, with its receipt) is "paid". A checkout that
- * has not been confirmed by the issuer waits; the browser never marks it paid.
- */
-export function paymentView(
-  status: string,
-  receipt: string | null,
-): PaymentView {
-  if (status === "paid" && receipt !== null) return { kind: "paid", receipt };
-  if (status === "created") return { kind: "checkout" };
-  if (status === "pending_issuer") return { kind: "awaiting" };
-  if (status === "cancelled")
-    return {
-      kind: "stopped",
-      text: "The checkout was cancelled. No payment was made.",
-    };
-  return { kind: "stopped", text: "No payment was confirmed." };
 }

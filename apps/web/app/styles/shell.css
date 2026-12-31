@@ -1600,6 +1600,81 @@
   .cx-pay-box .cx-small {
     text-align: center;
   }
+  /* one row of cx-kv, when the rows need their own element */
+  .cx-kv-row {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+  .cx-kv > .cx-kv-row:not(:last-child) {
+    border-bottom: 1px solid var(--hair);
+  }
+  .cx-kv .cx-kv-row > * {
+    border-bottom: 0;
+  }
+  .cx-handoff {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: var(--space-4);
+    align-items: center;
+    padding: 20px;
+    border-radius: 20px;
+    background: var(--canvas);
+  }
+  .cx-handoff .end {
+    display: grid;
+    gap: var(--space-2);
+    justify-items: center;
+    font: 600 13px var(--font-sans);
+    text-align: center;
+  }
+  .cx-handoff .end small {
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 400;
+  }
+  .cx-handoff .b {
+    display: grid;
+    width: 56px;
+    height: 56px;
+    place-items: center;
+    border-radius: 16px;
+    background: var(--surface);
+  }
+  .cx-handoff .dots {
+    display: flex;
+    gap: 6px;
+  }
+  .cx-handoff .dots i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--blue);
+    opacity: 0.35;
+  }
+  .cx-handoff .dots i:nth-child(2) {
+    opacity: 0.6;
+  }
+  .cx-handoff .dots i:last-child {
+    opacity: 1;
+  }
+  .cx-handoff ~ .cx-note ul {
+    margin: 4px 0 0;
+    padding-left: 18px;
+    list-style: disc;
+  }
+  /* a6-12: the status heads its card instead of being one */
+  .cx-card > .cx-status {
+    padding: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .cx-ref {
+    margin: 0;
+    color: var(--muted);
+    font: 400 12px var(--font-mono);
+    overflow-wrap: anywhere;
+  }
   .cx-receipt-torn {
     position: relative;
     display: grid;
