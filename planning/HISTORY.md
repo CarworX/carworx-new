@@ -589,4 +589,5 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 - A dispute message that is stored but not handled yet now holds a refund, and an admin can't send it meanwhile. If we give up on the message, the money page says so and asks the admin to look in Paystack first.
 - Money that went back without us (a refund made in Paystack's dashboard, or a chargeback we never heard about) opens one case that says so. A closed case isn't opened again.
 - The minute job handles Paystack's messages before it sends refunds.
+- An email that ends within 30 minutes, such as "accepted, pay now", goes out before older ones. Sign-in emails stay first. Migration `20261231139500_mail_soonest_first`.
 - Migration `20261231139000_money_surprises`. `PAYSTACK_ENABLED` stays off on any database that doesn't have it (launch checklist, G4). It isn't in the three staging files, so it needs its own.
