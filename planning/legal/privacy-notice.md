@@ -2,7 +2,7 @@
 
 > **Draft for owner approval.** 2026-11-10 (SAST). Not legal advice (D-045). The right-hand "Basis" notes are for the reviewer and are removed before publishing. Bracketed items wait on owner questions in the [README](README.md). Cross-checked on 2026-11-11 against the POPIA Regulations as amended with effect from 17 April 2025 (GN 6126, GG 52523); see the README's "Regulations cross-check".
 
-**Version:** draft 2 · **Applies from:** [launch date]
+**Version:** draft 3 · **Applies from:** [launch date]
 
 ## 1. Who we are
 
@@ -19,7 +19,7 @@
 
 ## 2. What this covers
 
-This notice covers carworx.app: searching for car-service providers, reading listings and guidance, creating an account, sending an enquiry, writing a review, applying to list a business, checking your ID to see your traffic fines (**My fines**), and contacting us. CarworX is free to use. **My fines isn't open yet.** The parts of this notice about it apply from the day it opens.
+This notice covers carworx.app: searching for car-service providers, reading listings and guidance, creating an account, sending an enquiry, writing a review, applying to list a business, checking your ID to see your traffic fines (**My fines**), and contacting us. CarworX is free to use. **My fines and booking aren't open yet.** The parts of this notice about them apply from the day they open.
 
 ## 3. What we collect, why, and on what basis
 
@@ -35,6 +35,7 @@ This notice covers carworx.app: searching for car-service providers, reading lis
 | Business details, contact person, service area, and for mobile businesses a **private base location and radius** | You apply to list a business | To review and publish the listing. **The base location is never shown publicly** | (b) contract with the provider | Yes, to be listed |
 | Verification evidence | You apply | To grant honest trust labels. Raw evidence is deleted after review (see section 8) | (b) and (f) | Only for the label it supports |
 | Your enquiry: your name, your message, the service, and your car and timing if you add them. Then the replies on both sides | You send an enquiry to a business | To show it to **the business you chose**, so they can reply on CarworX, and to handle any complaint. **We don't give them your email address.** We keep it with the enquiry so we can email you when they reply. Those emails never contain the message itself | (b) actions towards a contract you asked for; (f) | Yes, to send an enquiry. Car and timing are optional |
+| **Address for a mobile job:** your suburb, your street address, and how to get in if you add it | You ask a mobile business to come to you | So the business can judge the travel, and the person doing the job can find you. Section 6 says who sees what | (b) contract: the booking you asked for | Suburb and street address: yes, for a mobile job. Not if you take your car to a workshop. How to get in is optional |
 | Your review: a rating, your words and the service. If you report a review, your reason | You review a business you sent an enquiry to, or report a review | To help other customers. Your review is **public**, with your first name and the first letter of your surname | (f) legitimate interest: honest reviews from real customers | No |
 | The businesses you save | You tap the heart on a business | To show you your own list. **Only you can see it**; the business can't | (b) contract: a feature of your account | No |
 | A request for a service we don't have yet: your email address, the service and the province | You ask us to tell you when a business joins | To email you when one does | (a) consent | No |
@@ -45,7 +46,7 @@ This notice covers carworx.app: searching for car-service providers, reading lis
 | Marketing email permission | Only if you tick the box | To send news. The box is **never** ticked for you, and not unticking a box never counts as permission | (a) consent; s69(1)(a); Regulations reg 6.1 (written consent, free) and 6.4 ("opt-out shall not constitute consent") | No |
 | Security logs, with addresses and coordinates removed | Every request | To keep the site working and safe | (f) | — |
 
-We **don't** store your full ID number, your ID photo or your selfie on CarworX, and we never see your card or bank details. We don't ask **customers** for a home or street address. **Mobile providers** do give us a private base location: if a provider uses their home, that is an exact home location, which is why we advise against it (terms of use, section 7). *Basis: D-099 (result, session reference and last 4 digits only); POPIA s10 (minimality).*
+We **don't** store your full ID number, your ID photo or your selfie on CarworX, and we never see your card or bank details. We ask **customers** for a street address only when they book a mobile job, so the business can come to them. We never ask for it to search, send an enquiry or book at a workshop. **Mobile providers** do give us a private base location: if a provider uses their home, that is an exact home location, which is why we advise against it (terms of use, section 7). *Basis: D-099 (result, session reference and last 4 digits only); POPIA s10 (minimality).*
 
 ## 4. The ID check for My fines
 
@@ -86,6 +87,7 @@ We don't use advertising or tracking cookies. *Basis: cookie names, lifetimes an
 We share only what each recipient needs:
 
 - **With the business you choose.** When you send an enquiry, that business's owners and managers see your name, your message and the details you added. They reply on CarworX. **They don't see your email address or mobile number**, unless you write them in your message. The business then uses what it sees as its own responsible party, under its own obligations.
+- **With the business you ask to come to you.** Its owners and managers see your name. Its team can see your **suburb** and roughly how far away it is, so the business can decide whether to accept. The people it puts on your job also see your first name, if the business allows it. Your **street address and how to get in** open only once you've paid and the booking is confirmed, and only to the team members the business puts on your job. They can open them until 7 days after the job is marked done. A CarworX admin can open them to sort out a problem. Each time anyone opens them, we record who and when. We send **only your suburb** to our map provider, to work out the distance. We never send it your street address, and we don't keep the map point.
 - **With everyone, if you write a review.** Your rating, your words, your first name and the first letter of your surname are public. The business can post a public reply.
 - **With the payment partner for fines**, once My fines opens: [partner's name, and exactly what we send them to find and pay your fines, to be confirmed]. You pay on their page.
 - **With companies that run parts of the service for us (operators)**, under their data processing terms:
@@ -95,7 +97,7 @@ We share only what each recipient needs:
 | Supabase | Database, sign-in and file storage | Database in [London, UK / Frankfurt, Germany], chosen at launch. Supabase may process data "anywhere that Supabase or its Sub-processors maintain facilities" subject to its transfer terms |
 | Didit | The ID check for My fines: ID photo, selfie, face measurements, device and connection details | The European Union (Ireland). Didit's own suppliers may process data in other countries |
 | Cloudflare | Hosting, storage of photos you upload to CarworX and of your data downloads, security, abuse limits, and the form check (Turnstile) | Its global network, including South Africa |
-| Mapbox | Turns the place you type into a map point, and draws the optional map | United States |
+| Mapbox | Turns the place you search for, or the suburb of a mobile job, into a map point, and draws the optional map | United States |
 | Google | "Sign in with Google", if you choose it | United States and elsewhere |
 | Resend | Sends our emails: sign-in, account and enquiry updates | United States |
 
@@ -107,7 +109,7 @@ We don't sell personal information. *Basis: POPIA s18(1)(h)(i) (recipients); s20
 
 Our database and most of our operators are outside South Africa. We send information abroad only as POPIA section 72 allows. [Reviewer: each ground below is a **candidate** that clears only when its prerequisites in the s72 assessment are met; see the CONDITIONAL rows there.]
 
-- **Your account, your listing and enquiries you send:** [proposed wording, to be confirmed by the necessity notes in the s72 assessment, rows T1a, T1b and T2a] we send this abroad because it's needed to perform our agreement with you, or the steps you asked us to take (s72(1)(c)).
+- **Your account, your listing, enquiries you send and mobile jobs you book:** [proposed wording, to be confirmed by the necessity notes in the s72 assessment, rows T1a, T1b and T2a] we send this abroad because it's needed to perform our agreement with you, or the steps you asked us to take (s72(1)(c)).
 - **The ID check:** [proposed wording, valid only once the ID check page says this before you agree, s72 row T7] if you agree to the ID check, you agree to Didit receiving your ID photo, selfie and face measurements in the European Union (s72(1)(b)).
 - **Sign in with Google:** [proposed wording, valid only once the sign-in page shows this notice before the Google button and email sign-up stays an equal choice, s72 row T4] if you choose Google, you agree to Google receiving your sign-in details abroad (s72(1)(b)). You can sign up with email instead.
 - **Everything else**, such as the security and abuse checks on every visit and place searches: [to be completed when the operators' terms have been assessed; see the s72 assessment, rows T1c, T2b, T3 and T6. **This notice can't be published until then.**]
@@ -121,7 +123,9 @@ Our assessment is available on request.
 | Information | Kept for |
 |---|---|
 | Your account, mobile number and profile photo | Until you close your account. It's switched off at once and deleted after 14 days (up to 21 days if our email system is down). You can change your mind within the 14 days |
-| An enquiry and its replies | 12 months from the day you sent it. If you close your account first, we replace your name and email address on the enquiry, and the message stays until then. We keep proof of your agreement for longer: see the last rows of this table |
+| An enquiry and its replies | 12 months from the day you sent it. If you close your account first, we replace your name and email address on the enquiry, and the message stays until then. We keep proof of your agreement for longer: see "Proof that you agreed to something" below |
+| Your street address and how to get in, for a mobile job | 90 days after the job is done, or after a request ends without a job. Longer only while a payment dispute about the job is open. If you close your account, they're deleted with it |
+| The suburb and distance of a mobile job | With the booking: [period to be confirmed]. If you close your account, they're deleted with it |
 | A request for a service we don't have yet | 12 months from your last request |
 | Your saved businesses. Only you can see them | Until you remove them or your account is deleted |
 | Your review | While the business is listed. You can delete it at any time. If you close your account, your name changes to "Former customer" |
@@ -177,6 +181,7 @@ We'll post any change here with a new version number and date, and email account
 
 ### Reviewer notes (remove before publishing)
 
+- **Draft 3 (2026-12-31):** the street address for a mobile job (B4, PR 238, main `23b1133`). Facts from `p.$publicId.book.tsx` (suburb alone goes to Mapbox) and the latest `private.job_address` (confirmed, or done for up to 7 days; assigned active team members, or an admin; every read logged), `bookings_org_select` (any active team member can read suburb and distance, though the booking screens show them to owners and managers only), `private.my_jobs`, `private.purge_booking_addresses` (90 days, open dispute kept) and `private.finalize_account_deletion`. Bookings show locally and on staging only (`bookingsOpen`). **Still missing before bookings open:** the rest of a booking (time, service, note, price), payments and Paystack, and how long bookings are kept.
 - **Draft 2 (2026-12-31):** brought in line with the app at `b10137e`: enquiry replies on CarworX (D-103, `enquiry_private_sender`), reviews, mobile number, 14-day account closure (D-098), Didit ID check and fines (D-099), Resend, cookies and browser storage. My fines and the ID check run on staging only (`CARWORX_ENV`), so the notice says they aren't open yet.
 - **Not true yet, must be fixed or decided before launch:** see "Before My fines can open" in the [README](README.md) (OQ-L8 to OQ-L12). In particular, no job closes My fines when consent is withdrawn; support must do it by hand.
 - **Enquiries:** the provider is a recipient (s18(1)(h)(i)), named in sections 3 and 6.
