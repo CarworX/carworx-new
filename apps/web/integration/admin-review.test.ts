@@ -14,7 +14,7 @@ import {
   totp,
 } from "./harness";
 
-// P2-7 (Claude 21): admin review, suspension, claims, disputes, revocation
+// P2-7 (Claude 21): admin review, suspension, revocation
 // and the audit view, through the built Worker with a real TOTP step-up.
 // Every admin route is 404 to non-admins and redirects aal1 admins to
 // /sign-in/security-code; the database refuses aal1 too. SYNTHETIC DATA ONLY.
@@ -23,7 +23,6 @@ const ADMIN_PATHS = [
   "/admin/today",
   "/admin/listings",
   "/admin/listings?status=live",
-  "/admin/claims",
   "/admin/audit",
   "/admin/listings/ca7c1000-0000-4000-8000-000000000001",
 ];
@@ -254,113 +253,10 @@ describe("paging", () => {
     expect(
       (await admin.send("/admin/listings?status=live&page=0")).status,
     ).toBe(404);
-    expect((await admin.send("/admin/claims?page=x")).status).toBe(404);
   });
 });
 
-describe("claims", () => {
-  it("a disputed claim is upheld; a later claim transfers control and is reversed (A12)", async () => {
-    const owner = await applyAs("p27-claim-owner", {
-      ...fixed,
-      businessName: "Contested Motors (synthetic)",
-    });
-    await admin.send(`/admin/listings/${owner.publicId}`, {
-      form: { intent: "decide", decision: "approve", method: "phone_call" },
-    });
-
-    // Claim 1, disputed by the owner, upheld by the admin.
-    const c1 = await createConfirmedUser("p27-claimant-1");
-    const c1b = await signIn(c1.email);
-    await c1b.send(`/list-your-business/claim/${address(owner.publicId)}`);
-    await c1b.send(`/list-your-business/claim/${address(owner.publicId)}`, {
-      form: {
-        evidence: "document",
-        documentReference: "Synthetic lease ref 1",
-      },
-    });
-    const ownerPage = await owner.browser.send("/my-business");
-    const claim1 = attr(ownerPage.body, "data-claim") ?? "";
-    await owner.browser.send("/my-business", {
-      form: {
-        intent: "dispute",
-        claim: claim1,
-        reason: "Synthetic: I run this workshop",
-      },
-    });
-    const list = await admin.send("/admin/claims");
-    expect(list.body).toContain(`data-row="${claim1}"`);
-    const detail = await admin.send(`/admin/claims/${claim1}`);
-    expect(detail.body).toContain('data-claim-status="disputed"');
-    const dispute = attr(detail.body, "data-dispute") ?? "";
-    expect(
-      (
-        await admin.send(`/admin/claims/${claim1}`, {
-          form: {
-            intent: "uphold",
-            dispute,
-            note: "Synthetic: owner evidence stronger",
-          },
-        })
-      ).status,
-    ).toBe(302);
-    expect((await admin.send(`/admin/claims/${claim1}`)).body).toContain(
-      'data-claim-status="rejected"',
-    );
-
-    // Claim 2: approved, so control transfers; the old owner loses access.
-    const c2 = await createConfirmedUser("p27-claimant-2");
-    const c2b = await signIn(c2.email);
-    await c2b.send(`/list-your-business/claim/${address(owner.publicId)}`);
-    await c2b.send(`/list-your-business/claim/${address(owner.publicId)}`, {
-      form: { evidence: "business_email" },
-    });
-    const claim2 =
-      sqlRows(
-        `select id from public.listing_claims where claimant_id = '${c2.id}'`,
-      )[0] ?? "";
-    expect(
-      (
-        await admin.send(`/admin/claims/${claim2}`, {
-          form: { intent: "approve", method: "registry_check", note: "" },
-        })
-      ).status,
-    ).toBe(302);
-    expect((await c2b.send("/my-business")).body).toContain(owner.publicId);
-    const displaced = await owner.browser.send("/my-business");
-    expect(displaced.body).not.toContain(`data-listing="${owner.publicId}"`);
-    expect(displaced.body).toContain(`data-claim="${claim2}"`);
-
-    // The displaced owner disputes; upholding reverses the transfer.
-    await owner.browser.send("/my-business", {
-      form: {
-        intent: "dispute",
-        claim: claim2,
-        reason: "Synthetic: transfer was wrong",
-      },
-    });
-    const d2 =
-      attr(
-        (await admin.send(`/admin/claims/${claim2}`)).body,
-        "data-dispute",
-      ) ?? "";
-    await admin.send(`/admin/claims/${claim2}`, {
-      form: {
-        intent: "uphold",
-        dispute: d2,
-        note: "Synthetic: transfer reversed",
-      },
-    });
-    expect((await admin.send(`/admin/claims/${claim2}`)).body).toContain(
-      'data-claim-status="reversed"',
-    );
-    expect((await owner.browser.send("/my-business")).body).toContain(
-      `data-listing="${owner.publicId}"`,
-    );
-    expect((await c2b.send("/my-business")).body).not.toContain(
-      `data-listing="${owner.publicId}"`,
-    );
-  });
-
+describe("former staff", () => {
   it("an admin removes a former staff member from the listing page", async () => {
     const owner = await applyAs("p27-staff-owner", {
       ...fixed,
@@ -389,16 +285,13 @@ describe("audit view", () => {
   it("lists decisions newest first, filters by table and never shows reasons", async () => {
     const all = await admin.send("/admin/audit");
     expect(all.status).toBe(200);
-    expect(all.body).toContain('data-audit="insert listing_decisions"');
+    expect(all.body).toContain("data-audit=");
     const decisions = await admin.send("/admin/audit?table=listing_decisions");
+    expect(decisions.body).toContain('data-audit="insert listing_decisions"');
     expect(decisions.body).toContain("decision: approved");
     expect(decisions.body).not.toContain('data-audit="insert listings"');
-    for (const reason of [
-      "Synthetic: complaint",
-      "Synthetic: add a phone",
-      "Synthetic lease",
-    ])
-      expect(all.body).not.toContain(reason);
+    for (const reason of ["Synthetic: complaint", "Synthetic: add a phone"])
+      expect(all.body + decisions.body).not.toContain(reason);
     expect((await admin.send("/admin/audit?table=secrets")).status).toBe(404);
     expect((await admin.send("/admin/audit?before=1;drop")).status).toBe(404);
   });

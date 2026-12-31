@@ -98,7 +98,7 @@ describe("/my-business/get-listed: the preview application", () => {
   it("business: name and role as real fields", () => {
     const h = render("business");
     expect(h).toContain("Tell us who you are");
-    expect(h).toContain('href="/list-your-business/claim"');
+    expect(h).not.toMatch(/claim/i);
     expect(h).toContain('name="businessName"');
     expect(h).toContain('value="Shine Bay Car Wash"');
     expect(h).toMatch(/name="role" value="owner"[^>]*checked/);

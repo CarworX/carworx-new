@@ -700,32 +700,6 @@ function Application({ loaderData, actionData }: Route.ComponentProps) {
                 />
                 {step === "business" ? (
                   <>
-                    <ObQ id="path" title="What would you like to do?">
-                      <div className="ob-tiles">
-                        <label className="ob-tile">
-                          <input
-                            type="radio"
-                            value="new"
-                            defaultChecked
-                            readOnly
-                          />
-                          <span className="ic">
-                            <ObIcon name="plus" />
-                          </span>
-                          <b>List a new business</b>
-                          <small>Start fresh. Takes about 2 minutes.</small>
-                        </label>
-                        <a className="ob-tile" href="/list-your-business/claim">
-                          <span className="ic">
-                            <ObIcon name="flag" />
-                          </span>
-                          <b>Claim an existing listing</b>
-                          <small>
-                            Find your business on CarworX and request access.
-                          </small>
-                        </a>
-                      </div>
-                    </ObQ>
                     <ObQ
                       id="name"
                       group={false}

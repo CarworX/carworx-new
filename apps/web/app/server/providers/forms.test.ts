@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  claimCursor,
+  rowCursor,
   parseApplication,
-  parseClaimCursor,
-  parseClaim,
+  parseRowCursor,
   parseDecision,
   parseDescription,
   parseId,
@@ -104,18 +103,18 @@ describe("parseDescription", () => {
   });
 });
 
-describe("parseClaimCursor", () => {
+describe("parseRowCursor", () => {
   const id = "0b0b5f4e-2f8c-4b55-9a52-6a5f3c7d1e20";
   it("round-trips a PostgREST timestamp and id", () => {
     const at = "2026-01-01T12:00:00.123456+00:00";
-    expect(parseClaimCursor(claimCursor({ created_at: at, id }))).toEqual({
+    expect(parseRowCursor(rowCursor({ created_at: at, id }))).toEqual({
       at,
       id,
     });
   });
 
   it("no cursor is the first page", () => {
-    expect(parseClaimCursor(null)).toBeNull();
+    expect(parseRowCursor(null)).toBeNull();
   });
 
   it.each([
@@ -127,24 +126,7 @@ describe("parseClaimCursor", () => {
     `2026-01-01T12:00:00Z_${id.toUpperCase()}`,
     `"2026-01-01T12:00:00Z"_${id}`,
   ])("rejects %j", (value) => {
-    expect(parseClaimCursor(value)).toBe("invalid");
-  });
-});
-
-describe("parseClaim", () => {
-  it("business email needs no reference", () => {
-    expect(
-      parseClaim(form({ evidence: "business_email", documentReference: "x" })),
-    ).toEqual({ p_evidence: "business_email", p_document_reference: null });
-  });
-  it("a document needs a reference", () => {
-    expect(parseClaim(form({ evidence: "document" }))).toBeNull();
-    expect(
-      parseClaim(form({ evidence: "document", documentReference: "Ref 42" })),
-    ).toEqual({ p_evidence: "document", p_document_reference: "Ref 42" });
-  });
-  it("rejects other evidence", () => {
-    expect(parseClaim(form({ evidence: "trust me" }))).toBeNull();
+    expect(parseRowCursor(value)).toBe("invalid");
   });
 });
 
@@ -207,8 +189,8 @@ describe("problemFrom", () => {
       "not_allowed",
     );
     expect(problemFrom({ code: "22023" })).toBe("invalid_input");
-    expect(problemFrom({ code: "P0001", message: "claim_pending" })).toBe(
-      "claim_pending",
+    expect(problemFrom({ code: "P0001", message: "not_live" })).toBe(
+      "not_live",
     );
     expect(
       problemFrom({ code: "P0001", message: "<script>alert(1)</script>" }),

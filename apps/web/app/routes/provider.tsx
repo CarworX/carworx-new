@@ -1,6 +1,6 @@
 import { SetupHub } from "../team/Hub";
 import { teamMembers } from "../team/server";
-import { data, Link } from "react-router";
+import { data } from "react-router";
 
 import { businessHref } from "../addresses";
 import { field } from "../auth/forms";
@@ -8,9 +8,6 @@ import { throwRedirect, throwStatus } from "../auth/http.server";
 import { requireSignedIn } from "../auth/session.server";
 import { CsrfField } from "../auth/ui";
 import {
-  claimCursor,
-  CLAIMS_PAGE,
-  parseClaimCursor,
   parseId,
   parseDescription,
   parseReason,
@@ -52,24 +49,6 @@ interface Decision {
   reason: string | null;
   decided_at: string;
 }
-interface Claim {
-  id: string;
-  listing_public_id: string;
-  organisation_id: string;
-  claimant_id: string;
-  status: string;
-  evidence_kind: string;
-  email_domain: string | null;
-  created_at: string;
-}
-
-const CLAIM_COLUMNS =
-  "id, listing_public_id, organisation_id, claimant_id, status, evidence_kind, email_domain, created_at";
-
-function pageHref(claims: string): string {
-  return `/my-business?${new URLSearchParams({ claims })}`;
-}
-
 const STATUS_COPY: Record<Listing["status"], string> = {
   draft: "Needs changes",
   submitted: "Waiting for review",
@@ -87,8 +66,6 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const db = signedIn.supabase;
   const uid = signedIn.user.id;
   const url = new URL(request.url);
-  const cursor = parseClaimCursor(url.searchParams.get("claims"));
-  if (cursor === "invalid") throwStatus(404, signedIn.headers);
   const mine = await db
     .from("memberships")
     .select("id, organisation_id, user_id, role, status, created_at")
@@ -104,7 +81,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     .filter((m) => m.role === "owner")
     .map((m) => m.organisation_id);
 
-  const [orgs, listings, members, actionable, own] = await Promise.all([
+  const [orgs, listings, members] = await Promise.all([
     db
       .from("organisations")
       .select("id, name")
@@ -124,40 +101,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       .in("organisation_id", controlled)
       .order("created_at")
       .overrideTypes<Membership[], { merge: false }>(),
-    // Every claim someone else made that can still be disputed, newest
-    // first, a page at a time (keyset on created_at then id, so ties keep a
-    // stable order and the server's row cap never hides one). RLS keeps
-    // this to claims on my businesses and transfers that displaced me.
-    (cursor === null
-      ? db.from("listing_claims").select(CLAIM_COLUMNS)
-      : db
-          .from("listing_claims")
-          .select(CLAIM_COLUMNS)
-          .or(
-            `created_at.lt."${cursor.at}",and(created_at.eq."${cursor.at}",id.lt.${cursor.id})`,
-          )
-    )
-      .in("status", ["submitted", "approved", "disputed"])
-      .neq("claimant_id", uid)
-      .order("created_at", { ascending: false })
-      .order("id", { ascending: false })
-      .limit(CLAIMS_PAGE + 1)
-      .overrideTypes<Claim[], { merge: false }>(),
-    db
-      .from("listing_claims")
-      .select(CLAIM_COLUMNS)
-      .eq("claimant_id", uid)
-      .order("created_at", { ascending: false })
-      .limit(50)
-      .overrideTypes<Claim[], { merge: false }>(),
   ]);
-  if (
-    orgs.error !== null ||
-    listings.error !== null ||
-    members.error !== null ||
-    actionable.error !== null ||
-    own.error !== null
-  )
+  if (orgs.error !== null || listings.error !== null || members.error !== null)
     throwStatus(503, signedIn.headers);
   const liveListings = listings.data.filter(
     (listing) => listing.status === "live",
@@ -226,36 +171,13 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   ))
     for (const r of rows) names.set(r.user_id, r.display_name);
 
-  const page = actionable.data.slice(0, CLAIMS_PAGE);
-  const last = page.at(-1);
-  // Names for claimed listings that aren't mine, from the public catalogue in
-  // one read. A hidden or removed listing (or a failed read) has no name here.
-  const claimNames = new Map(
-    listings.data.map((l) => [l.public_id, l.display_name]),
-  );
-  const unnamed = [
-    ...new Set([...page, ...own.data].map((c) => c.listing_public_id)),
-  ].filter((id) => !claimNames.has(id));
-  if (unnamed.length > 0) {
-    const published = await db
-      .from("listing_public")
-      .select("public_id, display_name")
-      .in("public_id", unnamed)
-      .overrideTypes<
-        { public_id: string; display_name: string }[],
-        { merge: false }
-      >();
-    for (const l of published.data ?? [])
-      claimNames.set(l.public_id, l.display_name);
-  }
   return data(
     {
       csrf: context.security.csrfToken,
       uid,
       notice:
-        (["applied", "claimed", "done"] as const).find((k) =>
-          url.searchParams.has(k),
-        ) ?? null,
+        (["applied", "done"] as const).find((k) => url.searchParams.has(k)) ??
+        null,
       orgs: orgs.data.map((o) => ({
         ...o,
         role: mine.data.find((m) => m.organisation_id === o.id)?.role,
@@ -289,21 +211,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
                   ?.public_id ?? "",
               ),
       })),
-      // Claims on businesses I control, by other people.
-      against: page.filter((c) => controlled.includes(c.organisation_id)),
-      // Claims that moved control away from me: I can still dispute them.
-      displaced: page.filter(
-        (c) =>
-          !controlled.includes(c.organisation_id) && c.status === "approved",
-      ),
-      mineClaims: own.data,
-      claimNames: Object.fromEntries(claimNames),
       enquiriesWaiting: controlled.length === 0 ? null : (waiting.count ?? 0),
-      olderClaims:
-        actionable.data.length > CLAIMS_PAGE && last !== undefined
-          ? claimCursor(last)
-          : null,
-      claimsPaged: cursor !== null,
     },
     { headers: signedIn.headers },
   );
@@ -322,15 +230,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       },
     );
   let result: { error: { code?: string; message?: string } | null };
-  if (intent === "dispute") {
-    const claim = parseId(form, "claim");
-    const reason = parseReason(form, "reason", 10, 1000);
-    if (claim === null || reason === null) return fail("invalid_input");
-    result = await signedIn.supabase.rpc("dispute_claim", {
-      p_claim: claim,
-      p_reason: reason,
-    });
-  } else if (intent === "resubmit") {
+  if (intent === "resubmit") {
     const listing = parseId(form, "listing");
     const name = parseReason(form, "displayName", 2, 160);
     const description = parseDescription(form);
@@ -367,10 +267,6 @@ const NOTICE = {
     "Application sent.",
     "An admin will review it. You'll see the outcome here.",
   ],
-  claimed: [
-    "Claim sent.",
-    "An admin will review it. Nothing changes until they do.",
-  ],
   done: ["Done.", ""],
 } as const;
 
@@ -378,18 +274,7 @@ export default function Provider({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const {
-    orgs,
-    against,
-    displaced,
-    mineClaims,
-    olderClaims,
-    claimsPaged,
-    csrf,
-    uid,
-    notice,
-    claimNames: names,
-  } = loaderData;
+  const { orgs, csrf, uid, notice } = loaderData;
   return (
     <PublicShell signedIn>
       <h1 className="cx-h1">
@@ -582,64 +467,6 @@ export default function Provider({
         </section>
       ))}
 
-      {[...against, ...displaced].length > 0 ||
-      olderClaims !== null ||
-      claimsPaged ? (
-        <section className="mt-10" data-claims-section>
-          <h2 className="type-title">Claims on your business</h2>
-          {[...against, ...displaced].map((c) => (
-            <article
-              key={c.id}
-              className="rounded-2xl bg-[var(--surface)] mt-4 grid gap-3 p-4"
-              data-claim={c.id}
-              data-claim-status={c.status}
-            >
-              <p className="type-body">
-                Someone asked to manage{" "}
-                <b>
-                  {names[c.listing_public_id] ??
-                    `listing ${c.listing_public_id.slice(0, 8)}`}
-                </b>{" "}
-                (
-                {c.evidence_kind === "business_email"
-                  ? `business email at ${c.email_domain ?? ""}`
-                  : "document for an admin to review"}
-                ). Status: {c.status}.
-              </p>
-              {c.status === "submitted" || c.status === "approved" ? (
-                <form method="post" className="grid gap-3">
-                  <CsrfField token={csrf} />
-                  <input type="hidden" name="intent" value="dispute" />
-                  <input type="hidden" name="claim" value={c.id} />
-                  <TextField
-                    label="Why this claim is wrong"
-                    name="reason"
-                    required
-                    minLength={10}
-                    maxLength={1000}
-                  />
-                  <div>
-                    <Button type="submit">Dispute this claim</Button>
-                  </div>
-                </form>
-              ) : null}
-            </article>
-          ))}
-          <nav className="mt-4 flex flex-wrap gap-4" aria-label="More claims">
-            {claimsPaged ? (
-              <Link to="/my-business" data-claims-newest>
-                Back to the newest claims
-              </Link>
-            ) : null}
-            {olderClaims !== null ? (
-              <Link to={pageHref(olderClaims)} data-claims-older>
-                Show older claims
-              </Link>
-            ) : null}
-          </nav>
-        </section>
-      ) : null}
-
       {loaderData.enquiriesWaiting !== null ? (
         <section className="mt-10" data-enquiries-link>
           <h2 className="type-title">Enquiries</h2>
@@ -653,21 +480,6 @@ export default function Provider({
           <ButtonLink href="/my-business/enquiries" size="sm" className="mt-3">
             Open enquiries
           </ButtonLink>
-        </section>
-      ) : null}
-
-      {mineClaims.length > 0 ? (
-        <section className="mt-10">
-          <h2 className="type-title">Your claims</h2>
-          <ul className="mt-2 grid gap-2">
-            {mineClaims.map((c) => (
-              <li key={c.id} data-my-claim={c.id} data-claim-status={c.status}>
-                {names[c.listing_public_id] ??
-                  `Listing ${c.listing_public_id.slice(0, 8)}`}
-                : {c.status}
-              </li>
-            ))}
-          </ul>
         </section>
       ) : null}
     </PublicShell>

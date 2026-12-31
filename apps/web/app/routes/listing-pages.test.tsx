@@ -63,7 +63,7 @@ describe("/business/:name: the preview listing view", () => {
     expect(h).toContain("12 Kestrel Lane, Rosebank · Gauteng");
     expect(h).toContain('id="hours"');
     expect(h).toContain('id="enquiry"');
-    expect(h).toContain(`href="/list-your-business/claim/${ID}"`);
+    expect(h).not.toMatch(/claim this|is this your business/i);
     expect(h).toContain('href="/services/wash-and-detailing"');
     expect(h).toContain('href="/sign-up"');
     expect(h).not.toMatch(/fictional|example listing|demo/i);

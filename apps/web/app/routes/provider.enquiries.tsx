@@ -17,9 +17,9 @@ import {
   type Tag,
 } from "../enquiries/view";
 import {
-  claimCursor,
+  rowCursor,
   PAGE_SIZE,
-  parseClaimCursor,
+  parseRowCursor,
 } from "../server/providers/forms";
 import { ButtonLink } from "../ui/Button";
 import { StatusNote } from "../ui/Note";
@@ -63,7 +63,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const url = new URL(request.url);
   const tab =
     TABS.find((t) => t.tab === url.searchParams.get("tab")) ?? TABS[0];
-  const cursor = parseClaimCursor(url.searchParams.get("before"));
+  const cursor = parseRowCursor(url.searchParams.get("before"));
   if (cursor === "invalid") throwStatus(404, signedIn.headers);
   const mine = await enquiryBusinesses(db);
   if (mine === null) throwStatus(503, signedIn.headers);
@@ -136,7 +136,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       }),
       older:
         rows.data.length > PAGE_SIZE && last !== undefined
-          ? claimCursor({ created_at: last.last_activity_at, id: last.id })
+          ? rowCursor({ created_at: last.last_activity_at, id: last.id })
           : null,
     },
     { headers: signedIn.headers },

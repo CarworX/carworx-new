@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 // A12 (PLAN §11) in a real browser: application → approval → live; a
-// disputed claim; a suspension. Drives Chromium with the pinned `playwright`
+// suspension. Drives Chromium with the pinned `playwright`
 // against the PRODUCTION BUILD of the Worker (build/server/index.js), served
 // in Node with build/client as static assets, and the local Supabase stack.
 //
@@ -310,64 +310,7 @@ try {
   );
   await shot(visitor, "05-public-listing-live");
 
-  // 2. A disputed claim
-  const claimant = await user("claimant");
-  const claimer = await page(browser);
-  await signIn(claimer, claimant.email);
-  await claimer.goto(`${ORIGIN}/list-your-business/claim/${publicId}`);
-  // Zero-typed claim (O3): Business → Proof (picks only) → Check → Send.
-  await claimer.getByRole("link", { name: "Continue to proof" }).click();
-  await claimer.getByLabel(/Business document/).check();
-  await claimer.getByLabel("Document type").selectOption("lease");
-  await claimer.getByLabel("Year").selectOption({ index: 1 });
-  await claimer.getByLabel("Month").selectOption({ index: 1 });
-  await claimer.getByLabel("Day").selectOption({ index: 1 });
-  await shot(claimer, "06-claim");
-  await claimer.getByRole("button", { name: "Review claim" }).click();
-  await claimer.getByRole("button", { name: "Send claim" }).click();
-  await claimer.waitForURL(/claimed=1/);
-  await provider.goto(`${ORIGIN}/my-business`);
-  await provider
-    .getByLabel("Why this claim is wrong")
-    .fill("Synthetic: I run this workshop");
-  await shot(provider, "07-provider-claim-to-dispute");
-  await provider.getByRole("button", { name: "Dispute this claim" }).click();
-  await provider.waitForURL(/done=1/);
-  check(
-    "claim is disputed",
-    (await provider.locator('[data-claim-status="disputed"]').count()) === 1,
-  );
-  await admin.goto(`${ORIGIN}/admin/claims`);
-  await shot(admin, "08-admin-claims");
-  // Open this run's own claim: the list may hold other synthetic claims.
-  const claimId =
-    (await provider
-      .locator("[data-claim]")
-      .first()
-      .getAttribute("data-claim")) ?? "";
-  check(
-    "admin claims list shows the disputed claim",
-    (await admin.locator(`[data-row="${claimId}"]`).count()) === 1,
-  );
-  await admin.goto(`${ORIGIN}/admin/claims/${claimId}`);
-  await admin
-    .getByLabel("Why you uphold it")
-    .fill("Synthetic: the owner's evidence is stronger");
-  await shot(admin, "09-admin-dispute");
-  await admin.getByRole("button", { name: "Uphold dispute" }).click();
-  await admin.waitForURL(/done=1/);
-  check(
-    "upheld dispute rejects the claim",
-    (await admin.locator('[data-claim-status="rejected"]').count()) === 1,
-  );
-  check(
-    "control did not transfer",
-    psql(`select count(*) from public.memberships m join public.listings l on l.organisation_id = m.organisation_id
-      where l.public_id = '${publicId}' and m.status = 'active' and m.user_id = '${claimant.id}'`) ===
-      "0",
-  );
-
-  // 3. A suspension
+  // 2. A suspension
   await admin.goto(`${ORIGIN}/admin/listings/${publicId}`);
   await admin.getByLabel(/^Reason/).fill("Synthetic: complaint under review");
   await admin.getByRole("button", { name: "Suspend listing" }).click();

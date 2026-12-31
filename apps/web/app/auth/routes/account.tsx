@@ -68,8 +68,8 @@ export default function Account({ loaderData }: Route.ComponentProps) {
         <Link to="/account/security">Security</Link>
       </p>
       <p>
-        <Link to="/my-business">See your listings, decisions and claims</Link>{" "}
-        or <Link to="/list-your-business">apply to list a business</Link>.
+        <Link to="/my-business">See your listings and decisions</Link> or{" "}
+        <Link to="/list-your-business">apply to list a business</Link>.
       </p>
       <Form method="post" action="/sign-out" reloadDocument>
         <CsrfField token={loaderData.csrf} />

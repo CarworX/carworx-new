@@ -36,7 +36,6 @@ export const authRoutes: RouteConfigEntry[] = [
   // D-103: customers' enquiries, by whose turn it is, and one conversation.
   route("my-business/enquiries", "routes/provider.enquiries.tsx"),
   route("my-business/enquiries/:id", "routes/provider.enquiries.$id.tsx"),
-  route("list-your-business/claim", "routes/provider.get-listed.claim.tsx"),
   route("list-your-business/:step", "routes/provider.get-listed.$step.tsx"),
   route(
     "my-business/setup/:task/:step",
@@ -45,10 +44,6 @@ export const authRoutes: RouteConfigEntry[] = [
   // Claude 26: per-day opening hours after listing (owner/manager edit).
   route("my-business/hours/:name", "routes/provider.hours.$publicId.tsx"),
   route("join/:token?", "routes/join.$token.tsx"),
-  route(
-    "list-your-business/claim/:name",
-    "routes/provider.claim.$publicId.tsx",
-  ),
   // P2-7 (Claude 21): admin tools, listed admin at aal2 only.
   // A7 (B-21): the ID checks Didit sent for a second look.
   route("admin/id-checks", "routes/admin.id-checks.tsx"),
@@ -58,8 +53,6 @@ export const authRoutes: RouteConfigEntry[] = [
   route("admin/listings", "routes/admin.listings.tsx"),
   route("admin/today", "routes/admin.today.tsx"),
   route("admin/listings/:publicId", "routes/admin.listings.$publicId.tsx"),
-  route("admin/claims", "routes/admin.claims.tsx"),
-  route("admin/claims/:id", "routes/admin.claims.$id.tsx"),
   route("admin/audit", "routes/admin.audit.tsx"),
   // P2-5 (Claude 22): private demand capture and support cases, aal2 only.
   route("admin/demand", "routes/admin.demand.tsx"),

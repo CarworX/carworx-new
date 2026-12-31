@@ -17,11 +17,6 @@ interface Application {
   submitted_at: string | null;
   created_at: string;
 }
-interface Claim {
-  id: string;
-  listing_public_id: string;
-  created_at: string;
-}
 interface Decision {
   id: string;
   listing_public_id: string;
@@ -33,71 +28,46 @@ interface Decision {
 export async function loader({ request, context }: Route.LoaderArgs) {
   const admin = await requireAdmin(request, context.security);
   const db = admin.supabase;
-  const [
-    applications,
-    disputes,
-    claims,
-    support,
-    businesses,
-    decisions,
-    reviews,
-  ] = await Promise.all([
-    db
-      .from("listings")
-      .select("public_id, display_name, submitted_at, created_at", {
-        count: "exact",
-      })
-      .eq("status", "submitted")
-      .order("submitted_at", { ascending: true, nullsFirst: true })
-      .order("public_id")
-      .limit(5)
-      .overrideTypes<Application[], { merge: false }>(),
-    db
-      .from("listing_claims")
-      .select("id, listing_public_id, created_at", { count: "exact" })
-      .eq("status", "disputed")
-      .order("created_at")
-      .order("id")
-      .limit(5)
-      .overrideTypes<Claim[], { merge: false }>(),
-    db
-      .from("listing_claims")
-      .select("id", { count: "exact", head: true })
-      .eq("status", "submitted"),
-    db
-      .from("support_cases")
-      .select("id", { count: "exact", head: true })
-      .eq("status", "open"),
-    db
-      .from("listings")
-      .select("public_id", { count: "exact", head: true })
-      .eq("status", "live"),
-    db
-      .from("listing_decisions")
-      .select("id, listing_public_id, decision, decided_at")
-      .eq("decided_by", admin.user.id)
-      .order("decided_at", { ascending: false })
-      .order("id")
-      .limit(5)
-      .overrideTypes<Decision[], { merge: false }>(),
-    db.rpc("admin_today_review_counts").single().overrideTypes<
-      {
-        pending_identity_reviews: number;
-        reported_reviews: number;
-      },
-      { merge: false }
-    >(),
-  ]);
+  const [applications, support, businesses, decisions, reviews] =
+    await Promise.all([
+      db
+        .from("listings")
+        .select("public_id, display_name, submitted_at, created_at", {
+          count: "exact",
+        })
+        .eq("status", "submitted")
+        .order("submitted_at", { ascending: true, nullsFirst: true })
+        .order("public_id")
+        .limit(5)
+        .overrideTypes<Application[], { merge: false }>(),
+      db
+        .from("support_cases")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "open"),
+      db
+        .from("listings")
+        .select("public_id", { count: "exact", head: true })
+        .eq("status", "live"),
+      db
+        .from("listing_decisions")
+        .select("id, listing_public_id, decision, decided_at")
+        .eq("decided_by", admin.user.id)
+        .order("decided_at", { ascending: false })
+        .order("id")
+        .limit(5)
+        .overrideTypes<Decision[], { merge: false }>(),
+      db.rpc("admin_today_review_counts").single().overrideTypes<
+        {
+          pending_identity_reviews: number;
+          reported_reviews: number;
+        },
+        { merge: false }
+      >(),
+    ]);
   if (
-    [
-      applications,
-      disputes,
-      claims,
-      support,
-      businesses,
-      decisions,
-      reviews,
-    ].some((result) => result.error !== null)
+    [applications, support, businesses, decisions, reviews].some(
+      (result) => result.error !== null,
+    )
   ) {
     throwStatus(503, admin.headers);
   }
@@ -105,15 +75,12 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     {
       counts: {
         applications: applications.count ?? 0,
-        disputes: disputes.count ?? 0,
-        claims: claims.count ?? 0,
         support: support.count ?? 0,
         businesses: businesses.count ?? 0,
         pending_identity_reviews: reviews.data?.pending_identity_reviews ?? 0,
         reported_reviews: reviews.data?.reported_reviews ?? 0,
       },
       applications: applications.data ?? [],
-      disputes: disputes.data ?? [],
       decisions: decisions.data ?? [],
     },
     { headers: admin.headers },
@@ -121,22 +88,12 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 }
 
 export default function AdminToday({ loaderData }: Route.ComponentProps) {
-  const { counts, disputes, applications, decisions } = loaderData;
+  const { counts, applications, decisions } = loaderData;
   const metrics = [
-    {
-      title: "Open disputes",
-      value: counts.disputes,
-      href: "/admin/claims?status=disputed",
-    },
     {
       title: "Applications waiting",
       value: counts.applications,
       href: "/admin/listings?status=submitted",
-    },
-    {
-      title: "Claims waiting",
-      value: counts.claims,
-      href: "/admin/claims?status=submitted",
     },
     {
       title: "Open support cases",
@@ -162,8 +119,8 @@ export default function AdminToday({ loaderData }: Route.ComponentProps) {
   return (
     <AdminShell title="Today">
       <p className="type-body mb-5">
-        Start with disputes, then the oldest applications. Decisions use your
-        signed-in admin account and are recorded in the audit log.
+        Start with the oldest applications. Decisions use your signed-in admin
+        account and are recorded in the audit log.
       </p>
       <dl className="cx-admin-kpis" data-admin-today>
         {metrics.map((metric) => (
@@ -182,33 +139,6 @@ export default function AdminToday({ loaderData }: Route.ComponentProps) {
           </div>
         ))}
       </dl>
-      {disputes.length > 0 ? (
-        <section
-          className="cx-admin-panel mt-8"
-          aria-labelledby="urgent-disputes"
-        >
-          <h2 id="urgent-disputes" className="type-title">
-            Disputes need attention
-          </h2>
-          <StatusNote
-            tone="warn"
-            title="Check who should control the business."
-          >
-            Resolve open disputes before approving another transfer.
-          </StatusNote>
-          <ul className="mt-3 grid gap-3">
-            {disputes.map((claim) => (
-              <li key={claim.id}>
-                <a className="cx-tlink" href={`/admin/claims/${claim.id}`}>
-                  Disputed claim on listing{" "}
-                  {claim.listing_public_id.slice(0, 8)}
-                </a>
-                <p className="type-caption">{sast(claim.created_at)}</p>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
       <section
         className="cx-admin-panel mt-8"
         aria-labelledby="oldest-applications"

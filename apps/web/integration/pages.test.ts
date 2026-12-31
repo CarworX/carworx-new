@@ -10,14 +10,7 @@ import {
   onTestFinished,
 } from "vitest";
 
-import {
-  Browser,
-  createConfirmedUser,
-  signIn,
-  sql,
-  stack,
-  workerEnv,
-} from "./harness";
+import { Browser, sql, stack, workerEnv } from "./harness";
 
 /**
  * P2-3 public pages through the built Worker, server-rendered with no client
@@ -241,32 +234,20 @@ describe("public pages without JavaScript", () => {
     expect(bad.body).toContain("Check what you typed.");
   });
 
-  it("finds a live listing in the business claim picker and opens its claim form", async () => {
-    const picker = "/list-your-business/claim";
+  it("has no way to claim a business; old claim links lead to listing one", async () => {
     const b = browser();
-    const matches = await b.send(`${picker}?q=veldline+MOBILE&area=ignored`);
-    const claim = `/list-your-business/claim/veldline-mobile-mechanics-gauteng`;
-    expect(matches.status).toBe(200);
-    expect(matches.body).toContain("Find your business");
-    expect(matches.body).toContain(`href="${claim}"`);
-    expect(matches.body).not.toContain(SEED_FIXED);
-    expect(matches.body).not.toContain(SEED_PENDING);
-    expect(matches.body).toContain('href="/list-your-business/details"');
-    expect((await b.send(claim)).location).toBe(
-      `/sign-in?returnTo=${encodeURIComponent(claim)}`,
-    );
-    const claimant = await createConfirmedUser("claim-picker");
-    const signedIn = await signIn(claimant.email, undefined, claim);
-    const form = await signedIn.send(claim);
-    expect(form.status).toBe(200);
-    expect(form.body).toContain("Veldline Mobile Mechanics");
-    expect(form.body).toContain("Nothing transfers when you send this claim.");
-
-    const empty = await b.send(`${picker}?q=egoli+roadside`);
-    expect(empty.status).toBe(200);
-    expect(empty.body).toContain("No listings found");
-    expect(empty.body).not.toContain(SEED_PENDING);
-    expect((await b.send(`${picker}?q=%3Cb%3E`)).status).toBe(400);
+    const page = await b.send("/business/veldline-mobile-mechanics-gauteng");
+    expect(page.status).toBe(200);
+    expect(page.body).not.toMatch(/claim this|is this your business/i);
+    for (const old of [
+      "/provider/get-listed/claim",
+      "/provider/claim/ca7c1000-0000-4000-8000-000000000001",
+      "/list-your-business/claim/veldline-mobile-mechanics-gauteng",
+    ]) {
+      const reply = await b.send(old);
+      expect(reply.status).toBe(308);
+      expect(reply.location).toBe("/list-your-business");
+    }
   });
 
   it("the results form refines the same point without JavaScript", async () => {

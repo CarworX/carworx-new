@@ -7,13 +7,18 @@ const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 
 /** First match wins; `$1` carries the rest of the path. */
 const MOVED: readonly (readonly [RegExp, string])[] = [
+  // Businesses list themselves; there is nothing to claim (D-106).
+  [
+    /^\/(?:provider\/get-listed|provider|list-your-business)\/claim(?:\/.*)?$/,
+    "/list-your-business",
+  ],
+  [/^\/admin\/claims(?:\/.*)?$/, "/admin/today"],
   [/^\/p(\/.+)$/, "/business$1"],
   [/^\/c(\/.+)$/, "/services$1"],
   [/^\/demand$/, "/notify-me"],
   [/^\/org(\/.+)$/, "/my-business/organisation$1"],
   [/^\/provider\/get-listed\/business$/, "/list-your-business/details"],
   [/^\/provider\/get-listed(\/.+)$/, "/list-your-business$1"],
-  [/^\/provider(\/claim\/.+)$/, "/list-your-business$1"],
   [/^\/provider\/apply$/, "/list-your-business"],
   [/^\/provider(\/.+)?$/, "/my-business$1"],
   [/^\/auth(\/sign-(?:in|up|out))$/, "$1"],
@@ -46,9 +51,7 @@ function tidyPath(pathname: string): string {
   return LOWER_CASE.test(lower) ? lower : path;
 }
 
-const LISTING = new RegExp(
-  `^(/business/|/list-your-business/claim/)(${UUID})(/.*)?$`,
-);
+const LISTING = new RegExp(`^(/business/)(${UUID})(/.*)?$`);
 
 /**
  * Where a request should go instead, or null to serve it as asked. A listing
