@@ -27,6 +27,11 @@ import {
   drainScheduledMail,
 } from "../app/server/mail/runtime.server";
 
+import {
+  dispatchPaymentWebhook,
+  PAYMENT_WEBHOOK_PATH,
+  runPaymentJobs,
+} from "../app/server/payments/runtime.server";
 import { forward, forwardTo } from "../app/server/addresses";
 import { listingSlug } from "../app/server/catalogue/public";
 import { withFreshSession } from "../app/auth/renew-session.server";
@@ -96,6 +101,11 @@ export default {
     if (path === MAIL_WEBHOOK_PATH) {
       return dispatchMailWebhook(request, env);
     }
+    if (path === PAYMENT_WEBHOOK_PATH) {
+      return dispatchPaymentWebhook(request, env, (work) => {
+        ctx.waitUntil(work);
+      });
+    }
     // Every request passes the T5 boundary: Origin and CSRF checks before the
     // app runs, cache, cookie, redirect and security headers after it.
     const answer = withSecurityBoundary(
@@ -120,9 +130,10 @@ export default {
     // Anything that gets this far is logged by kind only and shown plainly.
     return answer.catch((error: unknown) => crashed(error));
   },
-  // Keep the minute mail drain separate from the daily retention job.
-  async scheduled(controller, env) {
+  // Keep the minute jobs (mail, payments) separate from the daily retention job.
+  async scheduled(controller, env, ctx) {
     if (controller.cron === "* * * * *") {
+      ctx.waitUntil(runPaymentJobs(env));
       await drainScheduledMail(env);
       return;
     }

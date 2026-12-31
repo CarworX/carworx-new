@@ -10,6 +10,7 @@ const LINKS = [
   { href: "/admin/listings?status=submitted", label: "Applications" },
   { href: "/admin/listings?status=live", label: "Businesses" },
   { href: "/admin/listings?status=suspended", label: "Suspended" },
+  { href: "/admin/money", label: "Money" },
   { href: "/admin/id-checks", label: "ID checks" },
   { href: "/admin/reviews", label: "Reviews" },
   { href: "/admin/demand", label: "Demand" },

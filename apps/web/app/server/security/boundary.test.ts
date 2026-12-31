@@ -273,6 +273,26 @@ describe("response finalisation", () => {
     ).toBe(500);
   });
 
+  it("sends someone to Paystack only from a booking's own pay page", () => {
+    const pay = "/account/bookings/0b0b5f4e-2f8c-4b55-9a52-6a5f3c7d1e20/pay";
+    const status = (from: string, location: string) =>
+      finalizeResponse(
+        new Request(`${APP}${from}`),
+        new Response(null, { status: 302, headers: { Location: location } }),
+        config,
+      ).status;
+    expect(status(pay, "https://checkout.paystack.com/cx_1")).toBe(302);
+    for (const [from, location] of [
+      ["/account/bookings", "https://checkout.paystack.com/cx_1"],
+      ["/", "https://checkout.paystack.com/cx_1"],
+      [pay, "http://checkout.paystack.com/cx_1"],
+      [pay, "https://checkout.paystack.com.evil.example/cx_1"],
+      [pay, "https://user@checkout.paystack.com/cx_1"],
+      [pay, "https://paystack.com/cx_1"],
+    ] as const)
+      expect(status(from, location)).toBe(500);
+  });
+
   it("allows same-origin redirects and the Supabase authorize endpoint", () => {
     for (const location of [
       "/account",

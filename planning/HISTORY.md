@@ -534,6 +534,15 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 - Search engine files (indexable only in production), icons, a web manifest, a plain error page, and error logs without request details.
 - Not built: mail for production. The mail code runs on staging only.
 
+## 2026-12-31 — Claude, test checkout and money page (plan step B5)
+
+- **Customer:** `/account/bookings/<id>/pay` shows what is held, for how long and what it costs, then goes to Paystack's own page. `/account/bookings/payment` waits for Paystack's answer to the server. Coming back from Paystack never counts as paid.
+- **Admin:** `/admin/money` lists what waits for a person, payments, refunds, disputes, payouts and which businesses can be paid. A refund on a payment with a dispute waits there; an admin sends or closes it with a reason, and each decision leaves an audit row.
+- **Leaving the site:** the redirect check now also allows `https://checkout.paystack.com`, only from a booking's own pay page. The integration test found that it was refused.
+- Migration `20261231110000_checkout`. Test mode only: without the test key, the money database connection and `PAYSTACK_ENABLED=1`, the page says that online payment is off.
+- **Staging still needs:** the two Paystack secrets from the owner, a money database connection (`MONEY_DB`), the test-mode settings, and an opening in Cloudflare Access for `/api/payments/paystack` only. Check Paystack's existing test webhook address before changing it.
+- Checked against a stand-in for Paystack, never the real service: pay, signed message, cancel and refund, a held refund, a part refund. 41 new database assertions. No sideways scrolling and no axe findings at 1280 and 390 pixels.
+
 ## 31 December 2026 — backup exporter, launch checklist (D2 part, D3, D4)
 
 - D1 merged as PR 241.
