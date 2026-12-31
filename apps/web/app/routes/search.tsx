@@ -41,8 +41,14 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   if (model.kind === "rate_limited")
     headers.set("Retry-After", String(model.retryAfterSeconds));
   const now = new Date().toISOString();
+  // From a "Comes to you" link: the page says so, and links back to everything.
+  const here = new URL(request.url).searchParams;
+  const only = here.get("comes_to_you") === "1";
+  for (const key of ["comes_to_you", "all_cursor", "mobile_cursor"])
+    here.delete(key);
+  const showAll = only ? `/search?${here}` : null;
   return data(
-    { ...model, now },
+    { ...model, now, showAll },
     { status: STATUS[model.kind] ?? 200, headers },
   );
 }
@@ -91,6 +97,12 @@ export default function SearchPage({ loaderData: m }: Route.ComponentProps) {
           : "Find a car service"}
       </h1>
       <p className="lead">{SUB[category] ?? SUB[""]}</p>
+      {m.showAll ? (
+        <p>
+          Showing only businesses that come to you.{" "}
+          <a href={m.showAll}>Show all →</a>
+        </p>
+      ) : null}
       <div className="service-tabs" aria-label="Service categories">
         {tabs.map((t) => (
           <a

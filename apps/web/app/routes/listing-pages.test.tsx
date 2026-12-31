@@ -112,23 +112,62 @@ describe("/services/:category in the preview's search markup", () => {
   };
   const render = (d: Record<string, unknown>) =>
     renderToStaticMarkup(
-      <Page loaderData={{ category, now: "2026-11-25T08:00:00Z", ...d }} />,
+      <Page
+        loaderData={{
+          category,
+          now: "2026-11-25T08:00:00Z",
+          place: null,
+          radius: "25",
+          filters: { type: null, comes_to_you: null, open: null, radius: null },
+          items: [],
+          more: null,
+          problem: null,
+          ...d,
+        }}
+      />,
     ).replace(/&#x27;/g, "'");
 
   it("marks the current service chip and lists cards without claiming coverage", () => {
-    const h = render({ items: [listing], next: null, unavailable: false });
+    const h = render({ items: [listing] });
     expect(h).toMatch(
       /class="chip active" href="\/services\/wash-and-detailing"/,
     );
     expect(h).toContain(`href="/business/${ID}"`);
-    expect(h).toContain("1 business listed");
-    expect(h).toMatch(/<form[^>]*action="\/search"/);
+    expect(h).toContain("1 business<");
+    expect(h).toContain("Set your location");
     expect(h).not.toContain("serves your area");
   });
 
   it("keeps the unavailable note", () => {
-    expect(render({ items: [], next: null, unavailable: true })).toContain(
+    expect(render({ problem: "unavailable" })).toContain(
       "Listings can't load right now.",
     );
+  });
+
+  it("near a place: says where, and every filter keeps the place", () => {
+    const place = { lat: "-26.15", lng: "28.04", near: "Rosebank" };
+    const h = render({
+      place,
+      filters: { type: null, comes_to_you: null, open: "1", radius: null },
+      items: [listing],
+    });
+    expect(h).toContain("Rosebank");
+    expect(h).toContain("1 business · nearest first");
+    expect(h).toContain(
+      'href="/services/wash-and-detailing?lat=-26.15&amp;lng=28.04&amp;near=Rosebank&amp;comes_to_you=1&amp;open=1"',
+    );
+    // The chip that is on switches itself off.
+    expect(h).toMatch(
+      /href="[^"]*near=Rosebank" aria-current="true">Open now</,
+    );
+  });
+
+  it("near a place with nothing: offers a wider area and another place", () => {
+    const place = { lat: "-23.9", lng: "29.45", near: "Polokwane" };
+    const h = render({ place });
+    expect(h).toContain("0 businesses within 25 km");
+    expect(h).toContain("Nothing near Polokwane yet.");
+    expect(h).toContain("radius=50");
+    expect(h).toContain("Change location");
   });
 });

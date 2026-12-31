@@ -462,3 +462,17 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 - Main `660df46` (PRs #225, #227 and #228) deployed directly to `carworx-web-staging` at about 02:37 SAST, after migration `listing_addresses`. Worker version `a36ccc22-0faa-4152-aa26-72d4ff5d3735`; previous `bbddb766-7ca3-4de6-871a-1b00ef77711e`.
 - Checked live, signed out and signed in with a made-up account: old addresses forward in one step, business pages open by name, no claim text, no page errors, `/healthz` and production 200. Not tested: a real Google sign-in from `/sign-in`.
 - Next: migration `close_claim_functions`, access only, no app change.
+
+## 2026-12-31 — Claude, decision emails, review tabs and the fines update on staging
+
+- Full build plan steps C1 and C5 (PR #232) and the fines lane's PR #231. Main `6b0c760` deployed directly to `carworx-web-staging` at about 06:09 SAST, after migration `20261231050000_decision_mail.sql`. Worker version `f73adac0-7d94-4c85-a454-07d211d78f81`; previous `a36ccc22-0faa-4152-aa26-72d4ff5d3735`. 74 new asset files, uploaded through a temporary R2 folder that was removed.
+- Checked: the six database functions match the file; `/healthz`, public pages and production 200; a made-up decision was picked up by the mail job within a minute and refused by the staging recipient rule. Not tested: a real email in an inbox.
+- **Rule:** a newer decision on the same review or application replaces any email not yet queued. At most 20 decision emails a day; the rest wait, up to 6 days.
+- Earlier work not recorded here before: PR #223 (legal drafts, main `6567dc5`, Worker `bbddb766`), PR #229 (migration `close_claim_functions`, on staging since 05:43 SAST, no Worker update needed).
+
+## 2026-12-31 — Claude, search near a place (plan step C6)
+
+- The location chip, "Comes to you", "Open now" and nearest first, on the signed-in home page and the category pages (mockups A3 and A4). No migration.
+- **The place travels only in the page address and is stored nowhere**, as the privacy notice says. Pages with a place are never cached; pages without one still are.
+- Premises come first, nearest first. Mobile teams follow without a distance, so nobody can work out their private base (K6).
+- "Open now" filters the businesses already loaded on the page. The widest search is 50 km; the mockup's 100 km isn't allowed by the search function.

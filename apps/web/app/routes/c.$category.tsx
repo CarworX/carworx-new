@@ -1,19 +1,37 @@
 import { data } from "react-router";
 
-import { CATEGORIES, findCategory, slugsFor } from "../catalogue/taxonomy";
+import { openStatus } from "../catalogue/hours";
+import { placeHref, placeName, readPlace } from "../catalogue/place";
+import {
+  CATEGORIES,
+  findCategory,
+  slugsFor,
+  topCategoryOf,
+} from "../catalogue/taxonomy";
+import { cardHours } from "../server/catalogue/card-hours";
 import {
   CatalogueUnavailable,
   listingsInCategories,
   type PublicListing,
 } from "../server/catalogue/public";
-import { topCategoryOf } from "../catalogue/taxonomy";
-import { cardHours } from "../server/catalogue/card-hours";
+import { nearby, type NearbyListing } from "../server/search/nearby.server";
 import { ListingCard } from "../sites/ListingCard";
+import { LocationChip, openLocationChip } from "../sites/LocationChip";
 import { SITES_LINKS, SitesShell } from "../sites/SitesShell";
 import { SERVICES } from "../ui/services";
 import { useFinesOpen } from "../ui/site/useSiteViewer";
 import type { Route } from "./+types/c.$category";
 
+const WIDEST = "50";
+type Card = PublicListing | NearbyListing;
+type Problem = "unavailable" | "limited" | "bad_link" | null;
+
+/**
+ * /services/:category. Without a place: every live business, the same for
+ * everyone, so it may be cached. With one (?lat&lng&near): nearest first,
+ * through the rate-limited search, and never cached. `type` is a kind of
+ * service, `comes_to_you` and `open` are the filter chips.
+ */
 export async function loader({ params, request, context }: Route.LoaderArgs) {
   const category = findCategory(params.category);
   if (!category) {
@@ -21,49 +39,104 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
     throw data(null, { status: 404 });
   }
   const config = context.security.config;
-  const after = new URL(request.url).searchParams.get("after");
-  const none = {
-    category,
-    items: [] as PublicListing[],
-    next: null,
-    now: new Date().toISOString(),
+  const env = context.cloudflare.env;
+  const query = new URL(request.url).searchParams;
+  const place = readPlace(query);
+  const type = category.children.find((c) => c.slug === query.get("type"));
+  const comesToYou = query.get("comes_to_you") === "1";
+  const open = query.get("open") === "1";
+  const radius = query.get("radius") === WIDEST ? WIDEST : "25";
+  const now = new Date();
+  const headers = new Headers({
+    "Cache-Control": place ? "private, no-store" : "public, max-age=60",
+  });
+  const filters = {
+    type: type?.slug ?? null,
+    comes_to_you: comesToYou ? "1" : null,
+    open: open ? "1" : null,
+    radius: place && radius === WIDEST ? radius : null,
   };
-  if (!config)
-    return data(
-      { ...none, unavailable: true },
-      { status: 503, headers: { "Cache-Control": "no-store" } },
-    );
-  try {
-    const page = await listingsInCategories(config, slugsFor(category), after);
-    const hours = await cardHours(
-      context.cloudflare.env,
-      page.items.map((item) => item.public_id),
-    );
-    const items = page.items.map((item) => ({
-      ...item,
-      hours: hours.get(item.public_id),
-    }));
+  const answer = (
+    items: Card[],
+    next: Record<string, string | null> | null,
+    problem: Problem = null,
+  ) => {
+    if (problem === "unavailable") headers.set("Cache-Control", "no-store");
+    const shown = open
+      ? items.filter((i) => i.hours && openStatus(i.hours, now).kind === "open")
+      : items;
     return data(
       {
         category,
-        ...page,
-        items,
-        now: new Date().toISOString(),
-        unavailable: false,
+        place,
+        filters,
+        radius,
+        items: shown,
+        more: next
+          ? placeHref(`/services/${category.slug}`, place, {
+              ...filters,
+              ...next,
+            })
+          : null,
+        now: now.toISOString(),
+        problem,
       },
-      { headers: { "Cache-Control": "public, max-age=60" } },
+      {
+        headers,
+        status:
+          problem === null
+            ? 200
+            : { unavailable: 503, limited: 429, bad_link: 400 }[problem],
+      },
+    );
+  };
+  if (!config) return answer([], null, "unavailable");
+  if (place) {
+    const found = await nearby(request, env, config, place, {
+      category: type?.slug ?? category.slug,
+      radius,
+      comesToYou,
+      fixedCursor: comesToYou ? null : query.get("fixed_cursor"),
+      mobileCursor: query.get("mobile_cursor"),
+    });
+    if (found.cookie) headers.append("Set-Cookie", found.cookie);
+    if (found.kind === "limited")
+      headers.set("Retry-After", String(found.retryAfterSeconds));
+    if (found.kind !== "found") return answer([], null, found.kind);
+    return answer(
+      // Nearest first; teams that come to you have no distance, so they follow.
+      [...found.fixed, ...found.mobile],
+      found.nextFixed || found.nextMobile
+        ? { fixed_cursor: found.nextFixed, mobile_cursor: found.nextMobile }
+        : null,
+    );
+  }
+  try {
+    const page = await listingsInCategories(
+      config,
+      type ? [type.slug] : slugsFor(category),
+      query.get("after"),
+      comesToYou,
+    );
+    const hours = await cardHours(
+      env,
+      page.items.map((item) => item.public_id),
+    );
+    return answer(
+      page.items.map((item) => ({ ...item, hours: hours.get(item.public_id) })),
+      page.next ? { after: page.next } : null,
     );
   } catch (error) {
     if (!(error instanceof CatalogueUnavailable)) throw error;
-    return data(
-      { ...none, unavailable: true },
-      { status: 503, headers: { "Cache-Control": "no-store" } },
-    );
+    return answer([], null, "unavailable");
   }
 }
 
 export const headers: Route.HeadersFunction = ({ loaderHeaders }) => ({
   "Cache-Control": loaderHeaders.get("Cache-Control") ?? "no-store",
+  ...(loaderHeaders.has("Retry-After")
+    ? { "Retry-After": loaderHeaders.get("Retry-After") ?? "" }
+    : {}),
 });
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -83,12 +156,40 @@ const SUB: Record<string, string> = {
 
 export const links: Route.LinksFunction = () => [...SITES_LINKS];
 
-/** A category page (redesign A3, B-06): the category hero, one full-width grid of cards. */
+const PROBLEM: Record<Exclude<Problem, null>, [string, string]> = {
+  unavailable: ["Listings can't load right now.", "Please try again soon."],
+  limited: ["Too many searches.", "Please wait a minute and try again."],
+  bad_link: ["That link has expired.", "Pick a filter to start again."],
+};
+
+/** A category page (redesign A3, B-06): the hero with the place, filter chips, one grid. */
 export default function CategoryPage({ loaderData }: Route.ComponentProps) {
-  const { category, items, next, now, unavailable } = loaderData;
+  const { category, place, filters, radius, items, more, now, problem } =
+    loaderData;
+  const path = `/services/${category.slug}`;
   const icon =
     SERVICES.find((s) => s.key === topCategoryOf(category.slug)?.key)?.object ??
     "";
+  const link = (change: Partial<typeof filters>) =>
+    placeHref(path, place, { ...filters, ...change });
+  const chip = (
+    label: string,
+    on: boolean,
+    change: Partial<typeof filters>,
+  ) => (
+    <a
+      key={label}
+      className="cx-chip"
+      href={link(change)}
+      aria-current={on ? "true" : undefined}
+    >
+      {label}
+    </a>
+  );
+  const filtered = Boolean(
+    filters.type ?? filters.comes_to_you ?? filters.open,
+  );
+  const count = `${String(items.length)}${more ? "+" : ""} ${items.length === 1 && !more ? "business" : "businesses"}`;
   return (
     <SitesShell>
       <section className="cx-cathero">
@@ -99,70 +200,83 @@ export default function CategoryPage({ loaderData }: Route.ComponentProps) {
           <h1 className="cx-h1">{category.label}</h1>
           <p>{SUB[category.slug] ?? ""}</p>
         </div>
-        <a className="cx-loc unset" href="#location">
-          Set a location
-        </a>
+        <LocationChip place={place} action={path} keep={filters} />
       </section>
-      <div className="service-tabs" aria-label="Service categories">
+      <nav className="service-tabs" aria-label="Service categories">
         {CATEGORIES.map((c) => (
           <a
             key={c.slug}
             className={c.slug === category.slug ? "chip active" : "chip"}
-            href={`/services/${c.slug}`}
+            href={placeHref(`/services/${c.slug}`, place)}
             aria-current={c.slug === category.slug ? "page" : undefined}
           >
             {c.label}
           </a>
         ))}
         <FinesChip />
-      </div>
-      <form className="card" method="get" action="/search" id="location-form">
-        <label htmlFor="location">
-          <strong>Where do you need a service?</strong>
-        </label>
-        <p className="muted small">
-          Enter a suburb, town or postcode to see the nearest first. Used only
-          for this search, not stored.
-        </p>
-        <div className="searchbox">
-          <input
-            name="area"
-            id="location"
-            maxLength={80}
-            autoComplete="address-level2"
-            required
-          />
-          <button className="btn" type="submit">
-            Search nearby →
-          </button>
-        </div>
-        <input type="hidden" name="category" value={category.slug} />
-      </form>
-      <div className="cx-filterbar" role="status">
-        {unavailable ? null : (
-          <span>
-            {items.length === 1
-              ? "1 business listed"
-              : `${String(items.length)} businesses listed`}
+      </nav>
+      <nav className="cx-filterbar" aria-label="Filters">
+        {chip("All", !filtered, { type: null, comes_to_you: null, open: null })}
+        {category.children.map((c) =>
+          chip(c.label, filters.type === c.slug, {
+            type: filters.type === c.slug ? null : c.slug,
+          }),
+        )}
+        {chip("Comes to you", filters.comes_to_you !== null, {
+          comes_to_you: filters.comes_to_you ? null : "1",
+        })}
+        {chip("Open now", filters.open !== null, {
+          open: filters.open ? null : "1",
+        })}
+        {problem ? null : (
+          <span className="count" role="status">
+            {items.length === 0 && place && !filters.open
+              ? `0 businesses within ${radius} km`
+              : `${count}${place && !filters.comes_to_you ? " · nearest first" : ""}`}
           </span>
         )}
-        <span className="count">Not sorted by where you are</span>
-      </div>
-      {unavailable ? (
+      </nav>
+      {problem ? (
         <div className="notice" role="status">
-          <strong>Listings can't load right now.</strong> Please try again in a
-          moment.
+          <strong>{PROBLEM[problem][0]}</strong> {PROBLEM[problem][1]}
         </div>
       ) : items.length === 0 ? (
         <div className="cx-empty">
-          <h2>No businesses listed here yet.</h2>
+          <h2>
+            {filters.open
+              ? more
+                ? "None of these are open right now."
+                : "Nothing here is open right now."
+              : place
+                ? `Nothing near ${placeName(place)} yet.`
+                : filtered
+                  ? "Nothing matches these filters yet."
+                  : "No businesses listed here yet."}
+          </h2>
           <p>
-            We're adding businesses every week. Search near you to see who
-            serves your area.
+            {filters.open
+              ? "Hours change through the day, and some businesses haven't listed theirs."
+              : "We're adding businesses every week. Try a wider area, or look at a nearby town."}
           </p>
-          <a className="cx-btn secondary" href="#location">
-            Change location
-          </a>
+          <div className="cx-actions">
+            {filters.open ? (
+              <a className="cx-btn primary" href={link({ open: null })}>
+                Show closed ones too
+              </a>
+            ) : null}
+            {place && radius !== WIDEST ? (
+              <a className="cx-btn secondary" href={link({ radius: WIDEST })}>
+                Search within {WIDEST} km
+              </a>
+            ) : null}
+            <button
+              type="button"
+              className="cx-btn secondary"
+              onClick={openLocationChip}
+            >
+              {place ? "Change location" : "Set your location"}
+            </button>
+          </div>
         </div>
       ) : (
         <div className="cx-lgrid">
@@ -172,15 +286,13 @@ export default function CategoryPage({ loaderData }: Route.ComponentProps) {
               listing={listing}
               hours={listing.hours}
               now={new Date(now)}
+              matched={place !== null}
             />
           ))}
         </div>
       )}
-      {next ? (
-        <a
-          className="cx-btn secondary"
-          href={`/services/${category.slug}?after=${encodeURIComponent(next)}`}
-        >
+      {more ? (
+        <a className="cx-btn secondary" href={more}>
           Show more businesses
         </a>
       ) : null}
