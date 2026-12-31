@@ -3,7 +3,7 @@ import { CATEGORIES } from "../catalogue/taxonomy";
 import { liveSlugs } from "../server/catalogue/public";
 import type { Route } from "./+types/sitemap";
 
-const PAGES = ["/", "/fines", "/support", "/privacy", "/terms"];
+const PAGES = ["/", "/support", "/privacy", "/terms"];
 
 export async function loader({ context }: Route.LoaderArgs) {
   const config = context.security.config;

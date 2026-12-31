@@ -226,12 +226,18 @@ export async function liveSlugs(
   config: CatalogueConfig,
   send: typeof fetch = fetch,
 ): Promise<string[]> {
-  const query = new URLSearchParams({
-    select: "slug",
-    order: "slug.asc",
-    limit: "5000",
-  });
-  return (await read(config, query, send)).flatMap((r) =>
-    r.slug ? [r.slug] : [],
-  );
+  const slugs: string[] = [];
+  // The API returns at most 1,000 rows; a sitemap holds at most 50,000.
+  for (let offset = 0; offset < 49_000; offset += 1000) {
+    const query = new URLSearchParams({
+      select: "slug",
+      order: "slug.asc",
+      limit: "1000",
+      offset: String(offset),
+    });
+    const rows = await read(config, query, send);
+    slugs.push(...rows.flatMap((r) => (r.slug ? [r.slug] : [])));
+    if (rows.length < 1000) break;
+  }
+  return slugs;
 }

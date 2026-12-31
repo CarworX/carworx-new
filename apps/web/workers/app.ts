@@ -34,6 +34,7 @@ import {
   withSecurityBoundary,
   type SecurityContext,
 } from "../app/server/security/boundary";
+import { logError } from "../app/server/security/log-error";
 
 declare module "react-router" {
   export interface AppLoadContext {
@@ -57,12 +58,7 @@ const requestHandler = createRequestHandler(
 );
 
 function crashed(error: unknown): Response {
-  console.error(
-    JSON.stringify({
-      event: "crash",
-      name: error instanceof Error ? error.name : "unknown",
-    }),
-  );
+  logError(error);
   return new Response(
     '<!doctype html><html lang="en-ZA"><meta charset="utf-8"><title>Something went wrong · CarworX</title><h1>Something went wrong</h1><p>Try again in a moment. <a href="/">Go home</a>.</p>',
     {
@@ -70,6 +66,11 @@ function crashed(error: unknown): Response {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
         "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
+        "Referrer-Policy": "no-referrer",
+        "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+        "Strict-Transport-Security": "max-age=31536000",
       },
     },
   );

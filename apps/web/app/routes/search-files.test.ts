@@ -35,5 +35,25 @@ describe("search engine files", () => {
     vi.unstubAllGlobals();
     expect(xml).toContain("/business/synthetic-motors</loc>");
     expect(xml).toContain("/services/wash-and-detailing</loc>");
+    expect(xml).not.toContain("/fines</loc>");
+  });
+  it("list every business, past the API's 1,000 rows a read", async () => {
+    const offsets: string[] = [];
+    vi.stubGlobal("fetch", (url: URL | string) => {
+      const offset = new URL(url).searchParams.get("offset") ?? "";
+      offsets.push(offset);
+      const count = offset === "0" ? 1000 : 1;
+      return Promise.resolve(
+        Response.json(
+          Array.from({ length: count }, (_, i) => ({
+            slug: `s-${offset}-${String(i)}`,
+          })),
+        ),
+      );
+    });
+    const xml = await (await sitemap(args("production"))).text();
+    vi.unstubAllGlobals();
+    expect(offsets).toEqual(["0", "1000"]);
+    expect(xml).toContain("/business/s-1000-0</loc>");
   });
 });
