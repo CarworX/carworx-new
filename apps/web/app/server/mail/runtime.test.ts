@@ -4,6 +4,7 @@ import type { DecisionMailDatabase } from "./decisions.server";
 import type { EnquiryMailDatabase } from "./enquiries.server";
 import type { FinesMailDatabase } from "./fines.server";
 import type { MailDatabase } from "./outbox.server";
+import type { SecurityNoticeDatabase } from "./security.server";
 import {
   dispatchMailWebhook,
   drainScheduledMail,
@@ -15,7 +16,13 @@ function fixture() {
   const db: MailDatabase &
     EnquiryMailDatabase &
     DecisionMailDatabase &
-    FinesMailDatabase = {
+    FinesMailDatabase &
+    SecurityNoticeDatabase = {
+    securityNoticesDue: () => {
+      seen.push("security");
+      return Promise.resolve([]);
+    },
+    queueSecurityNotice: () => Promise.resolve(true),
     decisionMailDue: () => {
       seen.push("decisions");
       return Promise.resolve([]);
@@ -90,14 +97,16 @@ describe("mail Worker integration", () => {
     await drainScheduledMail(f.env, f.dependencies);
     expect(f.seen).toEqual([
       "purge",
+      "security",
       "enquiries",
       "decisions",
       "fines",
       "claim",
     ]);
   });
-  it("still sends other mail when enquiry, decision and fines emails fail", async () => {
+  it("still sends other mail when security, enquiry, decision and fines emails fail", async () => {
     const f = fixture();
+    f.db.securityNoticesDue = () => Promise.reject(new Error("synthetic"));
     f.db.finesMailDue = () => Promise.reject(new Error("synthetic"));
     f.db.enquiryMailDue = () => Promise.reject(new Error("synthetic"));
     f.db.decisionMailDue = () => Promise.reject(new Error("synthetic"));

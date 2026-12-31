@@ -11,6 +11,10 @@ export const authRoutes: RouteConfigEntry[] = [
   route("sign-in/new-password", "auth/routes/reset-password.tsx"),
   route("sign-out", "auth/routes/sign-out.tsx"),
   route("sign-in/security-code", "auth/routes/mfa.tsx"),
+  // Plan step C4: other ways in when the authenticator app is gone.
+  route("sign-in/backup-code", "auth/routes/backup-code.tsx"),
+  route("sign-in/email-code", "auth/routes/email-code.tsx"),
+  route("account/backup-codes", "routes/account.backup-codes.tsx"),
   // B-10 part 2b: the consent page a pending account is sent to (before any signed-in page or action).
   route("sign-up/accept-terms", "auth/routes/terms.tsx"),
   route("account", "auth/routes/account.tsx"),
@@ -72,6 +76,7 @@ export const authRoutes: RouteConfigEntry[] = [
   route("admin/listings", "routes/admin.listings.tsx"),
   route("admin/today", "routes/admin.today.tsx"),
   route("admin/listings/:publicId", "routes/admin.listings.$publicId.tsx"),
+  route("admin/two-step", "routes/admin.two-step.tsx"),
   route("admin/audit", "routes/admin.audit.tsx"),
   // P2-5 (Claude 22): private demand capture and support cases, aal2 only.
   route("admin/demand", "routes/admin.demand.tsx"),

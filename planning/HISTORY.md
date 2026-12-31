@@ -513,5 +513,11 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 - **Finishing:** marking a job as done also finishes its paid extra work; extra work paid later has its own button. A late payment that was refunded in full no longer blocks closing the account or the listing.
 - **Before real customers:** the privacy notice says CarworX doesn't ask customers for a street address, and booking a job at their place does (the owner approves the new wording). Bookings in downloaded data come with B8.
 - Shown locally and on staging only (`bookingsOpen`); production answers 404. "Pay" is a note until the test checkout (B5).
-- Merge only after the B1 and B2 migrations are on staging, because these pages call them.
+- Deploy only once their migrations are on staging, because these pages call them.
 - Checked at 1280 and 390 pixels with made-up accounts: no sideways scrolling and no axe findings.
+
+## 31 December 2026 — saved businesses and editing a live listing (C3, C2, PR 237)
+
+- A signed-in customer can save businesses and remove them, also when a business is no longer listed. Nobody can see another person's list.
+- A business can change a live listing. New text stays unpublished until an admin approves it; services, place and reach change at once.
+- Merged to main as 67d4200. Not on staging yet: its two migrations (071000, 072000) are in the SQL file the owner runs.

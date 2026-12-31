@@ -123,6 +123,15 @@ export function SetupHub({
             status: "Ready to use",
             ready: true,
           },
+          {
+            task: "security",
+            title: "Team sign-in security",
+            description:
+              "Whether managers and staff must use two-step sign-in.",
+            icon: "lock" as const,
+            status: "Ready to use",
+            ready: true,
+          },
         ]
       : []),
     {

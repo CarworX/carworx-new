@@ -4,6 +4,7 @@ import { field, parseTotpCode } from "../forms";
 import { throwRedirect, throwStatus } from "../http.server";
 import { requireSignedIn } from "../session.server";
 import { safeReturnTo } from "../../server/security/redirect";
+import { emailCodeOffered } from "../email-code.server";
 import { AuthPage, CsrfField, Notice } from "../ui";
 import { Button } from "../../ui/Button";
 import type { Route } from "./+types/mfa";
@@ -40,6 +41,10 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       csrf: context.security.csrfToken,
       returnTo,
       challengeFactorId: verified?.id ?? null,
+      wasReset: url.searchParams.has("reset"),
+      emailCode:
+        verified !== undefined &&
+        (await emailCodeOffered(signedIn, context.cloudflare.env)),
     },
     { headers: signedIn.headers },
   );
@@ -141,13 +146,21 @@ function CodeForm({
 }
 
 export default function Mfa({ loaderData, actionData }: Route.ComponentProps) {
-  const { csrf, returnTo, challengeFactorId } = loaderData;
+  const { csrf, returnTo, challengeFactorId, wasReset, emailCode } = loaderData;
   const enrolment =
     actionData && "enrolment" in actionData ? actionData.enrolment : undefined;
   const problem =
     actionData && "problem" in actionData ? actionData.problem : undefined;
   return (
     <AuthPage title="Two-step sign-in">
+      {wasReset && enrolment === undefined && (
+        <Notice tone="info">
+          <span data-state="reset">
+            Your code worked. Your old app is off and your other devices are
+            signed out. Set up your app again now.
+          </span>
+        </Notice>
+      )}
       {problem === "invalid_code" && (
         <Notice tone="error">
           <span data-problem="invalid_code">
@@ -185,11 +198,26 @@ export default function Mfa({ loaderData, actionData }: Route.ComponentProps) {
           />
         </>
       ) : challengeFactorId !== null ? (
-        <CodeForm
-          csrf={csrf}
-          returnTo={returnTo}
-          factorId={challengeFactorId}
-        />
+        <>
+          <CodeForm
+            csrf={csrf}
+            returnTo={returnTo}
+            factorId={challengeFactorId}
+          />
+          <p>Trouble with your app?</p>
+          {emailCode ? (
+            <p>
+              <a
+                href={`/sign-in/email-code?returnTo=${encodeURIComponent(returnTo)}`}
+              >
+                Email me a code instead
+              </a>
+            </p>
+          ) : null}
+          <p>
+            <a href="/sign-in/backup-code">Use a backup code</a>
+          </p>
+        </>
       ) : (
         <>
           <p>

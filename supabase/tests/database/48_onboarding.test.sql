@@ -176,8 +176,8 @@ select throws_ok($$select public.set_team_settings((select bo_org from o2), '{"s
 reset role;
 set local request.jwt.claims = '{"sub":"b8000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal1"}';
 set local role authenticated;
-select throws_ok($$select public.set_team_settings((select bo_org from o2), '{"team_mfa_policy":"managers"}')$$, 'P0001', 'not_yet_available',
-  'no team two-step policy can switch on before O7 enforces it');
+select throws_ok($$select public.set_team_settings((select bo_org from o2), '{"team_mfa_policy":"sometimes"}')$$, '22023', null,
+  'only the three known two-step rules (test 74 covers what they do)');
 select lives_ok($$select public.set_team_settings((select bo_org from o2), '{"team_mfa_policy":"optional","staff_contact_visibility":"first_name"}')$$,
   'the owner sets what staff can see');
 select throws_ok($$select public.set_team_settings((select bo_org from o2), '{"name":"Renamed"}')$$, '22023', null, 'unknown settings are refused');

@@ -38,6 +38,10 @@ const ALLOWED = [
   /^\/my-business\/bookings(?:\/(?:setup|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}))?(?:[?#]|$)/,
   /^\/my-business\/quotes\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:[?#]|$)/,
   /^\/my-business\/jobs(?:[?#]|$)/,
+  // Only for the fresh Google sign-in a backup code needs.
+  /^\/sign-in\/backup-code$/,
+  // From an email about a listing's new words.
+  /^\/my-business\/(?:listing|hours)\/[a-z0-9-]{1,90}(?:\/place)?$/,
   /^\/sign-up\/accept-terms(?:[?#]|$)/,
 ];
 

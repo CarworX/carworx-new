@@ -3,6 +3,7 @@ import { Client } from "pg";
 import type { DecisionMailDatabase, DecisionMailDue } from "./decisions.server";
 import type { EnquiryMailDatabase, EnquiryMailDue } from "./enquiries.server";
 import type { FinesMailDatabase, FinesMailDue } from "./fines.server";
+import type { SecurityNotice, SecurityNoticeDatabase } from "./security.server";
 import type {
   ClaimedMail,
   MailDatabase,
@@ -16,7 +17,8 @@ export function createMailDatabase(
   OptionalMailDatabase &
   EnquiryMailDatabase &
   DecisionMailDatabase &
-  FinesMailDatabase {
+  FinesMailDatabase &
+  SecurityNoticeDatabase {
   async function query<T>(sql: string, params: unknown[]): Promise<T[]> {
     const client = new Client({
       connectionString,
@@ -105,6 +107,24 @@ export function createMailDatabase(
     async queueFinesMail(id, ready) {
       const [row] = await query<{ queued: boolean }>(
         "select private.queue_fines_mail($1,$2,$3,$4) as queued",
+        [
+          id,
+          ready?.recipientHash ?? null,
+          ready?.envelope ?? null,
+          ready?.expiresAt ?? null,
+        ],
+      );
+      return row?.queued === true;
+    },
+    async securityNoticesDue(limit) {
+      return query<SecurityNotice>(
+        "select id, event, email from private.security_notices_due($1)",
+        [limit],
+      );
+    },
+    async queueSecurityNotice(id, ready) {
+      const [row] = await query<{ queued: boolean }>(
+        "select private.queue_security_notice($1,$2,$3,$4) as queued",
         [
           id,
           ready?.recipientHash ?? null,
