@@ -4,6 +4,7 @@
 **State as of:** 2026-11-10 (SAST), `main` at `b899190`, with Bundle C draft PRs #56 (runbooks), #58 (legal) and #59 (owner guides) open.
 **2026-11-13 (SAST) re-audit (Claude, `main` at `7550b1a`):** D-093 makes this checklist the launch plan: the directory goes live first, and Phase 3 is a later release. Re-audited rows: B2, B4, D2, E4 and E7. All other rows keep their earlier state until someone re-checks them.
 **2026-11-12 (SAST) addition:** G3 records the owner-deferred support mailbox setup. Other item states retain the historical snapshot above; they were not re-audited in this update.
+**2026-12-31 (SAST), Claude:** added section H, the items found while building the full plan, each with one owner. Rows in A to G keep their earlier state until someone re-checks them; read "Codex" there as Claude (D-101). The summary counts cover A to G only.
 **Rule:** an item closes only on its evidence. A draft, a plan or a local run is never a pass.
 
 **Legend:** ✅ done · 🟡 drafted, waiting on review or approval · 🔴 open · ⛔ blocked by another item
@@ -91,6 +92,25 @@ Each stays **open until evidenced**; never counted as a pass from screenshots (D
 | G1 | Turnstile widgets made (needed by Bundle B forms) | Claude 17 §5 | Owner ([guide 12](../owner-guides/12-turnstile.md)) | Sitekeys sent; secret set | 🟡 Guide in #59 |
 | G2 | **Owner-run release** of the approved `main` commit, with smoke checks passing | PLAN §12, §18 | Owner | Version ID, SHA and smoke receipt (runbook §9–10) | ⛔ everything above |
 | G3 | Create and verify planned `support@carworx.app`; configure the non-widget contact before launch | [Owner decision/backlog](../codex/support-mail-launch-backlog.md), [#74](https://github.com/CarworX/carworx-new/issues/74) | Owner; Codex assists when authorised | Domain control, monitored inbox/operator, verified inbound/reply test, `SUPPORT_CONTACT_EMAIL` set, no-JS/blocked-widget launch smoke and owner sign-off | 🔴 Planned, not created; due before G-PROD, not an immediate Bundle B implementation blocker |
+
+## H. Added 31 December 2026
+
+| # | Item | Who | Evidence that closes it | Today |
+|---|---|---|---|---|
+| H1 | Staging database catches up with main (SQL files), then the Worker is updated | Owner runs the files, Claude deploys | Migration list on staging matches main; Worker version recorded | 🔴 |
+| H2 | Full test of the whole app on staging (plan step E1) | Claude | E1 report | ⛔ H1 |
+| H3 | Mail for production (the mail code runs on staging only) | Claude builds, owner approves the sender | Merged PR; one real email received | 🔴 |
+| H4 | Email-code sign-in: staging database login, Hyperdrive and pepper secret | Owner approves, Claude sets up | Code received and accepted on staging | 🔴 Built, switched off |
+| H5 | A person's own authenticator app is not asked for at sign-in | Owner decides, Claude builds | Decision recorded; if yes, merged PR | 🔴 |
+| H6 | BK-1 against a hosted project: read-only database login and a way to read Storage | Owner approves, Claude builds | A staging copy restores in full | 🔴 |
+| H7 | Leaked-password protection is off (Supabase security advisor; needs a paid plan) | Owner decides | Switched on, or risk accepted in writing | 🔴 |
+| H8 | The repository is public | Owner decides | Made private, or recorded as intended | 🔴 |
+| H9 | Privacy notice says customers aren't asked for a street address; mobile bookings ask for one | Claude drafts, owner approves | Approved wording | 🔴 Before bookings open |
+| H10 | ID check and fines: Didit live settings, a South African lawyer, a fines partner | Owner | See `planning/legal/README.md` OQ-L8 to L12 | 🔴 Before My fines opens |
+| H11 | Paystack: test keys on staging now; marketplace approval and live keys later (G-LIVEPAY) | Owner | Test payment on staging; approval letter | 🔴 |
+| H12 | Real-world checks: Google sign-in, ID camera on iPhone and Android, one enquiry email to a real inbox | Owner | Owner's note with date | 🔴 |
+
+**D3 checks on a local copy, 31 December (made-up data):** Lighthouse accessibility 100 on the public pages checked and on nine signed-in pages; home page largest paint about 2.4 s (limit 2.5 s, so little room); `pnpm audit --prod` found nothing; security headers are set on every page. Supabase's security advisor on staging shows no policy-less table outside `private` (intended), the public listing view running as its owner (intended, tested) and leaked-password protection off (H7). A person's own checks on real phones stay open (F2 to F4).
 
 ## How to update this file
 

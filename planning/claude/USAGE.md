@@ -36,3 +36,4 @@ One row per closed sub-session, so the owner can see what the model rules (D-101
 | 2026-12-31 | Review PR 234 (three rounds) | Opus medium | – | – | – | – |
 | 2026-12-31 | Review PR 237 (three looks) | Opus medium | – | – | – | – |
 | 2026-12-31 | Review PR 240 (two looks) | Opus medium | – | – | – | – |
+| 2026-12-31 | Review PR 241 (two looks) | Opus medium | – | – | – | – |
