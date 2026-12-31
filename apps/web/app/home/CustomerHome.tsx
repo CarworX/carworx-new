@@ -2,9 +2,12 @@ import { useMemo, useSyncExternalStore } from "react";
 import { Link } from "react-router";
 
 import { businessHref } from "../addresses";
+import { placeHref, placeName, type Place } from "../catalogue/place";
 import type { PublicListing } from "../server/catalogue/public";
+import type { NearbyListing } from "../server/search/nearby.server";
 import { Button } from "../ui/Button";
 import { ListingCard } from "../sites/ListingCard";
+import { LocationChip, openLocationChip } from "../sites/LocationChip";
 import { SiteFooter } from "../ui/site/SiteFooter";
 import { AnnouncementBar } from "../ui/site/AnnouncementBar";
 import { SiteHeader } from "../ui/site/SiteHeader";
@@ -46,18 +49,26 @@ const ROW = [
 export function CustomerHome({
   firstName,
   listings,
+  place = null,
+  near = null,
   now = new Date(),
 }: {
   firstName: string | null;
   listings: PublicListing[];
+  /** Where to look, from the page address; never stored. */
+  place?: Place | null;
+  /** What is near that place; null when it couldn't be looked up. */
+  near?: { fixed: NearbyListing[]; mobile: NearbyListing[] } | null;
   now?: Date;
 }) {
   // Empty on the server (no localStorage there), read in the browser after hydration.
   const raw = useSyncExternalStore(subscribeRecent, snapshotRecent, () => null);
   const recent = useMemo(() => parseRecent(raw), [raw]);
 
-  const nearby = listings.slice(0, 6);
-  const mobile = listings.filter((l) => l.mode !== "fixed").slice(0, 6);
+  const browse = listings.slice(0, 6);
+  const mobile = (
+    place && near ? near.mobile : listings.filter((l) => l.mode !== "fixed")
+  ).slice(0, 6);
   const finesOpen = useFinesOpen();
   const objectFor = (key: string) =>
     SERVICES.find((s) => s.key === key)?.object ?? "";
@@ -76,6 +87,7 @@ export function CustomerHome({
               : `${greetingFor(now)}.`}
           </h1>
           <p className="cx-steel">What does your car need?</p>
+          <LocationChip place={place} action="/" />
           <form
             className="cx-cust-search"
             method="get"
@@ -100,7 +112,10 @@ export function CustomerHome({
 
         <nav className="cx-svcrow" aria-label="Services">
           {ROW.filter((s) => finesOpen || s.key !== "fines").map((s) => (
-            <Link key={s.key} to={s.to}>
+            <Link
+              key={s.key}
+              to={s.key === "fines" ? s.to : placeHref(s.to, place)}
+            >
               <span className="k">
                 <img src={objectFor(s.key)} alt="" />
               </span>
@@ -109,17 +124,61 @@ export function CustomerHome({
           ))}
         </nav>
 
-        {nearby.length > 0 ? (
-          <section aria-labelledby="row-nearby">
+        {place === null ? (
+          <section className="cx-locprompt" aria-labelledby="where-h">
+            <div>
+              <h2 id="where-h">Where should we look?</h2>
+              <p>
+                Add a suburb or use your location to see businesses near you and
+                the ones that come to you. We don&apos;t save it.
+              </p>
+            </div>
+            <Button variant="primary" onClick={openLocationChip}>
+              Set your location
+            </Button>
+          </section>
+        ) : (
+          <section aria-labelledby="row-near">
             <div className="cx-rowhead">
               <div>
-                <h2 id="row-nearby">Browse businesses</h2>
+                <h2 id="row-near">Near you</h2>
+                <small>Within 25 km of {placeName(place)}, nearest first</small>
+              </div>
+              <Link to={placeHref("/search", place)}>See all →</Link>
+            </div>
+            {near && near.fixed.length > 0 ? (
+              <div className="cx-rail">
+                {near.fixed.slice(0, 6).map((l) => (
+                  <ListingCard
+                    key={l.public_id}
+                    listing={l}
+                    hours={l.hours}
+                    now={now}
+                    matched
+                  />
+                ))}
+              </div>
+            ) : (
+              <p className="cx-small" role="status">
+                {near
+                  ? "No workshops listed near here yet. We're adding businesses every week."
+                  : "We couldn't look near you just now. Try again in a moment."}
+              </p>
+            )}
+          </section>
+        )}
+
+        {browse.length > 0 && !near?.fixed.length ? (
+          <section aria-labelledby="row-browse">
+            <div className="cx-rowhead">
+              <div>
+                <h2 id="row-browse">Browse businesses</h2>
                 <small>Listed on CarworX, in every category</small>
               </div>
-              <Link to="/services/wash-and-detailing">See all →</Link>
+              <Link to="/search">See all →</Link>
             </div>
             <div className="cx-rail">
-              {nearby.map((l) => (
+              {browse.map((l) => (
                 <ListingCard
                   key={l.public_id}
                   listing={l}
@@ -140,6 +199,9 @@ export function CustomerHome({
                 <h2 id="row-mobile">Comes to you</h2>
                 <small>Mobile teams that work at your home or office</small>
               </div>
+              <Link to={placeHref("/search", place, { comes_to_you: "1" })}>
+                See all →
+              </Link>
             </div>
             <div className="cx-rail">
               {mobile.map((l) => (
@@ -148,6 +210,7 @@ export function CustomerHome({
                   listing={l}
                   hours={l.hours}
                   now={now}
+                  matched={place !== null && near !== null}
                 />
               ))}
             </div>

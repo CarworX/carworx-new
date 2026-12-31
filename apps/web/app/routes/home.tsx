@@ -23,6 +23,8 @@ import { UseMyLocation } from "../sites/UseMyLocation";
 import { LocationPicker } from "../sites/LocationPicker";
 import { SERVICES } from "../ui/services";
 import { useFinesOpen } from "../ui/site/useSiteViewer";
+import { readPlace } from "../catalogue/place";
+import { nearby, type NearbyListing } from "../server/search/nearby.server";
 import { cardHours } from "../server/catalogue/card-hours";
 import { ListingCard } from "../sites/ListingCard";
 import coverCss from "../sites/cover.css?url";
@@ -100,10 +102,21 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     (await readTermsStateForRequest(request, config)) === "pending"
   )
     throwRedirect(`${TERMS_PATH}?returnTo=%2F`);
+  // A place only matters on the signed-in home, which is never cached.
+  const place = viewer ? readPlace(new URL(request.url).searchParams) : null;
+  const nearbyResult =
+    place && config
+      ? await nearby(request, context.cloudflare.env, config, place)
+      : null;
+  const near: { fixed: NearbyListing[]; mobile: NearbyListing[] } | null =
+    nearbyResult?.kind === "found"
+      ? { fixed: nearbyResult.fixed, mobile: nearbyResult.mobile }
+      : null;
   return data(
-    { catalogue, viewer, now: new Date().toISOString() },
+    { catalogue, viewer, place, near, now: new Date().toISOString() },
     {
       headers: {
+        ...(nearbyResult?.cookie ? { "Set-Cookie": nearbyResult.cookie } : {}),
         // Public catalogue data only, nothing personal: browsers may keep it
         // briefly. A failed read is not cached.
         "Cache-Control": viewer
@@ -136,6 +149,8 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       <CustomerHome
         firstName={loaderData.viewer.firstName}
         listings={catalogue?.listings ?? []}
+        place={loaderData.place}
+        near={loaderData.near}
         now={new Date(loaderData.now)}
       />
     );
