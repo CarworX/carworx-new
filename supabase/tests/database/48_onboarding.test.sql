@@ -10,6 +10,15 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 grant execute on all functions in schema extensions to anon, authenticated;
+-- The claim functions are closed to signed-in people (D-106, see
+-- 70_claim_functions_closed). Opened inside this rolled-back test only, so
+-- their rules stay tested in case the owner wants them back.
+grant execute on function
+  public.claim_listing(uuid, text, text), private.claim_listing(uuid, text, text),
+  public.dispute_claim(uuid, text), private.dispute_claim(uuid, text),
+  public.admin_decide_claim(uuid, text, text, text), private.admin_decide_claim(uuid, text, text, text),
+  public.admin_resolve_dispute(uuid, text, text), private.admin_resolve_dispute(uuid, text, text)
+to authenticated;
 
 insert into auth.users (id, email, email_confirmed_at) values
   ('b8000000-0000-4000-8000-000000000001', 'bo.both@example.test', now()),

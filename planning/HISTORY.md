@@ -456,3 +456,9 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 - **Rule:** an unpaid checkout is reused only for the same fines, at the same amount, within 24 hours. Otherwise it is cancelled and a new one opens at today's price. An abandoned checkout no longer blocks paying that fine with another. A payment that has been sent or settled is never replaced.
 - **Late money:** if a payment still arrives on a checkout we replaced, it is recorded and any other open checkout for the fine is closed. If both were paid, both are recorded, so one can be refunded.
 - **Left for the payment partner:** the adapter must close the replaced checkout on their side too, and a double payment needs a refund step. 24 hours is our choice; match it to how long the partner's page stays open.
+
+## 2026-12-31 — Claude, page addresses and claim removal on staging
+
+- Main `660df46` (PRs #225, #227 and #228) deployed directly to `carworx-web-staging` at about 02:37 SAST, after migration `listing_addresses`. Worker version `a36ccc22-0faa-4152-aa26-72d4ff5d3735`; previous `bbddb766-7ca3-4de6-871a-1b00ef77711e`.
+- Checked live, signed out and signed in with a made-up account: old addresses forward in one step, business pages open by name, no claim text, no page errors, `/healthz` and production 200. Not tested: a real Google sign-in from `/sign-in`.
+- Next: migration `close_claim_functions`, access only, no app change.
