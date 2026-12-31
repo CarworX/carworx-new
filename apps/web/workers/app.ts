@@ -56,6 +56,25 @@ const requestHandler = createRequestHandler(
   import.meta.env.MODE,
 );
 
+function crashed(error: unknown): Response {
+  console.error(
+    JSON.stringify({
+      event: "crash",
+      name: error instanceof Error ? error.name : "unknown",
+    }),
+  );
+  return new Response(
+    '<!doctype html><html lang="en-ZA"><meta charset="utf-8"><title>Something went wrong · CarworX</title><h1>Something went wrong</h1><p>Try again in a moment. <a href="/">Go home</a>.</p>',
+    {
+      status: 500,
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store",
+      },
+    },
+  );
+}
+
 export default {
   fetch(request, env, ctx) {
     // This exact endpoint uses raw-body Svix authentication instead of a browser
@@ -78,21 +97,27 @@ export default {
     }
     // Every request passes the T5 boundary: Origin and CSRF checks before the
     // app runs, cache, cookie, redirect and security headers after it.
-    return withSecurityBoundary(request, env, async (checked, security) => {
-      const { config } = security;
-      // Old and misspelled page addresses go to the one real address first.
-      const moved = await forwardTo(checked, (id) =>
-        config ? listingSlug(config, id) : Promise.resolve(null),
-      );
-      if (moved !== null) return forward(moved);
-      return withFreshSession(checked, config, (fresh) =>
-        requestHandler(fresh, {
-          cloudflare: { env, ctx },
-          security,
-          reading: fresh.method === "GET" || fresh.method === "HEAD",
-        }),
-      );
-    });
+    const answer = withSecurityBoundary(
+      request,
+      env,
+      async (checked, security) => {
+        const { config } = security;
+        // Old and misspelled page addresses go to the one real address first.
+        const moved = await forwardTo(checked, (id) =>
+          config ? listingSlug(config, id) : Promise.resolve(null),
+        );
+        if (moved !== null) return forward(moved);
+        return withFreshSession(checked, config, (fresh) =>
+          requestHandler(fresh, {
+            cloudflare: { env, ctx },
+            security,
+            reading: fresh.method === "GET" || fresh.method === "HEAD",
+          }),
+        );
+      },
+    );
+    // Anything that gets this far is logged by kind only and shown plainly.
+    return answer.catch((error: unknown) => crashed(error));
   },
   // Keep the minute mail drain separate from the daily retention job.
   async scheduled(controller, env) {

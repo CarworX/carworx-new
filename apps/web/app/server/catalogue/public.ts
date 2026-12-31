@@ -220,3 +220,18 @@ export async function isPublicCover(
   );
   return rows.length === 1;
 }
+
+/** Every live business's address, for the sitemap. */
+export async function liveSlugs(
+  config: CatalogueConfig,
+  send: typeof fetch = fetch,
+): Promise<string[]> {
+  const query = new URLSearchParams({
+    select: "slug",
+    order: "slug.asc",
+    limit: "5000",
+  });
+  return (await read(config, query, send)).flatMap((r) =>
+    r.slug ? [r.slug] : [],
+  );
+}
