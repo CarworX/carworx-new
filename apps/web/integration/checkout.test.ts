@@ -278,6 +278,10 @@ beforeAll(async () => {
 afterAll(() => {
   vi.unstubAllGlobals();
   sql("alter role money_server password null");
+  // Other files count the live listings on the public pages.
+  sql(
+    `update public.listings set status = 'suspended' where organisation_id = '${org}'`,
+  );
 });
 
 describe("B5 test checkout and money page", () => {

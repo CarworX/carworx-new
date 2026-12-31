@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
   Browser,
@@ -96,6 +96,13 @@ beforeAll(async () => {
       `select id from public.memberships where organisation_id = '${org}' and user_id = '${staff.id}'`,
     )[0] ?? "";
   ownerBrowser = await signIn(owner.email);
+});
+
+afterAll(() => {
+  // Other files count the live listings on the public pages.
+  sql(
+    `update public.listings set status = 'suspended' where organisation_id = '${org}'`,
+  );
 });
 
 describe("B3 business booking screens", () => {
