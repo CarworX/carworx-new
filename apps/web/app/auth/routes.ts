@@ -57,6 +57,10 @@ export const authRoutes: RouteConfigEntry[] = [
   route("my-business/bookings/:id", "routes/provider.bookings.$id.tsx"),
   route("my-business/quotes/:id", "routes/provider.quotes.$id.tsx"),
   // B7: CarworX's monthly invoices; 404 until commission starts (D-054).
+  // B9: earnings and booking history. 404 on the live site for now.
+  route("my-business/earnings", "routes/provider.earnings.tsx"),
+  route("my-business/history", "routes/provider.history.tsx"),
+  route("my-business/history/bookings.csv", "routes/provider.history.csv.ts"),
   route("my-business/invoices", "routes/provider.invoices.tsx"),
   route("my-business/invoices/:file", "routes/provider.invoices.$file.ts"),
   route("my-business/jobs", "routes/provider.jobs.tsx"),

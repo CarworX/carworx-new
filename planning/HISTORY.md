@@ -566,3 +566,20 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 - **Invoices:** CarworX's monthly invoice to a business, at `/my-business/invoices`. Switched off until commission starts (D-054): no settings row, no page, no link. The switch is for an admin with two-step sign-in and leaves an audit row. An issued invoice never changes and is deleted after five years.
 - Migration `20261231130000_receipts_reviews`; apply it before the Worker, whose daily run now also deletes old invoices. 51 database assertions; the receipt and review are tested through the built Worker.
 - **PDFs** (also the fines receipt) print "Ł" and "ś" as "L" and "s", no longer as "?". Names in other scripts still show "?".
+
+## 2026-12-31 — Claude, formal quotes from an enquiry and bookings in downloaded data (plan step B8)
+
+- **Formal quote:** on an enquiry, the business's owner or manager picks a service priced by quote and starts a formal quote. A price range in a reply stays an estimate (D-103). One quote per enquiry; asking again opens the same one.
+- **The customer** sees nothing until the business sends its prices. Then the enquiry page links to the quote and one email goes out. The quote stays when the enquiry is deleted after 12 months. One that was never priced stays hidden from them, also after that, and sends no email when withdrawn.
+- **Not possible for:** senders without an account, closed enquiries, and businesses that only travel to the customer (quotes don't cover travel yet).
+- **Downloaded data** now has the person's bookings (with address and note), quotes with their prices, and booking payments with refunds. No payment provider details.
+- Migration `20261231135000_enquiry_quotes`; apply it before the Worker. It replaces `private.personal_data`, so a later change to that function must keep these three sections.
+
+## 2026-12-31 — Claude, earnings, booking history and dashboard numbers (plan step B9)
+
+- **Earned** means payments for finished jobs, with their extra work, less refunds. It counts on the day the job was finished. Refunds that failed are not taken off. The database tests compare every total with the payment records.
+- **Not in it:** money for jobs still to come, cancelled jobs, and the outcome of a bank dispute, which stays on the admin money page.
+- **Pages:** `/my-business/earnings` and `/my-business/history` (with a spreadsheet download) for owners and managers; booking value on the admin money and today pages; earnings for the past month on the business page. Staff, other businesses and customers get "not found".
+- **The record of a booking** now also says who was put on the job or taken off it. Team changes stay on the team page, where they already were.
+- The figures say so when they are test payments. The spreadsheet never starts a cell with a formula sign.
+- Migration `20261231138000_earnings_history`; apply it before the Worker. It replaces `assign_staff` and `unassign_staff`. 39 database assertions.

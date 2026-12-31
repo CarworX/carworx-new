@@ -7,7 +7,7 @@ import { data, Form, useNavigation } from "react-router";
 
 import { field } from "../auth/forms";
 import { throwRedirect, throwStatus } from "../auth/http.server";
-import { requireSignedIn } from "../auth/session.server";
+import { requireSignedIn, type SignedIn } from "../auth/session.server";
 import { CsrfField } from "../auth/ui";
 import { enquiryBusinesses } from "../enquiries/businesses.server";
 import { Messages } from "../enquiries/Messages";
@@ -19,8 +19,9 @@ import {
   timingText,
   whenText,
 } from "../enquiries/view";
+import { bookingsOpen } from "../server/bookings/open";
 import { UUID } from "../server/providers/forms";
-import { Button } from "../ui/Button";
+import { Button, ButtonLink } from "../ui/Button";
 import { PickChips } from "../ui/Choice";
 import { TextField } from "../ui/Field";
 import { StatusNote } from "../ui/Note";
@@ -63,6 +64,40 @@ interface Message {
   price_from_cents: number | null;
   price_to_cents: number | null;
   created_at: string;
+}
+
+/** The formal quote for this enquiry, or the services one can be started for. */
+async function formalQuote(
+  db: SignedIn["supabase"],
+  enquiry: { id: string; listing_public_id: string; state: string },
+) {
+  const [quote, offers] = await Promise.all([
+    db
+      .from("quotes")
+      .select("id, state")
+      .eq("enquiry_id", enquiry.id)
+      .maybeSingle()
+      .overrideTypes<{ id: string; state: string }, { merge: false }>(),
+    db
+      .from("service_offers")
+      .select("id, name")
+      .eq("listing_public_id", enquiry.listing_public_id)
+      .eq("pricing", "quote")
+      .eq("active", true)
+      .order("name")
+      .limit(50)
+      .overrideTypes<{ id: string; name: string }[], { merge: false }>(),
+  ]);
+  if (quote.error !== null || offers.error !== null) return null;
+  if (quote.data !== null)
+    return {
+      id: quote.data.id,
+      sent: quote.data.state !== "requested",
+      offers: [],
+    };
+  return enquiry.state === "closed"
+    ? null
+    : { id: null, sent: false, offers: offers.data };
 }
 
 export async function loader({ request, params, context }: Route.LoaderArgs) {
@@ -112,6 +147,9 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
       .overrideTypes<{ display_name: string }, { merge: false }>(),
   ]);
   if (messages.error !== null) throwStatus(503, signedIn.headers);
+  const formal = bookingsOpen(context.security.config)
+    ? await formalQuote(db, enquiry)
+    : null;
   const now = Date.now();
   const sender = senderOf(enquiry.sender_name);
   const service = serviceText(enquiry.service_slug);
@@ -145,6 +183,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
         when: whenText(m.created_at, now),
       })),
       facts,
+      formal,
       justSent: sent === "1",
     },
     { headers: signedIn.headers },
@@ -163,6 +202,23 @@ function failureText(error: { code?: string; message?: string }): {
       return {
         problem:
           "This person doesn't have a CarworX account, so a reply can't reach them. You can close the enquiry.",
+        status: 409,
+      };
+    case "offer_unavailable":
+      return {
+        problem: "That service can't be quoted right now. Check your services.",
+        status: 409,
+      };
+    case "mobile_quote_unavailable":
+      return {
+        problem:
+          "Formal quotes aren't available for businesses that only travel to the customer. Reply with a price range instead.",
+        status: 409,
+      };
+    case "too_many_requests":
+      return {
+        problem:
+          "This customer already has 10 quotes waiting. Try again later.",
         status: 409,
       };
     case "too_many_messages":
@@ -231,6 +287,23 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     }
     throwRedirect(`/my-business/enquiries/${id}`, signedIn.headers);
   }
+  if (intent === "quote") {
+    const offer = field(form, "offer");
+    if (!bookingsOpen(context.security.config) || !UUID.test(offer))
+      return refuse(400, "Choose the service to quote for.");
+    const started = await signedIn.supabase.rpc("quote_from_enquiry", {
+      p_enquiry: id,
+      p_offer: offer,
+    });
+    if (started.error !== null) {
+      const { problem, status } = failureText(started.error);
+      return refuse(status, problem);
+    }
+    throwRedirect(
+      `/my-business/quotes/${String(started.data)}`,
+      signedIn.headers,
+    );
+  }
   if (intent !== "reply")
     return refuse(400, "We couldn't do that. Please try again.");
 
@@ -271,6 +344,69 @@ export function headers({ loaderHeaders, actionHeaders }: Route.HeadersArgs) {
     headers.append("Set-Cookie", cookie);
   headers.set("Cache-Control", "private, no-store");
   return headers;
+}
+
+/** The step after an estimate: exact prices the customer can approve and pay. */
+function FormalQuote({
+  formal,
+  csrf,
+  busy,
+}: {
+  formal: {
+    id: string | null;
+    sent: boolean;
+    offers: { id: string; name: string }[];
+  };
+  csrf: string;
+  busy: boolean;
+}) {
+  return (
+    <section className="cx-flow" aria-labelledby="formal-h">
+      <h2 id="formal-h" className="cx-h3">
+        Formal quote
+      </h2>
+      {formal.id !== null ? (
+        <div>
+          <ButtonLink
+            href={`/my-business/quotes/${formal.id}`}
+            variant="outline"
+            size="sm"
+          >
+            {formal.sent ? "Open the quote" : "Finish the quote"}
+          </ButtonLink>
+        </div>
+      ) : formal.offers.length === 0 ? (
+        <p className="cx-small">
+          To send exact prices the customer can approve, first{" "}
+          <a className="cx-tlink" href="/my-business/bookings/setup">
+            add a service priced by quote
+          </a>
+          .
+        </p>
+      ) : (
+        <Form method="post" className="cx-replybox">
+          <CsrfField token={csrf} />
+          <input type="hidden" name="intent" value="quote" />
+          <p className="cx-small">
+            Exact prices the customer can approve, then book and pay.
+          </p>
+          <div className="cx-field">
+            <label htmlFor="formal-offer">Service</label>
+            <select id="formal-offer" name="offer" className="cx-input wide">
+              {formal.offers.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <Button type="submit" variant="outline" size="sm" busy={busy}>
+            Start a formal quote
+          </Button>
+        </Form>
+      )}
+    </section>
+  );
 }
 
 export default function ProviderEnquiry({
@@ -425,6 +561,9 @@ export default function ProviderEnquiry({
             <p className="cx-small">
               Their email stays private. We send them your reply.
             </p>
+            {e.formal === null ? null : (
+              <FormalQuote formal={e.formal} csrf={e.csrf} busy={busy} />
+            )}
           </aside>
         </div>
       </section>
