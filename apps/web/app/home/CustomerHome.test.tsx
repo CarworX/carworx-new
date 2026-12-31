@@ -153,4 +153,30 @@ describe("recently viewed (this browser only)", () => {
     clearRecent(s);
     expect(readRecent(s)).toEqual([]);
   });
+
+  it("asks for a place first, then shows what is near it", () => {
+    expect(render()).toContain("Where should we look?");
+    const html = render({
+      place: { lat: "-26.15", lng: "28.04", near: "Rosebank" },
+      near: { fixed: [{ ...listing(), distance_km: 1.2 }], mobile: [] },
+      listings: [listing({ display_name: "Synthetic Far Away" })],
+    });
+    expect(html).not.toContain("Where should we look?");
+    expect(html).toContain("Within 25 km of Rosebank, nearest first");
+    expect(html).toContain("1.2 km");
+    expect(html).not.toContain("Synthetic Far Away");
+    expect(html).toContain(
+      'href="/services/wash-and-detailing?lat=-26.15&amp;lng=28.04&amp;near=Rosebank"',
+    );
+  });
+
+  it("keeps the browse row when the place can't be looked up", () => {
+    const html = render({
+      place: { lat: "-26.15", lng: "28.04", near: "" },
+      near: null,
+      listings: [listing()],
+    });
+    expect(html).toContain("We couldn&#x27;t look near you just now.");
+    expect(html).toContain("Browse businesses");
+  });
 });
