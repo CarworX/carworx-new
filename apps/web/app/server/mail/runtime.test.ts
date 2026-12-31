@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { DecisionMailDatabase } from "./decisions.server";
 import type { EnquiryMailDatabase } from "./enquiries.server";
+import type { FinesMailDatabase } from "./fines.server";
 import type { MailDatabase } from "./outbox.server";
 import {
   dispatchMailWebhook,
@@ -11,12 +12,20 @@ import {
 
 function fixture() {
   const seen: string[] = [];
-  const db: MailDatabase & EnquiryMailDatabase & DecisionMailDatabase = {
+  const db: MailDatabase &
+    EnquiryMailDatabase &
+    DecisionMailDatabase &
+    FinesMailDatabase = {
     decisionMailDue: () => {
       seen.push("decisions");
       return Promise.resolve([]);
     },
     queueDecisionMail: () => Promise.resolve(true),
+    finesMailDue: () => {
+      seen.push("fines");
+      return Promise.resolve([]);
+    },
+    queueFinesMail: () => Promise.resolve(true),
     enquiryMailDue: () => {
       seen.push("enquiries");
       return Promise.resolve([]);
@@ -79,10 +88,17 @@ describe("mail Worker integration", () => {
   it("purges then drains only one job when fully configured", async () => {
     const f = fixture();
     await drainScheduledMail(f.env, f.dependencies);
-    expect(f.seen).toEqual(["purge", "enquiries", "decisions", "claim"]);
+    expect(f.seen).toEqual([
+      "purge",
+      "enquiries",
+      "decisions",
+      "fines",
+      "claim",
+    ]);
   });
-  it("still sends other mail when enquiry and decision emails fail", async () => {
+  it("still sends other mail when enquiry, decision and fines emails fail", async () => {
     const f = fixture();
+    f.db.finesMailDue = () => Promise.reject(new Error("synthetic"));
     f.db.enquiryMailDue = () => Promise.reject(new Error("synthetic"));
     f.db.decisionMailDue = () => Promise.reject(new Error("synthetic"));
     await drainScheduledMail(f.env, f.dependencies);

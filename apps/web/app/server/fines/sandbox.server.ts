@@ -2,6 +2,7 @@ import { Client } from "pg";
 
 import type { SignedIn } from "../../auth/session.server";
 import { priceOf } from "../../fines/fine-view";
+import { parseIdentityRow } from "../../fines/identity-view";
 import {
   PRICE_CHANGED,
   type Fine,
@@ -92,12 +93,16 @@ export function sandboxEnabled(env: unknown) {
   );
 }
 
+/** The approved ID check with its last four digits, or null without one. */
+export async function approvedIdentity(
+  auth: SignedIn,
+): Promise<{ last4: string | null } | null> {
+  const row = parseIdentityRow(await auth.supabase.rpc("my_identity_status"));
+  return row?.state === "approved" ? { last4: row.id_last4 } : null;
+}
+
 export async function hasApprovedIdentity(auth: SignedIn) {
-  const result: { data: unknown; error: unknown } =
-    await auth.supabase.rpc("my_identity_status");
-  if (result.error || !Array.isArray(result.data)) return false;
-  const [row] = result.data as { state?: unknown }[];
-  return row?.state === "approved";
+  return (await approvedIdentity(auth)) !== null;
 }
 
 function dbClient(env: unknown) {

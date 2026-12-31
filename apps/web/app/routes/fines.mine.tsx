@@ -37,6 +37,7 @@ import {
   startFinesCheckout,
 } from "../server/fines/checkout.server";
 import {
+  approvedIdentity,
   hasApprovedIdentity,
   PAYMENT_ID,
   parseScenario,
@@ -83,7 +84,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   if (!sandboxEnabled(env)) throwStatus(404);
   const auth = await requireSignedIn(request, context.security);
   auth.headers.set("Cache-Control", "private, no-store");
-  if (!(await hasApprovedIdentity(auth))) throwRedirect(VERIFY, auth.headers);
+  const identity = await approvedIdentity(auth);
+  if (identity === null) throwRedirect(VERIFY, auth.headers);
   const params = new URL(request.url).searchParams;
   const scenario = parseScenario(params.get("scenario"));
   const [found, settled] = await Promise.all([
@@ -97,6 +99,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     {
       csrf: context.security.csrfToken,
       view: finesView(result, settled ?? undefined),
+      last4: identity.last4,
       checkedAt: result === "unavailable" ? null : result.checkedAt,
       payment: payment
         ? {
@@ -292,7 +295,7 @@ export default function MyFines({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { csrf, view, checkedAt, payment } = loaderData;
+  const { csrf, view, checkedAt, payment, last4 } = loaderData;
   return (
     <PublicShell signedIn>
       <section
@@ -303,7 +306,9 @@ export default function MyFines({
           My fines
         </h1>
         <div className="cx-actions">
-          <span className="cx-badge ok">ID verified</span>
+          <span className="cx-badge ok">
+            ID verified{last4 === null ? "" : ` · ending ${last4}`}
+          </span>
           {payment === null &&
           view.kind !== "unavailable" &&
           checkedAt !== null ? (

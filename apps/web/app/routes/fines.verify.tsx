@@ -22,6 +22,7 @@ import reviewIll from "../../../../planning/design/brand/exports/studio/illustra
 import { throwRedirect, throwStatus } from "../auth/http.server";
 import { requireSignedIn, type SignedIn } from "../auth/session.server";
 import { CsrfField } from "../auth/ui";
+import { dateAndTime } from "../fines/fine-view";
 import {
   identityView,
   MAX_TRIES,
@@ -395,7 +396,12 @@ export default function VerifyFines({
             <img src={sentIll} alt="" width={180} height={128} />
             <div>
               <h1 id="verify-h">You&apos;re verified.</h1>
-              <p>Your ID is confirmed. We&apos;re looking up your fines now.</p>
+              <p>
+                {view.last4 === null
+                  ? "Your ID is confirmed. "
+                  : `Your ID ending ${view.last4} is confirmed. `}
+                We&apos;re looking up your fines now.
+              </p>
             </div>
             <div className="more">
               <StatusNote tone="ok" title="Done once, for good.">
@@ -432,6 +438,9 @@ export default function VerifyFines({
                   </span>
                   <div>
                     <strong>Photos taken on Didit</strong>
+                    {view.startedAt === null ? null : (
+                      <span>{dateAndTime(view.startedAt)}</span>
+                    )}
                   </div>
                 </li>
                 <li className="done">
@@ -449,7 +458,7 @@ export default function VerifyFines({
                   </span>
                   <div>
                     <strong>Our team decides</strong>
-                    <span>You&apos;ll see the result on this page.</span>
+                    <span>We&apos;ll email you either way.</span>
                   </div>
                 </li>
               </ol>
@@ -499,12 +508,21 @@ export default function VerifyFines({
               <p>Our team will help you finish it another way.</p>
             </div>
             <div className="more">
-              <StatusNote tone="err" title="Why">
+              <StatusNote tone="err" title="Last reason">
                 {view.reason}
               </StatusNote>
               <Tries used={MAX_TRIES}>
                 {MAX_TRIES} of {MAX_TRIES} tries used
               </Tries>
+              <p className="cx-small">
+                Contact support and we&apos;ll check it with you.
+                {view.reference === null ? null : (
+                  <>
+                    {" "}
+                    Reference <b>{view.reference}</b>.
+                  </>
+                )}
+              </p>
               <div className="cx-actions">
                 <Link className="cx-btn primary" to="/support">
                   Contact support
