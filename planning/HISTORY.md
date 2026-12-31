@@ -432,7 +432,20 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 
 ## 2026-12-31 — Claude, design system matches the clean headings (D-104)
 
-- Updated the live CarworX design system from `1798654949-95c9` to `1798675744-1d48`: new *PageHeading* and *AnnouncementBar* pieces, *CategoryHero* without a trail and in the page heading style, and the brand book's type and page-top rules.
+- Updated the live CarworX design system from `1798654949-95c9` to `1798676277-05ee`: new *PageHeading* and *AnnouncementBar* pieces, *CategoryHero* without a trail and in the page heading style, and the brand book's type and page-top rules.
 - *Breadcrumbs* is marked "No longer used" and kept, because the approved 2026-11 mockups still show it. Nothing was deleted, sharing and tokens are unchanged, and the mockups were not touched.
 - The repo copy of the changed files now equals the live ones. That also brings in two parts the repo copy lacked: the Emails section of the brand book and the fines, receipt and breadcrumb styles from 30 December.
-- Pieces changed were rendered at 1080 and 390 px: one heading style (54 and 36 px, weight 600), nothing off the side.
+- Pieces changed were rendered at 1080 and 390 px: one heading style (54 and 36 px, weight 600), nothing off the side. After review, the company name in the Emails section was corrected to CarworX Technologies (Pty) Ltd and `.cx-sub` lost its top margin, to match the app.
+
+## 2026-12-31 — Claude, fine price fix on staging
+
+- Main `99bd4f7` (PR #222) deployed directly to `carworx-web-staging` at 01:59 SAST. Worker version `c84a14df-c9e0-42fc-b27d-f84f57f43ac1`; previous `d54b52ed-7269-4306-88d1-20a13889b985`. No migration. 3 new asset files, uploaded through a temporary R2 folder that was removed.
+- Checked: `/healthz` and production 200; signed in as the synthetic customer, the R600 sample fine shows R300 and the payment was recorded at R300.
+- Correction to the PR #222 entry above: the amount of a reused checkout could also differ from the button, in both directions. The next entry closes that.
+
+## 2026-12-31 — Claude, unfinished fine payments no longer keep an old price
+
+- Owner's yes: 31 Dec, 01:57 SAST. Migration `20261231030000_fines_checkout_price.sql`.
+- **Rule:** an unpaid checkout is reused only for the same fines, at the same amount, within 24 hours. Otherwise it is cancelled and a new one opens at today's price. An abandoned checkout no longer blocks paying that fine with another. A payment that has been sent or settled is never replaced.
+- **Late money:** if a payment still arrives on a checkout we replaced, it is recorded and any other open checkout for the fine is closed. If both were paid, both are recorded, so one can be refunded.
+- **Left for the payment partner:** the adapter must close the replaced checkout on their side too, and a double payment needs a refund step. 24 hours is our choice; match it to how long the partner's page stays open.

@@ -125,7 +125,7 @@ The hero animation is an 8-second sequence in eight beats, all driven by one tim
 
 **Status:** the owner chose a mix (2026-11-13): A's ink band header, B's paper letter body and mono ticket, and C's signal chip for deadlines only. The full set is on the *Emails*, *EmailsBooking*, *EmailsReceipt* and *EmailsWelcome* cards, generated from the production renderers, with the A4 receipt and invoice on *DocumentsPdf*. Awaiting the owner's review.
 
-- **Sender:** every email comes from `CarworX <no-reply@carworx.app>`, with replies going to `support@carworx.app`. The footer says so, names CarworX (Pty) Ltd with its registration and address (OQ-L2) and links Privacy.
+- **Sender:** every email comes from `CarworX <no-reply@carworx.app>`, with replies going to `support@carworx.app`. The footer says so, names CarworX Technologies (Pty) Ltd with its registration and address (OQ-L2) and links Privacy.
 - **The set:** sign-up verification, password reset, team invite, enquiry received, booking request, booking confirmed, reschedule, cancellation and refund, payment receipt, and a welcome per kind of user (customer, business on applying and on approval, team member, admin). Verify and reset go out through Supabase Auth; the rest through the app's mail outbox. Receipts carry a Download PDF link.
 - **One primary action** per email: the ink pill button, at least 44 px tall, with the raw link written out under it. Never signal or blue on a button.
 - **Colour carries the same meaning as in the product:** `signal` only for a countdown (a link that expires, a request to accept by 11:40); `blue` / `sky` only for confirmed; status words always beside the colour.

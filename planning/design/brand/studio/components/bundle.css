@@ -602,7 +602,7 @@
 /* ---------- page heading and announcement bar (D-104, from the app's headings.css) ---------- */
 .cx-h1{margin:0;font:600 clamp(36px,5vw,64px)/1.06 var(--font-sans);letter-spacing:-.035em;text-wrap:balance;overflow-wrap:anywhere}
 .cx-h1 .grey{display:block;color:var(--muted)}
-.cx-sub{margin:12px 0 0;max-width:60ch;color:var(--muted);font:400 16px/1.55 var(--font-sans)}
+.cx-sub{margin:0;max-width:60ch;color:var(--muted);font:400 16px/1.55 var(--font-sans)}
 .cx-sub a{color:inherit;text-decoration:underline;text-underline-offset:3px}
 .cx-sub a:hover{color:var(--ink)}
 .cx-announce{padding:10px 24px;background:var(--canvas-2);color:var(--ink);font:400 14px/1.45 var(--font-sans);text-align:center}
