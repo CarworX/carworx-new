@@ -19,7 +19,6 @@ const ALLOWED = [
   /^\/admin(?:[/?#]|$)/,
   /^\/my-business(?:\/organisation\/[^/?#]+)?(?:[?#]|$)/,
   /^\/list-your-business(?:[?#]|$)/,
-  /^\/list-your-business\/claim\/[a-z0-9-]{1,90}(?:[?#]|$)/,
   // D-097: back to a business page after signing in to send an enquiry or
   // write a review.
   /^\/business\/[a-z0-9-]{1,90}(?:#enquiry|\/enquiry|\/review)?$/,

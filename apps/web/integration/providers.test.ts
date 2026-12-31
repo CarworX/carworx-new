@@ -1,10 +1,9 @@
-import { describe, expect, it, onTestFinished } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { apply } from "./onboarding";
 
 import {
   address,
-  attr,
   Browser,
   createConfirmedUser,
   signIn,
@@ -46,11 +45,7 @@ function setLive(publicId: string) {
 describe("provider applications", () => {
   it("needs a signed-in person", async () => {
     const anon = new Browser();
-    for (const path of [
-      "/my-business",
-      "/list-your-business",
-      "/list-your-business/claim/0b0b5f4e-2f8c-4b55-9a52-6a5f3c7d1e20",
-    ]) {
+    for (const path of ["/my-business", "/list-your-business"]) {
       const reply = await anon.send(path);
       expect(reply.status).toBe(302);
       // Sign-in brings the person back to the page they asked for.
@@ -228,9 +223,6 @@ describe("provider applications", () => {
     const listing = await new Browser().send(`/business/${address(publicId)}`);
     expect(listing.status).toBe(200);
     expect(listing.body).toContain("Integration Motors (synthetic)");
-    expect(listing.body).toContain(
-      `/list-your-business/claim/${address(publicId)}`,
-    );
   });
 
   it("a multi-line description is accepted and keeps its line break", async () => {
@@ -307,242 +299,7 @@ describe("provider applications", () => {
   });
 });
 
-describe("claims, disputes and former staff", () => {
-  it("claim → the controlling owner disputes it; nothing transfers", async () => {
-    const owner = await createConfirmedUser("claim-owner");
-    const ownerBrowser = await signIn(owner.email);
-    await apply(ownerBrowser, {
-      ...fixed,
-      businessName: "Claimed Motors (synthetic)",
-    });
-    const [publicId = ""] = listingIds(
-      (await ownerBrowser.send("/my-business")).body,
-    );
-    setLive(publicId);
-
-    const claimant = await createConfirmedUser("claimant");
-    const claimBrowser = await signIn(claimant.email);
-    const form = await claimBrowser.send(
-      `/list-your-business/claim/${address(publicId)}`,
-    );
-    expect(form.status).toBe(200);
-    expect(form.body).toContain("example.test");
-    const noRef = await claimBrowser.send(
-      `/list-your-business/claim/${address(publicId)}`,
-      {
-        form: { evidence: "document" },
-      },
-    );
-    expect(noRef.body).toContain('data-problem="invalid_input"');
-    const proof = await claimBrowser.send(
-      `/list-your-business/claim/${address(publicId)}?step=proof`,
-    );
-    expect(proof.status).toBe(200);
-    expect(proof.body).not.toContain('type="text"');
-    expect(proof.body).not.toContain("<textarea");
-    const docReview = await claimBrowser.send(
-      `/list-your-business/claim/${address(publicId)}`,
-      {
-        form: {
-          intent: "review",
-          evidence: "document",
-          documentType: "utility",
-          documentYear: "2020",
-          documentMonth: "10",
-          documentDay: "31",
-        },
-      },
-    );
-    expect(docReview.status).toBe(200);
-    expect(docReview.body).toContain("Utility bill");
-    expect(docReview.body).toContain("2020-10-31");
-    const review = await claimBrowser.send(
-      `/list-your-business/claim/${address(publicId)}`,
-      {
-        form: { intent: "review", evidence: "business_email" },
-      },
-    );
-    expect(review.status).toBe(200);
-    expect(review.body).toContain("Is this right?");
-    expect(
-      sqlRows(
-        `select count(*) from public.listing_claims where claimant_id = '${claimant.id}'`,
-      ),
-    ).toEqual(["0"]);
-    const claimed = await claimBrowser.send(
-      `/list-your-business/claim/${address(publicId)}`,
-      {
-        form: { intent: "submit", evidence: "business_email" },
-      },
-    );
-    expect(claimed.status).toBe(302);
-    expect(claimed.location).toBe("/my-business?claimed=1");
-    const mine = await claimBrowser.send("/my-business");
-    expect(mine.body).toContain('data-claim-status="submitted"');
-
-    // The owner can't claim their own listing.
-    const own = await ownerBrowser.send(
-      `/list-your-business/claim/${address(publicId)}`,
-      {
-        form: { evidence: "business_email" },
-      },
-    );
-    expect(own.body).toContain('data-problem="already_member"');
-
-    const ownerPage = await ownerBrowser.send("/my-business");
-    const claimId = attr(ownerPage.body, "data-claim") ?? "";
-    expect(claimId).toMatch(/^[0-9a-f-]{36}$/);
-    const disputed = await ownerBrowser.send("/my-business", {
-      form: {
-        intent: "dispute",
-        claim: claimId,
-        reason: "Synthetic: I run this workshop",
-      },
-    });
-    expect(disputed.status).toBe(302);
-    expect((await ownerBrowser.send("/my-business")).body).toContain(
-      'data-claim-status="disputed"',
-    );
-    // Control has not moved.
-    expect(
-      sqlRows(`select m.role from public.memberships m join public.listings l on l.organisation_id = m.organisation_id
-        where l.public_id = '${publicId}' and m.status = 'active'`),
-    ).toEqual(["owner"]);
-  });
-
-  it("claim history never hides a claim that can still be disputed", async () => {
-    const owner = await createConfirmedUser("history-owner");
-    const ownerBrowser = await signIn(owner.email);
-    await apply(ownerBrowser, {
-      ...fixed,
-      businessName: "History Motors (synthetic)",
-    });
-    const [publicId = ""] = listingIds(
-      (await ownerBrowser.send("/my-business")).body,
-    );
-    setLive(publicId);
-    // One older pending claim, then 55 newer rejected ones by other people.
-    const pending = sqlRows(`
-      with u as (insert into auth.users(id, email, email_confirmed_at)
-        values (gen_random_uuid(), 'history-pending-' || substr(md5(random()::text), 1, 8) || '@example.test', now()) returning id)
-      insert into public.listing_claims(listing_public_id, organisation_id, claimant_id, evidence_kind, document_reference, created_at)
-      select l.public_id, l.organisation_id, u.id, 'document', 'Synthetic older ref', now() - interval '1 day'
-      from public.listings l, u where l.public_id = '${publicId}' returning id`)[0];
-    sqlRows(`
-      with u as (insert into auth.users(id, email, email_confirmed_at)
-        select gen_random_uuid(), 'history-' || g || '-' || substr(md5(random()::text), 1, 8) || '@example.test', now()
-        from generate_series(1, 55) g returning id)
-      insert into public.listing_claims(listing_public_id, organisation_id, claimant_id, evidence_kind, document_reference, status, review_note)
-      select l.public_id, l.organisation_id, u.id, 'document', 'Synthetic newer ref', 'rejected', 'Synthetic: not the owner'
-      from public.listings l, u where l.public_id = '${publicId}' returning id`);
-    const page = await ownerBrowser.send("/my-business");
-    expect(page.body).toContain(`data-claim="${pending ?? ""}"`);
-    expect(page.body).toContain("Dispute this claim");
-    expect(page.body).not.toContain('data-claim-status="rejected"');
-  });
-
-  it("claims are paged past the server's row cap: each once, ties kept, disputes still reachable", async () => {
-    const owner = await createConfirmedUser("paged-owner");
-    const ownerBrowser = await signIn(owner.email);
-    await apply(ownerBrowser, {
-      ...fixed,
-      businessName: "Paged Motors (synthetic)",
-    });
-    const [publicId = ""] = listingIds(
-      (await ownerBrowser.send("/my-business")).body,
-    );
-    setLive(publicId);
-    // 1,105 pending claims on the owner's business (more than PostgREST's
-    // max_rows of 1,000); 300 of them share one created_at to test ties.
-    const pending = sqlRows(`
-      with u as (insert into auth.users(id, email, email_confirmed_at)
-        select gen_random_uuid(), 'paged-' || g || '-' || substr(md5(random()::text), 1, 8) || '@example.test', now()
-        from generate_series(1, 1105) g returning id),
-      n as (select id, row_number() over () as g from u)
-      insert into public.listing_claims(listing_public_id, organisation_id, claimant_id, evidence_kind, document_reference, created_at)
-      select l.public_id, l.organisation_id, n.id, 'document', 'Synthetic paged ref',
-        case when n.g <= 300 then timestamptz '2026-01-01 12:00:00.123456+00' else now() - n.g * interval '1 minute' end
-      from public.listings l, n where l.public_id = '${publicId}' returning id`);
-    // Shared local stack: remove the bulk rows afterwards so other suites'
-    // first pages (the admin claims queue) are not filled with them.
-    onTestFinished(() => {
-      sql(
-        `delete from public.listing_claims where document_reference in ('Synthetic paged ref', 'Synthetic taker ref', 'Synthetic stranger ref')`,
-      );
-    });
-    expect(pending).toHaveLength(1105);
-    // The oldest of all: a transfer that displaced this owner from another
-    // business. It is still disputable and sits far beyond the first page.
-    const [displaced = ""] = sqlRows(`
-      with o as (insert into public.organisations(name) values ('Paged Other Motors (synthetic)') returning id),
-      c as (insert into auth.users(id, email, email_confirmed_at)
-        values (gen_random_uuid(), 'paged-taker-' || substr(md5(random()::text), 1, 8) || '@example.test', now()) returning id),
-      l as (insert into public.listings(organisation_id, service_slug, display_name, description, metro, mode, status, provenance_kind, provenance_reference)
-        select o.id, s.slug, 'Paged other listing (synthetic)', 'Synthetic other listing', 'Gauteng', 'mobile', 'live', 'admin_import', 'synthetic-paged-other'
-        from o, (select slug from public.services order by slug limit 1) s returning public_id, organisation_id),
-      m as (insert into public.memberships(organisation_id, user_id, role, status)
-        select o.id, c.id, 'owner', 'active' from o, c union all select o.id, '${owner.id}', 'owner', 'revoked' from o returning id)
-      insert into public.listing_claims(listing_public_id, organisation_id, claimant_id, evidence_kind, document_reference, status, review_method,
-          decided_at, approved_at, displaced_user_ids, displaced_roles, created_at)
-      select l.public_id, l.organisation_id, c.id, 'document', 'Synthetic taker ref', 'approved', 'document_check',
-        now(), clock_timestamp(), array['${owner.id}'::uuid], array['owner'], timestamptz '2025-01-01 00:00:00+00'
-      from l, c returning id`);
-    // Another tenant's claim: never shown to this owner.
-    const [other = ""] = sqlRows(`
-      with o as (insert into public.organisations(name) values ('Paged Stranger Motors (synthetic)') returning id),
-      c as (insert into auth.users(id, email, email_confirmed_at)
-        values (gen_random_uuid(), 'paged-stranger-' || substr(md5(random()::text), 1, 8) || '@example.test', now()) returning id),
-      l as (insert into public.listings(organisation_id, service_slug, display_name, description, metro, mode, status, provenance_kind, provenance_reference)
-        select o.id, s.slug, 'Paged stranger listing (synthetic)', 'Synthetic stranger listing', 'Gauteng', 'mobile', 'live', 'admin_import', 'synthetic-paged-stranger'
-        from o, (select slug from public.services order by slug limit 1) s returning public_id, organisation_id)
-      insert into public.listing_claims(listing_public_id, organisation_id, claimant_id, evidence_kind, document_reference)
-      select l.public_id, l.organisation_id, c.id, 'document', 'Synthetic stranger ref' from l, c returning id`);
-
-    const seen: string[] = [];
-    let path: string | null = "/my-business";
-    let displacedPage: string | null = null;
-    for (let pages = 0; path !== null; pages++) {
-      expect(pages).toBeLessThan(40);
-      const page = await ownerBrowser.send(path);
-      expect(page.status).toBe(200);
-      const ids = [...page.body.matchAll(/data-claim="([0-9a-f-]{36})"/g)].map(
-        (m) => m[1] ?? "",
-      );
-      expect(ids.length).toBeLessThanOrEqual(50);
-      seen.push(...ids);
-      if (ids.includes(displaced)) displacedPage = page.body;
-      const tag = /<a\b[^>]*\bdata-claims-older\b[^>]*>/.exec(page.body)?.[0];
-      const next =
-        tag === undefined ? undefined : /href="([^"]+)"/.exec(tag)?.[1];
-      path = next === undefined ? null : next.replaceAll("&amp;", "&");
-    }
-    expect(new Set(seen).size).toBe(seen.length);
-    expect(new Set(seen)).toEqual(new Set([...pending, displaced]));
-    expect(seen).not.toContain(other);
-    expect(seen.at(-1)).toBe(displaced);
-    expect(displacedPage).toMatch(
-      new RegExp(`data-claim="${displaced}"[\\s\\S]*?Dispute this claim`),
-    );
-
-    const disputed = await ownerBrowser.send("/my-business", {
-      form: {
-        intent: "dispute",
-        claim: displaced,
-        reason: "Synthetic: I still run this business",
-      },
-    });
-    expect(disputed.status).toBe(302);
-    expect(
-      sqlRows(
-        `select status from public.listing_claims where id = '${displaced}'`,
-      ),
-    ).toEqual(["disputed"]);
-
-    expect(
-      (await ownerBrowser.send("/my-business?claims=not-a-cursor")).status,
-    ).toBe(404);
-  });
-
+describe("former staff", () => {
   it("an owner revokes former staff; access ends on their next request", async () => {
     const owner = await createConfirmedUser("staff-owner");
     const ownerBrowser = await signIn(owner.email);

@@ -45,15 +45,8 @@ export type Problem =
   | "owner_required"
   | "not_live"
   | "not_suspended"
-  | "not_claimable"
   | "already_member"
   | "email_unconfirmed"
-  | "free_mail_domain"
-  | "claim_pending"
-  | "claim_not_pending"
-  | "claim_not_disputable"
-  | "dispute_closed"
-  | "claim_superseded"
   | "transfer_disputed"
   | "case_not_open"
   | "no_draft"
@@ -75,17 +68,8 @@ export const PROBLEM_TEXT: Record<Problem, string> = {
     "This business has no owner. Ask CarworX to help before you send it for review.",
   not_live: "Only a live listing can be suspended.",
   not_suspended: "This listing isn't suspended.",
-  not_claimable: "Only live listings can be claimed.",
   already_member: "You already help run this business.",
   email_unconfirmed: "Confirm your email address first.",
-  free_mail_domain:
-    "That's a personal email address. Use your business email, or send a document instead.",
-  claim_pending: "You already have a claim waiting for review on this listing.",
-  claim_not_pending: "This claim isn't waiting for a decision.",
-  claim_not_disputable: "This claim can't be disputed now.",
-  dispute_closed: "This dispute has already been resolved.",
-  claim_superseded:
-    "A later transfer has replaced this one, so it can't be disputed or reversed.",
   case_not_open: "This support case is already closed.",
   transfer_disputed:
     "This business's last transfer is under dispute. Resolve that dispute first.",
@@ -168,10 +152,7 @@ export interface Application {
   p_radius_km: number | null;
 }
 
-/** Claims shown per page on /provider. */
-export const CLAIMS_PAGE = 50;
-
-export interface ClaimCursor {
+export interface RowCursor {
   at: string;
   id: string;
 }
@@ -180,20 +161,20 @@ const CURSOR =
   /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2}))_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 
 /**
- * Keyset cursor for the claims list: the last row's `created_at` and `id`,
+ * Keyset cursor for a list: the last row's `created_at` and `id`,
  * so rows with the same timestamp keep a stable order. `null` means the
  * first page; `"invalid"` is anything else.
  */
-export function parseClaimCursor(
+export function parseRowCursor(
   value: string | null,
-): ClaimCursor | null | "invalid" {
+): RowCursor | null | "invalid" {
   if (value === null) return null;
   const m = CURSOR.exec(value);
   if (m === null || Number.isNaN(Date.parse(m[1] ?? ""))) return "invalid";
   return { at: m[1] ?? "", id: m[2] ?? "" };
 }
 
-export function claimCursor(row: { created_at: string; id: string }): string {
+export function rowCursor(row: { created_at: string; id: string }): string {
   return `${row.created_at}_${row.id}`;
 }
 
@@ -250,20 +231,6 @@ export function parseApplication(form: FormData): Application | null {
     p_lng: lng,
     p_radius_km: km,
   };
-}
-
-export function parseClaim(form: FormData): {
-  p_evidence: "business_email" | "document";
-  p_document_reference: string | null;
-} | null {
-  const evidence = field(form, "evidence");
-  if (evidence === "business_email")
-    return { p_evidence: evidence, p_document_reference: null };
-  if (evidence !== "document") return null;
-  const reference = text(form, "documentReference", 3, 200);
-  return reference === null
-    ? null
-    : { p_evidence: evidence, p_document_reference: reference };
 }
 
 export function parseId(form: FormData, name: string): string | null {

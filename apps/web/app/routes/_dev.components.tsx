@@ -836,7 +836,6 @@ const FILTERS = [
   { value: "more", label: "Needs more info" },
   { value: "approved", label: "Approved" },
   { value: "declined", label: "Declined" },
-  { value: "claims", label: "Listing claims" },
   { value: "paused", label: "Paused" },
 ];
 

@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import type { ClaimCursor } from "../server/providers/forms";
+import type { RowCursor } from "../server/providers/forms";
 
 /** One of the signed-in person's own enquiries, with its latest message. */
 export interface MyEnquiry {
@@ -31,7 +31,7 @@ export async function myEnquiries(
   ask: {
     id?: string;
     closed?: boolean;
-    before?: ClaimCursor | null;
+    before?: RowCursor | null;
     limit?: number;
   },
 ): Promise<MyEnquiry[] | null> {

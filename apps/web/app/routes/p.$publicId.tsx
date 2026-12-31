@@ -336,13 +336,6 @@ export default function ListingPage({ loaderData }: Route.ComponentProps) {
               Nothing is booked or paid through CarworX.
             </p>
           </article>
-          <p className="small">
-            <a
-              href={`/list-your-business/claim/${listing.slug ?? listing.public_id}`}
-            >
-              Is this your business? Claim this listing
-            </a>
-          </p>
           {reviews === null ? (
             <section id="reviews" className="card" aria-labelledby="reviews-h">
               <h2 id="reviews-h">Reviews</h2>

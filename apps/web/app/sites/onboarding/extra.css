@@ -50,11 +50,6 @@
 .ob-apply .ob-form {
   display: contents;
 }
-/* "Claim an existing listing" is a link to search, drawn as a tile. */
-a.ob-tile {
-  color: inherit;
-  text-decoration: none;
-}
 /* Tailwind's preflight makes every svg a block; the preview's icons are
  * inline, as in a browser's default styles. */
 .ob-page svg.ob-ic {

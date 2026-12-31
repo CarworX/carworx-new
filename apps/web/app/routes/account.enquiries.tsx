@@ -5,7 +5,7 @@ import { throwStatus } from "../auth/http.server";
 import { requireSignedIn } from "../auth/session.server";
 import { myEnquiries, type MyEnquiry } from "../enquiries/mine.server";
 import { businessInitials, priceText, whenText } from "../enquiries/view";
-import { claimCursor, parseClaimCursor } from "../server/providers/forms";
+import { rowCursor, parseRowCursor } from "../server/providers/forms";
 import { ButtonLink } from "../ui/Button";
 import { PublicShell } from "../ui/public/PublicShell";
 import type { Route } from "./+types/account.enquiries";
@@ -51,7 +51,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const db = signedIn.supabase;
   const url = new URL(request.url);
   const closed = url.searchParams.get("tab") === "closed";
-  const before = parseClaimCursor(url.searchParams.get("before"));
+  const before = parseRowCursor(url.searchParams.get("before"));
   if (before === "invalid") throwStatus(404, signedIn.headers);
   const [rows, open, done] = await Promise.all([
     myEnquiries(db, { closed, before, limit: PAGE_SIZE + 1 }),
@@ -85,7 +85,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       })),
       older:
         rows.length > PAGE_SIZE && last !== undefined
-          ? claimCursor({ created_at: last.last_activity_at, id: last.id })
+          ? rowCursor({ created_at: last.last_activity_at, id: last.id })
           : null,
     },
     { headers: signedIn.headers },

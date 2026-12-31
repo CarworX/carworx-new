@@ -69,9 +69,6 @@ export default function Admin({ loaderData }: Route.ComponentProps) {
             <a href="/admin/listings?status=submitted">Review queue</a>
           </li>
           <li>
-            <a href="/admin/claims">Claims and disputes</a>
-          </li>
-          <li>
             <a href="/admin/audit">Audit log</a>
           </li>
         </ul>

@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { parseDecision } from "../server/providers/forms";
 import { ApplicationReview } from "./ApplicationReview";
-import { ClaimReview } from "./ClaimReview";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -129,39 +128,5 @@ describe("guided application review", () => {
       p_labels: [],
       p_method: null,
     });
-  });
-});
-
-describe("guided claim review", () => {
-  it("explains lost access and requires a rejection reason while retaining the existing intent", () => {
-    mount(
-      <ClaimReview
-        csrf="test"
-        claim={{
-          claimant: "Synthetic claimant",
-          listing: "Synthetic workshop",
-          organisation: "Synthetic organisation",
-          evidence_kind: "business_email",
-          email_domain: "synthetic.example",
-          document_reference: null,
-          activeMembers: 3,
-        }}
-      />,
-    );
-    next();
-    next();
-    expect(step()).toBe("3");
-    expect(host.textContent).toContain("removes everyone else");
-    next();
-    click(input("intent", "reject"));
-    next();
-    expect(step()).toBe("4");
-    input("note").value = "Synthetic: evidence does not match";
-    next();
-    expect(step()).toBe("5");
-    const form = host.querySelector("form");
-    if (!form) throw new Error("Missing claim form");
-    expect(new FormData(form).get("intent")).toBe("reject");
-    expect(input("review_confirmed").required).toBe(true);
   });
 });
