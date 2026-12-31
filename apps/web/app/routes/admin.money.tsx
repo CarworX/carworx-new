@@ -10,7 +10,8 @@ import { field } from "../auth/forms";
 import { throwRedirect, throwStatus } from "../auth/http.server";
 import { CsrfField } from "../auth/ui";
 import { parseRand, randText } from "../enquiries/view";
-import { when } from "../server/bookings/shared";
+import { rpc, todayLocal, when } from "../server/bookings/shared";
+import { moneyView, periodFrom, type MoneyReport } from "../server/money/view";
 import {
   caseText,
   paymentLabel,
@@ -24,6 +25,7 @@ import { UUID } from "../server/providers/forms";
 import { AdminShell } from "../ui/admin/AdminShell";
 import { Button } from "../ui/Button";
 import { TextField } from "../ui/Field";
+import { MoneyView } from "../ui/money/MoneyView";
 import { StatusNote } from "../ui/Note";
 import type { Route } from "./+types/admin.money";
 
@@ -42,18 +44,32 @@ const DONE = {
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const admin = await requireAdmin(request, context.security);
-  const [money, payouts] = await Promise.all([
+  const query = new URL(request.url).searchParams;
+  const period = periodFrom(query);
+  const [money, payouts, value] = await Promise.all([
     admin.supabase.rpc("money_operations"),
     admin.supabase.rpc("settlement_operations"),
+    rpc<MoneyReport>(admin.supabase, "booking_value", {
+      p_from: period.from,
+      p_to: period.to,
+    }),
   ]);
-  if (money.error !== null || payouts.error !== null)
-    throwStatus(503, admin.headers);
-  const done = new URL(request.url).searchParams.get("done") ?? "";
+  if (
+    money.error !== null ||
+    payouts.error !== null ||
+    value.error !== null ||
+    value.data === null
+  )
+    return throwStatus(503, admin.headers);
+  const done = query.get("done") ?? "";
   return data(
     {
       csrf: context.security.csrfToken,
       money: money.data as MoneyOperations,
       payouts: payouts.data as MoneySettlement[],
+      period,
+      max: todayLocal(),
+      view: moneyView(value.data, "platform", period.period),
       // Each refund form carries its own key, so a double tap is one refund.
       key: crypto.randomUUID(),
       done: Object.hasOwn(DONE, done) ? DONE[done as keyof typeof DONE] : null,
@@ -292,6 +308,15 @@ export default function Money({
             );
           })}
         </section>
+
+        <MoneyView
+          view={d.view}
+          period={d.period.period}
+          from={d.period.from}
+          to={d.period.to}
+          max={d.max}
+          problem={d.period.problem}
+        />
 
         <List
           title="Payments"

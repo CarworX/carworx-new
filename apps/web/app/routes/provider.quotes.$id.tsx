@@ -51,6 +51,7 @@ interface Quote {
   customer_id: string | null;
   state: string;
   customer_note: string | null;
+  enquiry_id: string | null;
   parent_booking_id: string | null;
   service_offers: { name: string; duration_minutes: number } | null;
 }
@@ -84,7 +85,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     db
       .from("quotes")
       .select(
-        "id, organisation_id, customer_id, state, customer_note, parent_booking_id, service_offers(name, duration_minutes)",
+        "id, organisation_id, customer_id, state, customer_note, enquiry_id, parent_booking_id, service_offers(name, duration_minutes)",
       )
       .eq("id", id)
       .in("organisation_id", orgs)
@@ -118,6 +119,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
       first: who.first,
       parent: q.parent_booking_id,
       note: q.customer_note,
+      enquiry: q.enquiry_id,
       state: q.state,
       open: ["requested", "quoted", "approved"].includes(q.state),
       sent: new URL(request.url).searchParams.has("sent"),
@@ -229,7 +231,11 @@ export default function ProviderQuote({
         <p className="cx-sub">
           {q.service} for {q.first} ·{" "}
           {q.parent === null ? (
-            <a href="/my-business/bookings?tab=quotes">All quotes</a>
+            q.enquiry === null ? (
+              <a href="/my-business/bookings?tab=quotes">All quotes</a>
+            ) : (
+              <a href={`/my-business/enquiries/${q.enquiry}`}>Their enquiry</a>
+            )
           ) : (
             <a href={`/my-business/bookings/${q.parent}`}>The main booking</a>
           )}
@@ -338,7 +344,9 @@ export default function ProviderQuote({
         ) : (
           <StatusNote title={CLOSED[q.state] ?? "This quote is closed."} />
         )}
-        {q.state === "requested" || q.state === "quoted" ? (
+        {/* A draft from an enquiry isn't a request: the customer never saw it. */}
+        {(q.state === "requested" && q.enquiry === null) ||
+        q.state === "quoted" ? (
           <details className="cx-edit">
             <summary>
               {first ? "Turn this request down" : "Withdraw this quote"}

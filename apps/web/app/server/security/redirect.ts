@@ -37,7 +37,7 @@ const ALLOWED = [
   // B3: a business's bookings, its setup, one quote and the staff job list.
   /^\/my-business\/bookings(?:\/(?:setup|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}))?(?:[?#]|$)/,
   /^\/my-business\/quotes\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:[?#]|$)/,
-  /^\/my-business\/jobs(?:[?#]|$)/,
+  /^\/my-business\/(?:jobs|earnings|history)(?:[?#]|$)/,
   // Only for the fresh Google sign-in a backup code needs.
   /^\/sign-in\/backup-code$/,
   // From an email about a listing's new words.

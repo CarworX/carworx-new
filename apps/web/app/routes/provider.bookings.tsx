@@ -259,6 +259,20 @@ export default function ProviderBookings({ loaderData }: Route.ComponentProps) {
               <ButtonLink href="/my-business/jobs" variant="outline" size="sm">
                 Your jobs
               </ButtonLink>
+              <ButtonLink
+                href="/my-business/earnings"
+                variant="outline"
+                size="sm"
+              >
+                Earnings
+              </ButtonLink>
+              <ButtonLink
+                href="/my-business/history"
+                variant="outline"
+                size="sm"
+              >
+                History
+              </ButtonLink>
               {loaderData.invoices ? (
                 <ButtonLink
                   href="/my-business/invoices"

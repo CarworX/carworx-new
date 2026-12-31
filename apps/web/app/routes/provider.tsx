@@ -9,6 +9,8 @@ import { throwRedirect, throwStatus } from "../auth/http.server";
 import { requireSignedIn } from "../auth/session.server";
 import { CsrfField } from "../auth/ui";
 import { bookingsOpen } from "../server/bookings/shared";
+import { earnings } from "../server/money/business.server";
+import { moneyView, periodFrom } from "../server/money/view";
 import {
   parseId,
   parseDescription,
@@ -20,6 +22,7 @@ import {
 import { Button, ButtonLink } from "../ui/Button";
 import { StatusLabel } from "../ui/Chip";
 import { TextField } from "../ui/Field";
+import { ChangeText } from "../ui/money/MoneyView";
 import { StatusNote } from "../ui/Note";
 import { PublicShell } from "../ui/public/PublicShell";
 import type { Route } from "./+types/provider";
@@ -155,6 +158,21 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       : null;
   if (requests !== null && requests.error !== null)
     throwStatus(503, signedIn.headers);
+  // B9: what each business earned in the past month. The page still opens
+  // without it, for example before two-step sign-in.
+  const month = periodFrom(new URLSearchParams());
+  const glance = new Map(
+    await Promise.all(
+      (open ? controlled : []).map(async (org) => {
+        const report = await earnings(db, org, month.from, month.to);
+        const view =
+          report.error === null && report.data !== null
+            ? moneyView(report.data, "business", "month").tiles[0]
+            : undefined;
+        return [org, view ?? null] as const;
+      }),
+    ),
+  );
   const latest = new Map<string, Decision>();
   for (const d of decisions.data)
     if (!latest.has(d.listing_public_id)) latest.set(d.listing_public_id, d);
@@ -211,6 +229,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
               .filter((m) => m.organisation_id === o.id)
               .map((m) => ({ ...m, name: names.get(m.user_id) ?? null }))
           : [],
+        earned: glance.get(o.id) ?? null,
         hasCover: covered.has(o.id),
         hasTeam: members.data.some(
           (m) =>
@@ -382,6 +401,31 @@ export default function Provider({
             hasCover={org.hasCover}
             bookings={loaderData.bookings}
           />
+          {org.earned === null ? null : (
+            <div className="mn-tile mt-4" data-earned>
+              <h3 className="mn-l">Earned, past month</h3>
+              <div>
+                <span className="mn-v">{org.earned.value}</span>
+                {org.earned.change === null ? null : (
+                  <ChangeText change={org.earned.change} />
+                )}
+              </div>
+              <p className="cx-actions">
+                <a
+                  className="cx-tlink"
+                  href={`/my-business/earnings?org=${org.id}`}
+                >
+                  Earnings
+                </a>
+                <a
+                  className="cx-tlink"
+                  href={`/my-business/history?org=${org.id}`}
+                >
+                  Booking history
+                </a>
+              </p>
+            </div>
+          )}
           {org.listings.map((l) => (
             <article
               key={l.public_id}
