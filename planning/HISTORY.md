@@ -520,3 +520,9 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 - Production has its settings written in `wrangler.jsonc`, with mail switched off and a placeholder database connection. Nothing was created or deployed.
 - Search engine files (indexable only in production), icons, a web manifest, a plain error page, and error logs without request details.
 - Not built: mail for production. The mail code runs on staging only.
+
+## 31 December 2026 — backup exporter, launch checklist (D2 part, D3, D4)
+
+- D1 merged as PR 241.
+- A read-only exporter for a hosted project is built and ran on a local stack. It still needs a read-only hosted login, a Storage key decision, encryption and a full staging restore before it counts as a backup.
+- D3 checks on a local copy passed; open items are listed in section H of the G-PROD checklist, each with an owner.
