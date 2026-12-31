@@ -31,6 +31,17 @@ export default [
   route("fines/mine", "routes/fines.mine.tsx"),
   // A6: confirm your ID before your fines show (K2 Didit session, decided by webhook).
   route("fines/confirm-id", "routes/fines.verify.tsx"),
+  // A6: payments: before paying, waiting for the issuer, and the receipt.
+  route("fines/mine/payments", "routes/fines.payments.tsx"),
+  route("fines/mine/payments/:id", "routes/fines.payments.$id.tsx"),
+  route(
+    "fines/mine/payments/:id/checkout",
+    "routes/fines.payments.$id.checkout.tsx",
+  ),
+  route(
+    "fines/mine/payments/:id/receipt.pdf",
+    "routes/fines.payments.$id.receipt.ts",
+  ),
   // A6: one notice on this ID: its details and a single payment.
   route("fines/mine/:id", "routes/fines.$id.tsx"),
   // P2-5 visitor forms (Claude 22). The enquiry form is /business/:name/enquiry.

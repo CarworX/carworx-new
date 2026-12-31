@@ -34,7 +34,6 @@ const pages = [
     load: (cents: number) => ({
       csrf: "t",
       checkedAt: "2026-12-31T08:00:00Z",
-      payment: null,
       view: {
         kind: "list",
         payable: [row(cents)],

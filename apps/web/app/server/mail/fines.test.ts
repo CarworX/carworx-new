@@ -81,12 +81,15 @@ async function sent(row: FinesMailDue) {
 }
 
 describe("ID check emails (plan step A4)", () => {
+  const PAGES = {
+    id_approved: "mine",
+    id_declined: "confirm-id",
+    fine_paid: "mine/payments",
+  };
   it.each(FINES_MAIL_EVENTS)("links %s to the right page", async (event) => {
     const mail = await sent(due({ event }));
     expect(mail.to).toEqual(["synthetic@example.test"]);
-    expect(mail.text).toContain(
-      `${config.origin}/fines/${event === "id_approved" ? "mine" : "confirm-id"}\n`,
-    );
+    expect(mail.text).toContain(`${config.origin}/fines/${PAGES[event]}\n`);
   });
 
   it("says it was declined without the reason", async () => {

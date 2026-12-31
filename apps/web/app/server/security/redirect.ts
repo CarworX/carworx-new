@@ -31,7 +31,7 @@ const ALLOWED = [
   /^\/join$/,
   // Signed-in pages a visitor may be sent to sign in from: they come back to
   // the page they asked for, with its query, as /admin does.
-  /^\/fines\/(?:mine(?:\/[A-Za-z0-9-]+)?|confirm-id)(?:[?#]|$)/,
+  /^\/fines\/(?:mine(?:\/[A-Za-z0-9-]+)?|mine\/payments\/[0-9a-f-]{36}(?:\/checkout)?|confirm-id)(?:[?#]|$)/,
   /^\/my-business\/reviews(?:[?#]|$)/,
   /^\/my-business\/enquiries(?:\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?(?:[?#]|$)/,
   // B3: a business's bookings, its setup, one quote and the staff job list.

@@ -146,6 +146,11 @@ export default function IdChecks({ loaderData }: Route.ComponentProps) {
             <img src={sentIll} alt="" width={160} height={114} />
             <h2>{EMPTY[status].title}</h2>
             <p>{EMPTY[status].text}</p>
+            {waiting ? (
+              <Link className="cx-btn outlined" to="?status=approved">
+                See approved IDs
+              </Link>
+            ) : null}
           </section>
         ) : (
           <table className="cx-qtable stack">

@@ -42,7 +42,7 @@ export function movedPath(pathname: string): string {
 
 /** Public pages whose names are all lower case, so any other case forwards. */
 const LOWER_CASE =
-  /^\/(?:(?:business|services|sign-in|sign-up)(?:\/|$)|(?:search|fines|fines\/mine|fines\/confirm-id|support|privacy|terms|notify-me)$)/;
+  /^\/(?:(?:business|services|sign-in|sign-up)(?:\/|$)|(?:search|fines|fines\/mine|fines\/mine\/payments|fines\/confirm-id|support|privacy|terms|notify-me)$)/;
 
 /** One spelling per page: no slash at the end, lower case where names are. */
 function tidyPath(pathname: string): string {
