@@ -14,6 +14,7 @@ import { rpc, todayLocal, when } from "../server/bookings/shared";
 import { moneyView, periodFrom, type MoneyReport } from "../server/money/view";
 import {
   caseText,
+  heldText,
   paymentLabel,
   refundLabel,
   settlementLabel,
@@ -84,6 +85,8 @@ const PROBLEM: Record<string, string> = {
   payment_not_paid: "There's no payment to refund.",
   dispute_open:
     "The dispute is still open. Wait until the bank decides, or close the refund.",
+  dispute_unread:
+    "We're still reading a dispute message on this payment. Try again in a few minutes, or close the refund.",
   wrong_state: "This has already been dealt with. The page shows where it is.",
   unavailable: "Something went wrong on our side. Nothing was changed.",
 };
@@ -231,11 +234,7 @@ export default function Money({
               <h3 className="cx-h3">
                 Refund of {randText(r.amount_minor)} · {r.business}
               </h3>
-              <p className="cx-sub">
-                {r.dispute_open
-                  ? "The customer also asked their bank for this money. Wait for the bank's decision, or close the refund if the bank already paid it back."
-                  : "The bank has decided the dispute on this payment. Send the refund only if the bank did not pay the customer back."}
-              </p>
+              <p className="cx-sub">{heldText(r.waits_for).text}</p>
               <Form method="post" className="cx-replybox">
                 {hidden(r.id)}
                 <TextField
@@ -246,7 +245,7 @@ export default function Money({
                   required
                 />
                 <div className="cx-actions">
-                  {r.dispute_open ? null : (
+                  {!heldText(r.waits_for).canSend ? null : (
                     <Button
                       type="submit"
                       name="intent"

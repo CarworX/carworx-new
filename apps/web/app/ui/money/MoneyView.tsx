@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Form } from "react-router";
 
 import {
+  FIRST_DAY,
   PERIODS,
   type Change,
   type MoneyViewModel,
@@ -104,6 +105,7 @@ export function MoneyView({
             label="From"
             name="from"
             type="date"
+            min={FIRST_DAY}
             max={max}
             defaultValue={from}
             required
@@ -112,6 +114,7 @@ export function MoneyView({
             label="To"
             name="to"
             type="date"
+            min={FIRST_DAY}
             max={max}
             defaultValue={to}
             required

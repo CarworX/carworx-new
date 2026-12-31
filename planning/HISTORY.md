@@ -583,3 +583,11 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 - **The record of a booking** now also says who was put on the job or taken off it. Team changes stay on the team page, where they already were.
 - The figures say so when they are test payments. The spreadsheet never starts a cell with a formula sign.
 - Migration `20261231138000_earnings_history`; apply it before the Worker. It replaces `assign_staff` and `unassign_staff`. 39 database assertions.
+
+## 2026-12-31 — Claude, payment safety after the B5 review
+
+- A dispute message that is stored but not handled yet now holds a refund, and an admin can't send it meanwhile. If we give up on the message, the money page says so and asks the admin to look in Paystack first.
+- Money that went back without us (a refund made in Paystack's dashboard, or a chargeback we never heard about) opens one case that says so. A closed case isn't opened again.
+- The minute job handles Paystack's messages before it sends refunds.
+- An email that ends within 30 minutes, such as "accepted, pay now", goes out before older ones. Sign-in emails stay first. Migration `20261231139500_mail_soonest_first`.
+- Migration `20261231139000_money_surprises`. `PAYSTACK_ENABLED` stays off on any database that doesn't have it (launch checklist, G4). It isn't in the three staging files, so it needs its own.

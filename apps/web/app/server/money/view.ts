@@ -47,6 +47,8 @@ export const isDay = (v: string | null): v is string =>
   key(at(v)) === v;
 /** The longest custom period, as in the database. */
 export const MAX_DAYS = 1100;
+/** The earliest day the database reports on. */
+export const FIRST_DAY = "2020-01-01";
 
 const fmt = (o: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", ...o });
@@ -76,6 +78,7 @@ export function periodFrom(
     if (
       isDay(from) &&
       isDay(to) &&
+      from >= FIRST_DAY &&
       from <= to &&
       to <= today &&
       (at(to) - at(from)) / DAY <= MAX_DAYS
