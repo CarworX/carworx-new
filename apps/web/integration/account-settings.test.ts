@@ -99,7 +99,7 @@ describe("canonical account profile", () => {
     expect(work.status).toBe(200);
     expect(work.headers.get("Cache-Control")).toMatch(/private.*no-store/);
     expect(work.body).toContain("Synthetic active workspace");
-    expect(work.body).toContain(`/provider#business-${active}`);
+    expect(work.body).toContain(`/my-business#business-${active}`);
     expect(work.body).toContain(">Staff<");
     expect(work.body).not.toContain("Synthetic revoked workspace");
     expect(work.body).not.toContain("Synthetic unrelated workspace");
@@ -233,7 +233,7 @@ describe("canonical account profile", () => {
   it("requires sign-in and rejects cross-site profile changes", async () => {
     const anonymous = await new Browser().send("/account/profile");
     expect(anonymous.status).toBe(302);
-    expect(anonymous.location).toContain("/auth/sign-in");
+    expect(anonymous.location).toContain("/sign-in");
     const user = await createConfirmedUser("settings-csrf");
     const browser = await signIn(user.email);
     await browser.send("/account/profile");

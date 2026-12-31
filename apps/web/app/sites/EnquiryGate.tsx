@@ -57,16 +57,10 @@ export function EnquiryGate({
       <div className="gate-keep" role="status">
         ✓ Your message is kept. You'll come straight back here.
       </div>
-      <a
-        className="cx-btn primary wide"
-        href={`/auth/sign-up?returnTo=${back}`}
-      >
+      <a className="cx-btn primary wide" href={`/sign-up?returnTo=${back}`}>
         Create free account
       </a>
-      <a
-        className="cx-btn outlined wide"
-        href={`/auth/sign-in?returnTo=${back}`}
-      >
+      <a className="cx-btn outlined wide" href={`/sign-in?returnTo=${back}`}>
         I already have an account
       </a>
       {onClose ? (

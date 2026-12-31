@@ -53,7 +53,7 @@ function renderListing(extra: Record<string, unknown> = {}) {
   return renderToStaticMarkup(<Stub />).replace(/&#x27;/g, "'");
 }
 
-describe("/p/:publicId: the preview listing view", () => {
+describe("/business/:name: the preview listing view", () => {
   it("has the preview's title block, tags, cards and message side card", () => {
     const h = renderListing();
     expect(h.match(/<h1\b/g)).toHaveLength(1);
@@ -63,9 +63,9 @@ describe("/p/:publicId: the preview listing view", () => {
     expect(h).toContain("12 Kestrel Lane, Rosebank · Gauteng");
     expect(h).toContain('id="hours"');
     expect(h).toContain('id="enquiry"');
-    expect(h).toContain(`href="/provider/claim/${ID}"`);
-    expect(h).toContain('href="/c/wash-and-detailing"');
-    expect(h).toContain('href="/auth/sign-up"');
+    expect(h).toContain(`href="/list-your-business/claim/${ID}"`);
+    expect(h).toContain('href="/services/wash-and-detailing"');
+    expect(h).toContain('href="/sign-up"');
     expect(h).not.toMatch(/fictional|example listing|demo/i);
   });
 
@@ -83,7 +83,7 @@ describe("/p/:publicId: the preview listing view", () => {
       expect(h).toContain("Messages aren't available right now.");
       expect(h).toContain("Nothing is booked or paid through CarworX.");
       expect(h).not.toContain("from your free account");
-      expect(h).not.toContain(`/p/${ID}/enquiry`);
+      expect(h).not.toContain(`/business/${ID}/enquiry`);
       expect(h).not.toContain("Customers who send them a message");
       expect(h).not.toContain("Message them first.");
       expect(h).not.toMatch(/<(a|button)\b[^>]*>\s*Send a message/);
@@ -94,13 +94,13 @@ describe("/p/:publicId: the preview listing view", () => {
     const h = renderListing({ canMessage: true, eligibility: "message_first" });
     expect(h).toContain("Send an enquiry from your free account");
     expect(h).toContain("Message them first.");
-    const to = `<a [^>]*href="/p/${ID}/enquiry"[^>]*>Send a`;
+    const to = `<a [^>]*href="/business/${ID}/enquiry"[^>]*>Send a`;
     expect(h.match(new RegExp(to, "g"))).toHaveLength(3);
     expect(h).not.toMatch(/name="message"/);
   });
 });
 
-describe("/c/:category in the preview's search markup", () => {
+describe("/services/:category in the preview's search markup", () => {
   const Page = CategoryPage as unknown as (p: {
     loaderData: unknown;
   }) => React.JSX.Element;
@@ -117,8 +117,10 @@ describe("/c/:category in the preview's search markup", () => {
 
   it("marks the current service chip and lists cards without claiming coverage", () => {
     const h = render({ items: [listing], next: null, unavailable: false });
-    expect(h).toMatch(/class="chip active" href="\/c\/wash-and-detailing"/);
-    expect(h).toContain(`href="/p/${ID}"`);
+    expect(h).toMatch(
+      /class="chip active" href="\/services\/wash-and-detailing"/,
+    );
+    expect(h).toContain(`href="/business/${ID}"`);
     expect(h).toContain("1 business listed");
     expect(h).toMatch(/<form[^>]*action="\/search"/);
     expect(h).not.toContain("serves your area");

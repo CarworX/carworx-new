@@ -50,7 +50,7 @@ const get = (cookie: string) =>
     context,
   } as never);
 
-describe("/fines/verify start and continue", () => {
+describe("/fines/confirm-id start and continue", () => {
   beforeEach(() => {
     start.mockReset().mockResolvedValue({ url: SESSION });
     status.state = "none";
@@ -63,7 +63,7 @@ describe("/fines/verify start and continue", () => {
       consent: "on",
     })) as Response;
     expect(response.status).toBe(302);
-    expect(response.headers.get("Location")).toBe("/fines/verify");
+    expect(response.headers.get("Location")).toBe("/fines/confirm-id");
     expect(response.headers.get("Set-Cookie")).toContain(IDENTITY_COOKIE);
     expect(start).toHaveBeenCalledWith({}, USER);
   });

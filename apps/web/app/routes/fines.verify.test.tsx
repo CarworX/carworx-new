@@ -19,7 +19,7 @@ function render(
   }) => React.JSX.Element;
   const Stub = createRoutesStub([
     {
-      path: "/fines/verify",
+      path: "/fines/confirm-id",
       Component: () => (
         <Page
           loaderData={{
@@ -33,10 +33,10 @@ function render(
       ),
     },
   ]);
-  return renderToStaticMarkup(<Stub initialEntries={["/fines/verify"]} />);
+  return renderToStaticMarkup(<Stub initialEntries={["/fines/confirm-id"]} />);
 }
 
-describe("/fines/verify", () => {
+describe("/fines/confirm-id", () => {
   it("intro: the start button is there and waits for the consent box", () => {
     const html = render({ kind: "intro" });
     expect(html).toContain("Confirm it&#x27;s you.");

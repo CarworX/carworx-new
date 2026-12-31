@@ -28,8 +28,8 @@ describe("the shared site header (C1)", () => {
   });
 
   it("offers Sign in and Sign up when signed out", () => {
-    expect(SIGNED_OUT).toContain('href="/auth/sign-in"');
-    expect(SIGNED_OUT).toContain('href="/auth/sign-up"');
+    expect(SIGNED_OUT).toContain('href="/sign-in"');
+    expect(SIGNED_OUT).toContain('href="/sign-up"');
     expect(SIGNED_OUT).not.toContain("cx-avbtn");
     expect(SIGNED_OUT).not.toContain("Sign out");
   });
@@ -38,8 +38,8 @@ describe("the shared site header (C1)", () => {
     const html = signedIn("Thandi");
     expect(html).toContain("Account menu for Thandi");
     expect(html).toContain(">TM<");
-    expect(html).not.toContain('href="/auth/sign-in"');
-    expect(html).toContain('action="/auth/sign-out"');
+    expect(html).not.toContain('href="/sign-in"');
+    expect(html).toContain('action="/sign-out"');
     expect(html).toContain('value="synthetic-csrf-token"');
     expect(html).not.toMatch(/[\w.+-]+@[\w-]+\.[\w.]+/);
   });

@@ -166,7 +166,7 @@ describe("download my data", () => {
 
     const anonymous = await new Browser().send(PATH);
     expect(anonymous.status).toBe(302);
-    expect(anonymous.location).toContain("/auth/sign-in");
+    expect(anonymous.location).toContain("/sign-in");
     const noCsrf = await otherBrowser.send(PATH, {
       form: { intent: "request-export" },
       csrf: false,

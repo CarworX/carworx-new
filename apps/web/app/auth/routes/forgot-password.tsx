@@ -87,7 +87,7 @@ export default function ForgotPassword({
       </Form>
       <p>
         <Link
-          to="/auth/sign-in"
+          to="/sign-in"
           className="inline-flex min-h-11 items-center underline underline-offset-2"
         >
           Back to sign in

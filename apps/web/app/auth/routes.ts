@@ -2,17 +2,17 @@ import { route, type RouteConfigEntry } from "@react-router/dev/routes";
 
 /** T3 sign-in routes and the personal pages they protect. Spread into app/routes.ts. */
 export const authRoutes: RouteConfigEntry[] = [
-  route("auth/sign-up", "auth/routes/sign-up.tsx"),
-  route("auth/sign-in", "auth/routes/sign-in.tsx"),
+  route("sign-up", "auth/routes/sign-up.tsx"),
+  route("sign-in", "auth/routes/sign-in.tsx"),
   route("auth/callback", "auth/routes/callback.tsx"),
   route("auth/confirm", "auth/routes/confirm.tsx"),
-  route("auth/check-email", "auth/routes/check-email.tsx"),
-  route("auth/forgot-password", "auth/routes/forgot-password.tsx"),
-  route("auth/reset-password", "auth/routes/reset-password.tsx"),
-  route("auth/sign-out", "auth/routes/sign-out.tsx"),
-  route("auth/mfa", "auth/routes/mfa.tsx"),
+  route("sign-in/check-email", "auth/routes/check-email.tsx"),
+  route("sign-in/forgot-password", "auth/routes/forgot-password.tsx"),
+  route("sign-in/new-password", "auth/routes/reset-password.tsx"),
+  route("sign-out", "auth/routes/sign-out.tsx"),
+  route("sign-in/security-code", "auth/routes/mfa.tsx"),
   // B-10 part 2b: the consent page a pending account is sent to (before any signed-in page or action).
-  route("auth/terms", "auth/routes/terms.tsx"),
+  route("sign-up/accept-terms", "auth/routes/terms.tsx"),
   route("account", "auth/routes/account.tsx"),
   // D-098 close my account: the reinstate page and the closed notice.
   route("account/closing", "routes/account.closing.tsx"),
@@ -27,22 +27,28 @@ export const authRoutes: RouteConfigEntry[] = [
   route("account/enquiries/:id", "routes/account.enquiries.$id.tsx"),
   route("account/enquiries/:id/sent", "routes/account.enquiries.$id.sent.tsx"),
   route("account/:tab", "routes/account.$tab.tsx"),
-  route("org/:orgId", "auth/routes/org.tsx"),
+  route("my-business/organisation/:orgId", "auth/routes/org.tsx"),
   route("admin", "auth/routes/admin.tsx"),
   // P2-4 (Claude 21): signed-in provider pages.
-  route("provider", "routes/provider.tsx"),
-  route("provider/apply", "routes/provider.apply.tsx"),
-  route("provider/reviews", "routes/provider.reviews.tsx"),
+  route("my-business", "routes/provider.tsx"),
+  route("list-your-business", "routes/provider.apply.tsx"),
+  route("my-business/reviews", "routes/provider.reviews.tsx"),
   // D-103: customers' enquiries, by whose turn it is, and one conversation.
-  route("provider/enquiries", "routes/provider.enquiries.tsx"),
-  route("provider/enquiries/:id", "routes/provider.enquiries.$id.tsx"),
-  route("provider/get-listed/claim", "routes/provider.get-listed.claim.tsx"),
-  route("provider/get-listed/:step", "routes/provider.get-listed.$step.tsx"),
-  route("provider/setup/:task/:step", "routes/provider.setup.$task.$step.tsx"),
+  route("my-business/enquiries", "routes/provider.enquiries.tsx"),
+  route("my-business/enquiries/:id", "routes/provider.enquiries.$id.tsx"),
+  route("list-your-business/claim", "routes/provider.get-listed.claim.tsx"),
+  route("list-your-business/:step", "routes/provider.get-listed.$step.tsx"),
+  route(
+    "my-business/setup/:task/:step",
+    "routes/provider.setup.$task.$step.tsx",
+  ),
   // Claude 26: per-day opening hours after listing (owner/manager edit).
-  route("provider/hours/:publicId", "routes/provider.hours.$publicId.tsx"),
+  route("my-business/hours/:name", "routes/provider.hours.$publicId.tsx"),
   route("join/:token?", "routes/join.$token.tsx"),
-  route("provider/claim/:publicId", "routes/provider.claim.$publicId.tsx"),
+  route(
+    "list-your-business/claim/:name",
+    "routes/provider.claim.$publicId.tsx",
+  ),
   // P2-7 (Claude 21): admin tools, listed admin at aal2 only.
   // A7 (B-21): the ID checks Didit sent for a second look.
   route("admin/id-checks", "routes/admin.id-checks.tsx"),

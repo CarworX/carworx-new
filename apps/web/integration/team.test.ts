@@ -38,7 +38,7 @@ async function fixture() {
     manager,
     ownerBrowser,
     path: (task: string, step = "start") =>
-      `/provider/setup/${task}/${step}?org=${org}`,
+      `/my-business/setup/${task}/${step}?org=${org}`,
   };
 }
 
@@ -60,7 +60,7 @@ describe("team setup through the Worker", () => {
   it("creates a one-time link, joins with an own account, saves profile, and loses access on revocation", async () => {
     const f = await fixture();
     const staff = await createConfirmedUser("team-staff");
-    const home = await f.ownerBrowser.send("/provider");
+    const home = await f.ownerBrowser.send("/my-business");
     expect(home.status).toBe(200);
     expect(home.body).toContain("Finish setup");
     expect(home.body).toContain('aria-label="Setup tasks ready"');
@@ -99,7 +99,7 @@ describe("team setup through the Worker", () => {
     const signedOut = new Browser();
     await signedOut.send(new URL(link).pathname);
     const signInChoices = await signedOut.send("/join");
-    expect(signInChoices.body).toContain("/auth/sign-up?returnTo=%2Fjoin");
+    expect(signInChoices.body).toContain("/sign-up?returnTo=%2Fjoin");
     expect(signInChoices.body).not.toContain(token);
 
     const staffBrowser = await signIn(staff.email);
@@ -113,9 +113,9 @@ describe("team setup through the Worker", () => {
       form: { intent: "accept" },
     });
     expect(accepted.status).toBe(302);
-    expect(accepted.location).toBe(`/provider?done=1#business-${f.org}`);
+    expect(accepted.location).toBe(`/my-business?done=1#business-${f.org}`);
     expect(staffBrowser.jar.has("__Host-cx-invite")).toBe(false);
-    const staffHome = await staffBrowser.send("/provider");
+    const staffHome = await staffBrowser.send("/my-business");
     expect(staffHome.body).toContain("data-staff-home");
     expect(staffHome.body).not.toContain("Earnings");
 
@@ -212,11 +212,11 @@ describe("team setup through the Worker", () => {
     ])
       expect(cookie).toContain(attribute);
     const page = await browser.send("/join");
-    expect(page.body).toContain("/auth/sign-in?returnTo=%2Fjoin");
+    expect(page.body).toContain("/sign-in?returnTo=%2Fjoin");
     expect(page.body).not.toContain(token);
     const person = await createConfirmedUser("team-signin");
-    await browser.send("/auth/sign-in?returnTo=%2Fjoin");
-    const signed = await browser.send("/auth/sign-in", {
+    await browser.send("/sign-in?returnTo=%2Fjoin");
+    const signed = await browser.send("/sign-in", {
       form: {
         intent: "password",
         email: person.email,

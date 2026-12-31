@@ -186,7 +186,7 @@ async function signedIn(
 ) {
   const context = await browser.newContext({ viewport: { width, height } });
   const p = await context.newPage();
-  await p.goto(`${ORIGIN}/auth/sign-in`);
+  await p.goto(`${ORIGIN}/sign-in`);
   await p.getByLabel("Email").fill(email);
   await p.getByLabel("Password").fill(PASSWORD);
   await p.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -305,7 +305,7 @@ try {
       );
       await ours.goto(
         screen === "team"
-          ? `${ORIGIN}/provider/setup/team/start?org=${org}`
+          ? `${ORIGIN}/my-business/setup/team/start?org=${org}`
           : `${ORIGIN}/account/work`,
       );
       await ours.waitForLoadState("networkidle");

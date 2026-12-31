@@ -34,7 +34,7 @@ export const SAMPLES: Record<MailTemplate["kind"], MailTemplate> = {
   },
   booking_request: {
     kind: "booking_request",
-    link: `${O}/provider/requests/CX-2048`,
+    link: `${O}/my-business/requests/CX-2048`,
     service: "Full valet",
     customerFirstName: "Thandi",
     vehicle: "VW Polo, silver",
@@ -100,19 +100,19 @@ export const SAMPLES: Record<MailTemplate["kind"], MailTemplate> = {
   },
   welcome_business_received: {
     kind: "welcome_business_received",
-    link: `${O}/provider/application`,
+    link: `${O}/my-business/application`,
     business: { name: "Bubbleworks", demo: true },
     reviewDays: 3,
   },
   welcome_business_approved: {
     kind: "welcome_business_approved",
-    link: `${O}/provider`,
-    listingLink: `${O}/p/bubbleworks-ferndale`,
+    link: `${O}/my-business`,
+    listingLink: `${O}/business/bubbleworks-ferndale`,
     business: { name: "Bubbleworks", demo: true },
   },
   welcome_team: {
     kind: "welcome_team",
-    link: `${O}/provider`,
+    link: `${O}/my-business`,
     business: gleam,
     role: "staff",
     inviterFirstName: "Sipho",

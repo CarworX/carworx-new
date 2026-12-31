@@ -1,12 +1,13 @@
 import { data, Form } from "react-router";
 
+import { listingCardDetails } from "../server/catalogue/public";
 import { cataloguePage } from "../server/search/catalogue-page.server";
 import { SITES_LINKS, SitesShell } from "../sites/SitesShell";
 import { whereText } from "../ui/public/ListingResult";
 import type { Route } from "./+types/provider.get-listed.claim";
 
-const PICKER = "/provider/get-listed/claim";
-const APPLICATION = "/provider/get-listed/business";
+const PICKER = "/list-your-business/claim";
+const APPLICATION = "/list-your-business/details";
 
 export const links: Route.LinksFunction = () => [...SITES_LINKS];
 export const meta: Route.MetaFunction = () => [
@@ -30,7 +31,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   if (cookie) headers.append("Set-Cookie", cookie);
   if (model.kind === "rate_limited") {
     headers.set("Retry-After", String(model.retryAfterSeconds));
-    return data({ model }, { status: 429, headers });
+    return data({ model, addresses: {} }, { status: 429, headers });
   }
   const status =
     model.kind === "browse"
@@ -38,11 +39,23 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       : model.kind === "invalid_words" || model.kind === "bad_request"
         ? 400
         : 503;
-  return data({ model }, { status, headers });
+  const { config } = context.security;
+  const items = model.kind === "browse" ? (model.body.all?.items ?? []) : [];
+  const details = config
+    ? await listingCardDetails(
+        config,
+        items.map((item) => item.public_id),
+      )
+    : null;
+  const addresses = Object.fromEntries(
+    items.map(({ public_id: id }) => [id, details?.get(id)?.slug ?? id]),
+  );
+  return data({ model, addresses }, { status, headers });
 }
 
 export default function ClaimPicker({ loaderData }: Route.ComponentProps) {
   const { model } = loaderData;
+  const addresses: Record<string, string> = loaderData.addresses;
   const results = model.kind === "browse" ? (model.body.all?.items ?? []) : [];
   const problem =
     model.kind === "browse"
@@ -102,7 +115,7 @@ export default function ClaimPicker({ loaderData }: Route.ComponentProps) {
               </p>
               <a
                 className="btn"
-                href={`/provider/claim/${listing.public_id}`}
+                href={`/list-your-business/claim/${addresses[listing.public_id] ?? listing.public_id}`}
                 aria-label={`Claim ${listing.display_name}`}
               >
                 Claim this listing

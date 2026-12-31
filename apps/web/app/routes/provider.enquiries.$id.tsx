@@ -1,5 +1,5 @@
 /**
- * /provider/enquiries/:id: one conversation, and the business's reply to it
+ * /my-business/enquiries/:id: one conversation, and the business's reply to it
  * (D-103). The reply and close RPCs check the role, two-step sign-in, the
  * state and the daily limit again; this page only words the outcome.
  */
@@ -88,7 +88,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     // Their business may hide it until they finish two-step sign-in.
     if (mine.needsMfa)
       throwRedirect(
-        `/auth/mfa?returnTo=${encodeURIComponent(`/provider/enquiries/${id}`)}`,
+        `/sign-in/security-code?returnTo=${encodeURIComponent(`/my-business/enquiries/${id}`)}`,
         signedIn.headers,
       );
     throwStatus(404, signedIn.headers);
@@ -229,7 +229,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       const { problem, status } = failureText(closed.error);
       return refuse(status, problem);
     }
-    throwRedirect(`/provider/enquiries/${id}`, signedIn.headers);
+    throwRedirect(`/my-business/enquiries/${id}`, signedIn.headers);
   }
   if (intent !== "reply")
     return refuse(400, "We couldn't do that. Please try again.");
@@ -262,7 +262,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     const { problem, status } = failureText(saved.error);
     return refuse(status, problem);
   }
-  throwRedirect(`/provider/enquiries/${id}?sent=1`, signedIn.headers);
+  throwRedirect(`/my-business/enquiries/${id}?sent=1`, signedIn.headers);
 }
 
 export function headers({ loaderHeaders, actionHeaders }: Route.HeadersArgs) {
@@ -289,7 +289,7 @@ export default function ProviderEnquiry({
         </h1>
         <p className="cx-sub">
           {e.service === null ? "Received" : `${e.service} · received`}{" "}
-          {e.received} · <a href="/provider/enquiries">All enquiries</a>
+          {e.received} · <a href="/my-business/enquiries">All enquiries</a>
         </p>
         {actionData?.problem ? (
           <StatusNote tone="err" title="That didn't work.">

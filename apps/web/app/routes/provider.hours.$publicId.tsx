@@ -7,6 +7,7 @@
  */
 import { data, Form, useNavigation } from "react-router";
 
+import { businessHref } from "../addresses";
 import { field } from "../auth/forms";
 import { throwRedirect, throwStatus } from "../auth/http.server";
 import { requireSignedIn, type SignedIn } from "../auth/session.server";
@@ -36,6 +37,7 @@ import type { Route } from "./+types/provider.hours.$publicId";
 type Role = "owner" | "manager" | "staff";
 interface Listing {
   public_id: string;
+  slug: string | null;
   organisation_id: string;
   display_name: string;
   status: "draft" | "submitted" | "live" | "suspended";
@@ -57,14 +59,16 @@ export const headers: Route.HeadersFunction = () => ({
 });
 
 /** The listing, the caller's role in its organisation, and its saved hours. */
-async function load(signedIn: SignedIn, id: string | undefined) {
+async function load(signedIn: SignedIn, address: string | undefined) {
   privateHeaders(signedIn.headers);
-  if (id === undefined || !UUID.test(id)) throwStatus(404, signedIn.headers);
+  if (address === undefined || !/^[a-z0-9-]{1,90}$/.test(address))
+    throwStatus(404, signedIn.headers);
   const db = signedIn.supabase;
   const listing = await db
     .from("listings")
-    .select("public_id, organisation_id, display_name, status")
-    .eq("public_id", id)
+    .select("public_id, slug, organisation_id, display_name, status")
+    // A business that isn't live yet has no address, so its ID works too.
+    .eq(UUID.test(address) ? "public_id" : "slug", address)
     .maybeSingle()
     .overrideTypes<Listing | null, { merge: false }>();
   if (listing.error !== null) throwStatus(503, signedIn.headers);
@@ -81,7 +85,7 @@ async function load(signedIn: SignedIn, id: string | undefined) {
     db
       .from("listing_hours")
       .select("day, opens, closes")
-      .eq("listing_public_id", id)
+      .eq("listing_public_id", listing.data.public_id)
       .order("day")
       .overrideTypes<
         { day: number; opens: string; closes: string }[],
@@ -106,7 +110,7 @@ async function load(signedIn: SignedIn, id: string | undefined) {
 
 export async function loader({ request, params, context }: Route.LoaderArgs) {
   const signedIn = await requireSignedIn(request, context.security);
-  const { listing, role, hours } = await load(signedIn, params.publicId);
+  const { listing, role, hours } = await load(signedIn, params.name);
   const now = new Date();
   return data(
     {
@@ -124,7 +128,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
 
 export async function action({ request, params, context }: Route.ActionArgs) {
   const signedIn = await requireSignedIn(request, context.security);
-  const { listing, role } = await load(signedIn, params.publicId);
+  const { listing, role } = await load(signedIn, params.name);
   const reply = (body: Partial<Reply>, status = 200) =>
     data<Reply>(
       {
@@ -181,7 +185,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     );
   }
   return throwRedirect(
-    `/provider/hours/${listing.public_id}?saved=1`,
+    `/my-business/hours/${listing.slug ?? listing.public_id}?saved=1`,
     signedIn.headers,
   );
 }
@@ -198,7 +202,7 @@ export default function ListingHours({
         <header className="cx-flow">
           <h1 className="cx-h1">Opening hours</h1>
           <p className="cx-sub">
-            {d.listing.display_name} · <a href="/provider">Your business</a>
+            {d.listing.display_name} · <a href="/my-business">Your business</a>
           </p>
         </header>
         <div className="cx-setup-card">
@@ -250,7 +254,7 @@ export default function ListingHours({
                 {live ? (
                   <a
                     className="cx-tlink"
-                    href={`/p/${d.listing.public_id}#hours`}
+                    href={`${businessHref(d.listing)}#hours`}
                   >
                     See your public listing
                   </a>
@@ -269,7 +273,7 @@ export default function ListingHours({
           )}
           {d.role === "staff" ? (
             <div>
-              <ButtonLink href="/provider" variant="outline">
+              <ButtonLink href="/my-business" variant="outline">
                 Back to your business
               </ButtonLink>
             </div>

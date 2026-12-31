@@ -1,5 +1,5 @@
 /**
- * /fines/verify: confirm your ID before your traffic fines show (A6, B-21).
+ * /fines/confirm-id: confirm your ID before your traffic fines show (A6, B-21).
  *
  * The screen is decided from my_identity_status (fines/identity-view.ts). The
  * check runs in a Didit frame on this page. The webhook decides the result; a
@@ -49,7 +49,7 @@ export const meta: Route.MetaFunction = () => [
   { name: "robots", content: "noindex" },
 ];
 
-const VERIFY_PATH = "/fines/verify";
+const VERIFY_PATH = "/fines/confirm-id";
 /** How often the checking screen asks the server for the result. */
 const POLL_MS = 5000;
 

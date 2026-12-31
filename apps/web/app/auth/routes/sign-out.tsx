@@ -13,7 +13,7 @@ export function loader() {
 }
 
 /**
- * POST /auth/sign-out: ends this session at the Auth server (so its tokens
+ * POST /sign-out: ends this session at the Auth server (so its tokens
  * stop working on the next request, even if a copy of the cookie survives)
  * and clears the session cookies and any open ID check.
  */

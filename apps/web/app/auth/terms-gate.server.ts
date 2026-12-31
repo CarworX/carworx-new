@@ -5,13 +5,13 @@ import { readCookies } from "../server/security/cookies";
 import { accessTokenFrom } from "../ui/site/viewer.server";
 
 /** The consent page a signed-in person with no accepted terms is sent to. */
-export const TERMS_PATH = "/auth/terms";
+export const TERMS_PATH = "/sign-up/accept-terms";
 
 /**
  * Paths a person whose terms are pending may still open: the consent page
  * itself, sign-out, and the closing page (closing accounts are handled first).
  */
-const TERMS_EXEMPT = /^\/(?:auth\/terms|auth\/sign-out|account\/closing)$/;
+const TERMS_EXEMPT = /^\/(?:sign-up\/accept-terms|sign-out|account\/closing)$/;
 
 /**
  * accepted: the person has accepted the current terms.

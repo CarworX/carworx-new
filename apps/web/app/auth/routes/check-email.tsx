@@ -101,7 +101,7 @@ export default function CheckEmail({
         </Button>
       </Form>
       <p>
-        <Link to="/auth/sign-in">Back to sign in</Link>
+        <Link to="/sign-in">Back to sign in</Link>
       </p>
     </AuthPage>
   );

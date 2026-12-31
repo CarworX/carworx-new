@@ -67,9 +67,9 @@ async function appNegative(hook, app, recipient, email) {
     checks: {},
   };
   for (const [name, path] of [
-    ["signup", "sign-up"],
-    ["resend", "check-email"],
-    ["recovery", "forgot-password"],
+    ["signup", "/sign-up"],
+    ["resend", "/sign-in/check-email"],
+    ["recovery", "/sign-in/forgot-password"],
   ]) {
     const correlation = randomUUID();
     await operator(hook, recipient, {
@@ -79,7 +79,7 @@ async function appNegative(hook, app, recipient, email) {
       flow: `app_${name}`,
       app_version: version,
     });
-    const page = await fetchPrivate(`${app}/auth/${path}`);
+    const page = await fetchPrivate(`${app}${path}`);
     requireCondition(page.ok, "Cannot load app probe page");
     const csrfCookie = page.headers
       .getSetCookie()
@@ -92,7 +92,7 @@ async function appNegative(hook, app, recipient, email) {
       env.STAGING_PROBE_EVENT_KEY,
       `carworx-app-probe-v1\n${stamp}\n${name}\n${recipient}`,
     );
-    const response = await fetchPrivate(`${app}/auth/${path}`, {
+    const response = await fetchPrivate(`${app}${path}`, {
       method: "POST",
       headers: {
         Origin: app,

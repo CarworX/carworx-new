@@ -6,6 +6,8 @@
 
 export interface RecentView {
   id: string;
+  /** The page address; absent in views stored before addresses had names. */
+  slug?: string | undefined;
   name: string;
   service: string;
 }
@@ -30,10 +32,12 @@ function browserStorage(): Storage | null {
 
 function isView(value: unknown): value is RecentView {
   if (typeof value !== "object" || value === null) return false;
-  const v = value as { id?: unknown; name?: unknown; service?: unknown };
+  const v = value as Partial<Record<keyof RecentView, unknown>>;
   return (
     typeof v.id === "string" &&
     ID.test(v.id) &&
+    (v.slug === undefined ||
+      (typeof v.slug === "string" && /^[a-z0-9-]{1,90}$/.test(v.slug))) &&
     typeof v.name === "string" &&
     typeof v.service === "string"
   );
@@ -64,7 +68,8 @@ export function readRecent(
 
 /** Tells the same-tab listeners that the history changed. */
 function announce(): void {
-  if (typeof window !== "undefined") window.dispatchEvent(new Event(RECENT_EVENT));
+  if (typeof window !== "undefined")
+    window.dispatchEvent(new Event(RECENT_EVENT));
 }
 
 /** Raw stored value, for useSyncExternalStore (a string compares by value). */

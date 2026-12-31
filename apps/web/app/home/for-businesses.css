@@ -49,7 +49,6 @@
   color: var(--warn);
 }
 
-
 /* ---------- shared footer ---------- */
 .rd-foot-links {
   display: flex;
@@ -134,8 +133,7 @@
   display: none;
 }
 
-
-/* dashboard glimpse, redrawn from the real /provider screen */
+/* dashboard glimpse, redrawn from the real /my-business screen */
 .rd-dgrid {
   display: grid;
   grid-template-columns: 1.15fr 1fr;
@@ -304,7 +302,6 @@
   margin-top: 2px;
 }
 @media (max-width: 900px) {
-
   .rd-fines,
   .rd-dgrid,
   .rd-auth,
@@ -321,10 +318,20 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background:
-    conic-gradient(from 200deg, var(--blue) 0 28%, #e6e4df 28% 100%) border-box;
-  -webkit-mask: radial-gradient(circle, #000 0 52px, transparent 52.5px 53px, #000 54px);
-  mask: radial-gradient(circle, #000 0 52px, transparent 52.5px 53px, #000 54px);
+  background: conic-gradient(from 200deg, var(--blue) 0 28%, #e6e4df 28% 100%)
+    border-box;
+  -webkit-mask: radial-gradient(
+    circle,
+    #000 0 52px,
+    transparent 52.5px 53px,
+    #000 54px
+  );
+  mask: radial-gradient(
+    circle,
+    #000 0 52px,
+    transparent 52.5px 53px,
+    #000 54px
+  );
   position: relative;
 }
 

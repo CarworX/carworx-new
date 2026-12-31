@@ -15,15 +15,15 @@ import {
 // Supabase Auth. Emails are read from the local Mailpit sink.
 
 async function signUp(browser: Browser, email: string, consent = true) {
-  await browser.send("/auth/sign-up");
-  return browser.send("/auth/sign-up", {
+  await browser.send("/sign-up");
+  return browser.send("/sign-up", {
     form: { email, password: PASSWORD, ...(consent ? { consent: "on" } : {}) },
   });
 }
 
 describe("sign-up and confirmation", () => {
   it("renders the consent box unticked (POPIA, C5 G8)", async () => {
-    const page = await new Browser().send("/auth/sign-up");
+    const page = await new Browser().send("/sign-up");
     expect(page.status).toBe(200);
     const box = /<input[^>]*name="consent"[^>]*>/.exec(page.body)?.[0] ?? "";
     expect(box).toContain('type="checkbox"');
@@ -43,7 +43,7 @@ describe("sign-up and confirmation", () => {
     const browser = new Browser();
     const created = await signUp(browser, email);
     expect(created.status).toBe(302);
-    expect(created.location).toBe("/auth/check-email?sent=signup");
+    expect(created.location).toBe("/sign-in/check-email?sent=signup");
     expect(browser.sessionCookieNames()).toEqual([]);
 
     const proofs = () =>
@@ -53,13 +53,13 @@ describe("sign-up and confirmation", () => {
 
     // Not confirmed yet: a recoverable state with a way to get a new link.
     const early = new Browser();
-    await early.send("/auth/sign-in");
-    const refused = await early.send("/auth/sign-in", {
+    await early.send("/sign-in");
+    const refused = await early.send("/sign-in", {
       form: { intent: "password", email, password: PASSWORD },
     });
     expect(refused.status).toBe(400);
     expect(refused.body).toContain('data-problem="email_not_confirmed"');
-    expect(refused.body).toContain("/auth/check-email?resend=signup");
+    expect(refused.body).toContain("/sign-in/check-email?resend=signup");
 
     const [mail = ""] = await mailTo(email);
     const link = confirmLink(mail);
@@ -85,7 +85,7 @@ describe("sign-up and confirmation", () => {
     expect(account.status).toBe(200);
     expect(account.body).toContain(email);
 
-    const out = await other.send("/auth/sign-out", { form: {} });
+    const out = await other.send("/sign-out", { form: {} });
     expect(out.location).toBe("/");
     expect((await other.send("/account")).status).toBe(302);
 
@@ -95,16 +95,16 @@ describe("sign-up and confirmation", () => {
 
   it("a sign-up started from a business page comes back to it after confirming (D-097)", async () => {
     const email = syntheticEmail("signup-return");
-    const back = "/p/ca7c1000-0000-4000-8000-000000000001#enquiry";
+    const back = "/business/ca7c1000-0000-4000-8000-000000000001#enquiry";
     const browser = new Browser();
     const page = await browser.send(
-      `/auth/sign-up?returnTo=${encodeURIComponent(back)}`,
+      `/sign-up?returnTo=${encodeURIComponent(back)}`,
     );
     expect(page.body).toContain(`name="returnTo" value="${back}"`);
     expect(page.body).toContain(
-      `/auth/sign-in?returnTo=${encodeURIComponent(back)}`,
+      `/sign-in?returnTo=${encodeURIComponent(back)}`,
     );
-    const created = await browser.send("/auth/sign-up", {
+    const created = await browser.send("/sign-up", {
       form: { email, password: PASSWORD, consent: "on", returnTo: back },
     });
     expect(created.status).toBe(302);
@@ -123,8 +123,8 @@ describe("sign-up and confirmation", () => {
     expect(browser.jar.get("__Host-cx-return") ?? "").toBe("");
     // A hostile returnTo is never remembered.
     const other = new Browser();
-    await other.send("/auth/sign-up");
-    await other.send("/auth/sign-up", {
+    await other.send("/sign-up");
+    await other.send("/sign-up", {
       form: {
         email: syntheticEmail("signup-hostile"),
         password: PASSWORD,
@@ -145,7 +145,7 @@ describe("sign-up and confirmation", () => {
     });
     expect(bad.status).toBe(400);
     expect(bad.body).toContain('data-problem="link_invalid"');
-    expect(bad.body).toContain("/auth/check-email?resend=signup");
+    expect(bad.body).toContain("/sign-in/check-email?resend=signup");
 
     const malformed = await browser.send(
       "/auth/confirm?type=email&token_hash=%3Cscript%3E",
@@ -161,7 +161,7 @@ describe("sign-up and confirmation", () => {
         "http://localhost:5173",
       ).searchParams.get("token_hash") ?? "";
     const first = new Browser();
-    await first.send("/auth/sign-in");
+    await first.send("/sign-in");
     expect(
       (
         await first.send("/auth/confirm", {
@@ -170,7 +170,7 @@ describe("sign-up and confirmation", () => {
       ).status,
     ).toBe(302);
     const second = new Browser();
-    await second.send("/auth/sign-in");
+    await second.send("/sign-in");
     const reused = await second.send("/auth/confirm", {
       form: { token_hash: hash, type: "email" },
     });
@@ -185,8 +185,10 @@ describe("sign-up and confirmation", () => {
     const email = syntheticEmail("emailfail");
     const browser = new Browser();
     await signUp(browser, email);
-    await browser.send("/auth/check-email?sent=signup");
-    const resend = await browser.send("/auth/check-email", { form: { email } });
+    await browser.send("/sign-in/check-email?sent=signup");
+    const resend = await browser.send("/sign-in/check-email", {
+      form: { email },
+    });
     expect(resend.status).toBe(503);
     expect(resend.body).toContain('data-problem="email_failed"');
     // Still recoverable: the resend form is right there.
@@ -195,8 +197,8 @@ describe("sign-up and confirmation", () => {
 
   it("answers the same for an address with no account", async () => {
     const browser = new Browser();
-    await browser.send("/auth/check-email");
-    const reply = await browser.send("/auth/check-email", {
+    await browser.send("/sign-in/check-email");
+    const reply = await browser.send("/sign-in/check-email", {
       form: { email: syntheticEmail("nobody") },
     });
     expect(reply.status).toBe(200);
@@ -212,8 +214,8 @@ describe("sign-in failures", () => {
       [syntheticEmail("unknown"), PASSWORD],
     ] as const) {
       const browser = new Browser();
-      await browser.send("/auth/sign-in");
-      const reply = await browser.send("/auth/sign-in", {
+      await browser.send("/sign-in");
+      const reply = await browser.send("/sign-in", {
         form: { intent: "password", email, password },
       });
       expect(reply.status).toBe(400);
@@ -227,8 +229,8 @@ describe("password reset", () => {
   it("resets through the emailed link and only the new password works", async () => {
     const user = await createConfirmedUser("reset");
     const browser = new Browser();
-    await browser.send("/auth/forgot-password");
-    const asked = await browser.send("/auth/forgot-password", {
+    await browser.send("/sign-in/forgot-password");
+    const asked = await browser.send("/sign-in/forgot-password", {
       form: { email: user.email },
     });
     expect(asked.status).toBe(200);
@@ -246,11 +248,11 @@ describe("password reset", () => {
     const verified = await reset.send("/auth/confirm", {
       form: { token_hash: hash, type: "recovery" },
     });
-    expect(verified.location).toBe("/auth/reset-password");
+    expect(verified.location).toBe("/sign-in/new-password");
 
-    const form = await reset.send("/auth/reset-password");
+    const form = await reset.send("/sign-in/new-password");
     expect(form.status).toBe(200);
-    const mismatch = await reset.send("/auth/reset-password", {
+    const mismatch = await reset.send("/sign-in/new-password", {
       form: {
         password: "a-brand-new-passphrase",
         confirm: "something-else-entirely",
@@ -258,7 +260,7 @@ describe("password reset", () => {
     });
     expect(mismatch.status).toBe(400);
     expect(mismatch.body).toContain('data-problem="mismatch"');
-    const saved = await reset.send("/auth/reset-password", {
+    const saved = await reset.send("/sign-in/new-password", {
       form: {
         password: "a-brand-new-passphrase",
         confirm: "a-brand-new-passphrase",
@@ -268,8 +270,8 @@ describe("password reset", () => {
     expect(saved.location).toBe("/account?password=updated");
 
     const old = new Browser();
-    await old.send("/auth/sign-in");
-    const refused = await old.send("/auth/sign-in", {
+    await old.send("/sign-in");
+    const refused = await old.send("/sign-in", {
       form: { intent: "password", email: user.email, password: PASSWORD },
     });
     expect(refused.status).toBe(400);
@@ -278,8 +280,8 @@ describe("password reset", () => {
 
   it("answers the same for an unknown address", async () => {
     const browser = new Browser();
-    await browser.send("/auth/forgot-password");
-    const reply = await browser.send("/auth/forgot-password", {
+    await browser.send("/sign-in/forgot-password");
+    const reply = await browser.send("/sign-in/forgot-password", {
       form: { email: syntheticEmail("ghost") },
     });
     expect(reply.status).toBe(200);
@@ -288,11 +290,11 @@ describe("password reset", () => {
 
   it("shows a recoverable state on the reset page without a recovery session", async () => {
     const browser = new Browser();
-    const page = await browser.send("/auth/reset-password");
+    const page = await browser.send("/sign-in/new-password");
     expect(page.status).toBe(200);
     expect(page.body).toContain('data-problem="link_invalid"');
-    expect(page.body).toContain("/auth/forgot-password");
-    const post = await browser.send("/auth/reset-password", {
+    expect(page.body).toContain("/sign-in/forgot-password");
+    const post = await browser.send("/sign-in/new-password", {
       form: {
         password: "a-brand-new-passphrase",
         confirm: "a-brand-new-passphrase",

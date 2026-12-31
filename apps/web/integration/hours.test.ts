@@ -10,6 +10,7 @@ import {
 } from "vitest";
 
 import {
+  address,
   Browser,
   createConfirmedUser,
   createOrganisation,
@@ -86,9 +87,9 @@ describe("editing opening hours after listing", () => {
   it("lets the owner set each day, copy Monday and see it on the listing", async () => {
     const f = await fixture();
     const owner = await signIn(f.owner.email);
-    const path = `/provider/hours/${f.listing}`;
+    const path = `/my-business/hours/${address(f.listing)}`;
 
-    const home = await owner.send("/provider");
+    const home = await owner.send("/my-business");
     expect(home.body).toContain(`href="${path}"`);
 
     const page = await owner.send(path);
@@ -146,7 +147,7 @@ describe("editing opening hours after listing", () => {
       ),
     ).toEqual(["6"]);
 
-    const listing = await visitor().send(`/p/${f.listing}`);
+    const listing = await visitor().send(`/business/${address(f.listing)}`);
     expect(listing.status).toBe(200);
     expect(listing.body).toContain("Opening hours");
     expect(listing.body).toContain("07:30 – 16:00");
@@ -162,7 +163,7 @@ describe("editing opening hours after listing", () => {
 
   it("lets a manager save, shows staff a read-only view and refuses their post", async () => {
     const f = await fixture();
-    const path = `/provider/hours/${f.listing}`;
+    const path = `/my-business/hours/${address(f.listing)}`;
     const manager = await signIn(f.manager.email);
     await manager.send(path);
     expect(
@@ -186,19 +187,19 @@ describe("editing opening hours after listing", () => {
   it("is not found for another business and for a bad ID", async () => {
     const f = await fixture();
     const outsider = await signIn(f.outsider.email);
-    expect((await outsider.send(`/provider/hours/${f.listing}`)).status).toBe(
-      404,
-    );
-    await outsider.send("/provider");
+    expect(
+      (await outsider.send(`/my-business/hours/${address(f.listing)}`)).status,
+    ).toBe(404);
+    await outsider.send("/my-business");
     expect(
       (
-        await outsider.send(`/provider/hours/${f.listing}`, {
+        await outsider.send(`/my-business/hours/${address(f.listing)}`, {
           form: { ...WEEK, intent: "save" },
         })
       ).status,
     ).toBe(404);
     expect(saved(f.listing)).toEqual([]);
-    expect((await outsider.send("/provider/hours/not-a-uuid")).status).toBe(
+    expect((await outsider.send("/my-business/hours/not-a-uuid")).status).toBe(
       404,
     );
   });
@@ -207,12 +208,12 @@ describe("editing opening hours after listing", () => {
 describe("opening hours on the public listing", () => {
   it("says hours aren't provided, and never fails the page without the database", async () => {
     const f = await fixture();
-    const none = await visitor().send(`/p/${f.listing}`);
+    const none = await visitor().send(`/business/${address(f.listing)}`);
     expect(none.status).toBe(200);
     expect(none.body).toContain("Hours not provided.");
     sql(`insert into public.listing_hours(listing_public_id,organisation_id,day,opens,closes)
       values ('${f.listing}','${f.org}',1,'08:00','17:00')`);
-    const down = await visitor(false).send(`/p/${f.listing}`);
+    const down = await visitor(false).send(`/business/${address(f.listing)}`);
     expect(down.status).toBe(200);
     expect(down.body).toContain(
       "Opening hours aren&#x27;t available right now.",

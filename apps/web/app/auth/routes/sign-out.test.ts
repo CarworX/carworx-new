@@ -11,7 +11,7 @@ vi.mock("../session.server", () => ({
 const { action } = await import("./sign-out");
 const signOut = async (cookie: string) => {
   const response = await action({
-    request: new Request("https://test.example/auth/sign-out", {
+    request: new Request("https://test.example/sign-out", {
       method: "POST",
       headers: { Cookie: cookie },
     }),
@@ -20,7 +20,7 @@ const signOut = async (cookie: string) => {
   return response.headers.get("Set-Cookie");
 };
 
-describe("POST /auth/sign-out", () => {
+describe("POST /sign-out", () => {
   it("removes an open ID check from the browser", async () => {
     expect(await signOut(`${IDENTITY_COOKIE}=x`)).toContain("Max-Age=0");
     expect(await signOut("")).toBeNull();

@@ -56,8 +56,8 @@ describe("staging fines payments", () => {
     // verify page instead of showing any notice.
     const gated = await browser.send(path);
     expect(gated.status).toBe(302);
-    expect(gated.location).toBe("/fines/verify");
-    const verify = await browser.send("/fines/verify");
+    expect(gated.location).toBe("/fines/confirm-id");
+    const verify = await browser.send("/fines/confirm-id");
     expect(verify.status).toBe(200);
     expectNeutralCopy(verify.body);
     expect(verify.body).not.toContain("Speeding notice");

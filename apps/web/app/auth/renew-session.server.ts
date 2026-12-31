@@ -22,7 +22,7 @@ export const PAUSE_COOKIE = `${COOKIE_PREFIX}renew-pause`;
 const PAUSE_REFUSED_SECONDS = 600;
 const PAUSE_UNAVAILABLE_SECONDS = 60;
 /** Auth pages manage the session themselves; API routes show no viewer. */
-const SKIPPED_PATHS = /^\/(?:auth|api)(?:[/.]|$)/;
+const SKIPPED_PATHS = /^\/(?:sign-in|sign-up|sign-out|auth|api)(?:[/.]|$)/;
 
 /** A document or a React Router data request; never an image or other file. */
 function isPageView(request: Request): boolean {

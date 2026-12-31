@@ -23,3 +23,4 @@ One row per closed sub-session, so the owner can see what the model rules (D-101
 | 2026-12-31 | Review PR 220 (two rounds) | Opus medium | – | – | – | – |
 | 2026-12-31 | Clean page headings, PR 221, and the design system update | Opus low | – | – | – | – |
 | 2026-12-31 | Review PR 221 (two rounds) | Opus medium | – | – | – | – |
+| 2026-12-31 | Review PR 224 (two rounds) | Opus medium | – | – | – | – |

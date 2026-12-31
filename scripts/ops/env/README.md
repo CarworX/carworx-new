@@ -26,12 +26,12 @@ Four owner/reviewer-supplied **sanitized** JSON files live under `planning/evide
 
 All receipts have `version:1`, matching `kind`, `status:"passed"`, ISO UTC `verified_at` within seven days and matching `fingerprints` from `fingerprints(root)` in `readiness.js`. Fingerprints cover application/Auth/security, hook, local Auth config and operations/CI implementation. Policy/receipt files are excluded to avoid self-reference. Relevant changes invalidate evidence; receipt freshness does not establish unchanged secret values.
 
-| Receipt kind | Required evidence |
-| --- | --- |
-| `implementation` | `source_sha`, matching GitHub `ci_run` URL, nonzero `app_negative_tests` / `hook_tests`, zero `skipped` / `todo`, validated exact-head `auth_delivery` report with all twelve fixed names/counts |
-| `configuration` | `account_id`, exact `worker`, `supabase_project_ref`, `app_origin` / matching `route_origin`, `binding_names` only; opaque owner `configuration_revision`, `recipient_revision`, `hook_secret_revision` |
-| `token_policy` | Same `account_id`, `token_id`, `active:true`, independently inspected `policy_reference`; `grants` only `Editor` / necessary `Metadata Read-Only`, each `scope:"worker"`, exact `worker:"carworx-web-staging"` |
-| `hosted_hook` | Reviewed `source_sha`, exact hook `worker` / `version_id`, `enabled:true`, matching private-setting revision labels; `checks` for approved confirmation/recovery, unapproved signup/resend/recovery, unsupported action and hook failure/no fallback; each has fixed `status`, nonzero `hook_calls`, sanitized `correlation_id`, positive provider count for approved cases and zero otherwise |
+| Receipt kind     | Required evidence                                                                                                                                                                                                                                                                                                                                                                              |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `implementation` | `source_sha`, matching GitHub `ci_run` URL, nonzero `app_negative_tests` / `hook_tests`, zero `skipped` / `todo`, validated exact-head `auth_delivery` report with all twelve fixed names/counts                                                                                                                                                                                               |
+| `configuration`  | `account_id`, exact `worker`, `supabase_project_ref`, `app_origin` / matching `route_origin`, `binding_names` only; opaque owner `configuration_revision`, `recipient_revision`, `hook_secret_revision`                                                                                                                                                                                        |
+| `token_policy`   | Same `account_id`, `token_id`, `active:true`, independently inspected `policy_reference`; `grants` only `Editor` / necessary `Metadata Read-Only`, each `scope:"worker"`, exact `worker:"carworx-web-staging"`                                                                                                                                                                                 |
+| `hosted_hook`    | Reviewed `source_sha`, exact hook `worker` / `version_id`, `enabled:true`, matching private-setting revision labels; `checks` for approved confirmation/recovery, unapproved signup/resend/recovery, unsupported action and hook failure/no fallback; each has fixed `status`, nonzero `hook_calls`, sanitized `correlation_id`, positive provider count for approved cases and zero otherwise |
 
 Owner receipts assert hosted configuration/hook version: the app deployment token cannot inspect/edit the separate hook or Supabase Auth settings. Review the underlying redacted evidence; these are explicit human/process attestations, not live verification of secret contents. Replacing credentials/settings or deploying a new hook invalidates the corresponding receipts and requires re-verification. The live account-token verify endpoint checks the supplied token ID/activity against the reviewed policy, never claims to prove its permissions.
 
@@ -120,14 +120,14 @@ The approval check is a repository process check: agents share a GitHub identity
 
 ### Configuration names and consumers
 
-| Name | Owner location | Consumer |
-| --- | --- | --- |
-| `STAGING_APP_ORIGIN` | GitHub staging environment variable | Packaging validator and Worker `APP_ORIGIN` override; dedicated HTTPS origin, not the production apex |
-| `STAGING_CLOUDFLARE_ACCOUNT_ID` | GitHub staging environment variable | Passed as `CLOUDFLARE_ACCOUNT_ID` only to the eventual deployment step |
-| `STAGING_CLOUDFLARE_API_TOKEN` | GitHub staging environment secret | Passed as `CLOUDFLARE_API_TOKEN` only to the eventual deployment step; owner scopes it to the intended staging account/Worker operation |
-| `SUPABASE_PUBLISHABLE_KEY` | Owner-managed secret binding on the staging Worker | Existing T3 server consumer; use the D-062 staging publishable/anon key, never privileged credentials |
-| `APP_ORIGIN` / `SUPABASE_URL` | Validated deployment overrides | Existing T3 security/Auth consumers; Supabase URL fixed to D-062's project |
-| `CARWORX_DEV_PAGES` | Committed staging-only Wrangler var | Existing T4 dev-page guard; omit from future production config |
+| Name                            | Owner location                                     | Consumer                                                                                                                                |
+| ------------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `STAGING_APP_ORIGIN`            | GitHub staging environment variable                | Packaging validator and Worker `APP_ORIGIN` override; dedicated HTTPS origin, not the production apex                                   |
+| `STAGING_CLOUDFLARE_ACCOUNT_ID` | GitHub staging environment variable                | Passed as `CLOUDFLARE_ACCOUNT_ID` only to the eventual deployment step                                                                  |
+| `STAGING_CLOUDFLARE_API_TOKEN`  | GitHub staging environment secret                  | Passed as `CLOUDFLARE_API_TOKEN` only to the eventual deployment step; owner scopes it to the intended staging account/Worker operation |
+| `SUPABASE_PUBLISHABLE_KEY`      | Owner-managed secret binding on the staging Worker | Existing T3 server consumer; use the D-062 staging publishable/anon key, never privileged credentials                                   |
+| `APP_ORIGIN` / `SUPABASE_URL`   | Validated deployment overrides                     | Existing T3 security/Auth consumers; Supabase URL fixed to D-062's project                                                              |
+| `CARWORX_DEV_PAGES`             | Committed staging-only Wrangler var                | Existing T4 dev-page guard; omit from future production config                                                                          |
 
 These are names, not credentials. None were created, read or installed by this work.
 

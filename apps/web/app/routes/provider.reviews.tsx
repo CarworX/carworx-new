@@ -1,5 +1,5 @@
 /**
- * /provider/reviews: owners and managers answer reviews with one public reply
+ * /my-business/reviews: owners and managers answer reviews with one public reply
  * each (A8). The reply RPC checks the role and org MFA; this page only shows
  * the reviews of the listings the signed-in member controls.
  */
@@ -125,7 +125,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       { problem: reviewFailureText(saved.reason) },
       { status: 409, headers: signedIn.headers },
     );
-  throwRedirect("/provider/reviews", signedIn.headers);
+  throwRedirect("/my-business/reviews", signedIn.headers);
 }
 
 export function headers({ loaderHeaders, actionHeaders }: Route.HeadersArgs) {
@@ -191,13 +191,13 @@ export default function ProviderReviews({
         </p>
         <nav aria-label="Reviews tabs" className="cx-tabs reviews">
           <a
-            href="/provider/reviews"
+            href="/my-business/reviews"
             aria-current={tab === "needs" ? "true" : undefined}
           >
             Needs a reply
           </a>
           <a
-            href="/provider/reviews?tab=all"
+            href="/my-business/reviews?tab=all"
             aria-current={tab === "all" ? "true" : undefined}
           >
             All

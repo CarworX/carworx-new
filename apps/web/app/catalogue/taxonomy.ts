@@ -64,9 +64,9 @@ export function slugsFor(category: DesignCategory): string[] {
 
 /** Front-door links for app/ui/ServiceKeys, in the fixed design order. */
 export const SERVICE_HREFS: Record<Service["key"], string> = {
-  wash: "/c/wash-and-detailing",
-  repairs: "/c/repairs-and-maintenance",
-  glass: "/c/glass-repair-and-replacement",
-  tyres: "/c/tyres-and-wheel-alignment",
+  wash: "/services/wash-and-detailing",
+  repairs: "/services/repairs-and-maintenance",
+  glass: "/services/glass-repair-and-replacement",
+  tyres: "/services/tyres-and-wheel-alignment",
   fines: "/fines",
 };

@@ -20,22 +20,22 @@ def sub(old, new, count=1):
 band = re.search(r'<div style="background:#1c2128[^>]*>.*?</div>\s*', body, flags=re.S)
 body = body[: band.start()] + body[band.end() :]
 # 2. Real routes.
-sub('href="/app.html#search/wash"><span class="k-obj"', 'href="/c/wash-and-detailing"><span class="k-obj"')
-sub('href="/app.html#search/repairs"', 'href="/c/repairs-and-maintenance"')
-sub('href="/app.html#search/glass"', 'href="/c/glass-repair-and-replacement"')
-sub('href="/app.html#search/tyres"', 'href="/c/tyres-and-wheel-alignment"')
+sub('href="/app.html#search/wash"><span class="k-obj"', 'href="/services/wash-and-detailing"><span class="k-obj"')
+sub('href="/app.html#search/repairs"', 'href="/services/repairs-and-maintenance"')
+sub('href="/app.html#search/glass"', 'href="/services/glass-repair-and-replacement"')
+sub('href="/app.html#search/tyres"', 'href="/services/tyres-and-wheel-alignment"')
 sub('href="/app.html#fines"', 'href="/fines"')
 body = body.replace('href="/app.html#search/wash"', 'href="/search"')
-body = body.replace('href="/onboarding/phase1/index.html"', 'href="/provider/get-listed/business"')
+body = body.replace('href="/onboarding/phase1/index.html"', 'href="/list-your-business/details"')
 assert "/app.html" not in body and "/onboarding/" not in body and "/progress.html" not in body
 # 3. Sign in / Sign up: desktop header and the menu sheet.
-m = re.search(r'<a href="/provider/get-listed/business" class="pill light">\s*<span>List your business</span>\s*(<span class="arr" aria-hidden="true">.*?</span>)\s*</a>', body, flags=re.S)
+m = re.search(r'<a href="/list-your-business/details" class="pill light">\s*<span>List your business</span>\s*(<span class="arr" aria-hidden="true">.*?</span>)\s*</a>', body, flags=re.S)
 arr = m.group(1)
 body = body[: m.start()] + (
-    '<div class="acct"><a class="signin" href="/auth/sign-in">Sign in</a>'
-    f'<a class="pill" href="/auth/sign-up"><span>Sign up</span>{arr}</a></div>'
+    '<div class="acct"><a class="signin" href="/sign-in">Sign in</a>'
+    f'<a class="pill" href="/sign-up"><span>Sign up</span>{arr}</a></div>'
 ) + body[m.end() :]
-sub('<div class="acts">', '<div class="acts">\n    <div class="acct-row"><a class="pill light" href="/auth/sign-in"><span>Sign in</span></a><a class="pill" href="/auth/sign-up"><span>Sign up</span></a></div>')
+sub('<div class="acts">', '<div class="acts">\n    <div class="acct-row"><a class="pill light" href="/sign-in"><span>Sign in</span></a><a class="pill" href="/sign-up"><span>Sign up</span></a></div>')
 # 4. No demo, fictional or concept wording.
 sub("Rosebank · ★ 4.8 (fictional) · Wash", "Rosebank · ★ 4.8 · Wash")
 body = re.sub(r'\s*<div><span class="badge tag"><i></i>Concept, not final</span></div>', "", body)

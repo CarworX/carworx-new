@@ -98,7 +98,9 @@ describe("/ home: browse first (D-097)", () => {
       ["glass-repair-and-replacement", "2 businesses"],
       ["tyres-and-wheel-alignment", "1 business"],
     ] as const) {
-      const tile = new RegExp(`href="/c/${slug}".*?</a>`).exec(html)?.[0];
+      const tile = new RegExp(`href="/services/${slug}".*?</a>`).exec(
+        html,
+      )?.[0];
       expect(tile).toContain(words);
     }
     // The fifth tile points at the fines band on this page, not the fines pages.
@@ -109,7 +111,7 @@ describe("/ home: browse first (D-097)", () => {
     expect(html).toContain("Businesses you can explore");
     expect(html).toContain("See all 14 →");
     expect(html).toContain(
-      `href="/p/${catalogue.listings[0]?.public_id ?? ""}"`,
+      `href="/business/${catalogue.listings[0]?.public_id ?? ""}"`,
     );
     expect(html).toContain("Shine Studio");
     expect(html).toContain("Comes to you");
@@ -178,7 +180,7 @@ describe("/ home: browse first (D-097)", () => {
     const hrefs = [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1] ?? "");
     for (const href of hrefs)
       expect(href).toMatch(
-        /^(https:\/\/(rtmc\.co\.za|www\.rtia\.co\.za)\/|\/|#[a-z0-9-]+|\/(search(\/location|\?category=[a-z-]+)?|fines|fines\/mine|account|provider|support|privacy|terms|auth\/sign-in(\?returnTo=%2Ffines%2Fmine)?|auth\/sign-up|provider\/get-listed\/business|c\/[a-z-]+|p\/[0-9a-f-]{36})|\/#(services|fines|business))$/,
+        /^(https:\/\/(rtmc\.co\.za|www\.rtia\.co\.za)\/|\/|#[a-z0-9-]+|\/(search(\/location|\?category=[a-z-]+)?|fines|fines\/mine|account|my-business|support|privacy|terms|sign-in(\?returnTo=%2Ffines%2Fmine)?|sign-up|list-your-business\/details|services\/[a-z-]+|business\/[a-z0-9-]+)|\/#(services|fines|business))$/,
       );
   });
 
@@ -187,10 +189,10 @@ describe("/ home: browse first (D-097)", () => {
       html.indexOf("<header"),
       html.indexOf("</header>"),
     );
-    expect(header).toContain('href="/auth/sign-in"');
-    expect(header).toContain('href="/auth/sign-up"');
+    expect(header).toContain('href="/sign-in"');
+    expect(header).toContain('href="/sign-up"');
     const sheet = html.slice(html.indexOf('class="cx-sheet"'));
-    expect(sheet).toContain('href="/auth/sign-up"');
+    expect(sheet).toContain('href="/sign-up"');
   });
 
   it("uses the shared header's section links, with no mockup nav or All services", () => {
@@ -208,7 +210,7 @@ describe("/ home: browse first (D-097)", () => {
     expect(html).toContain('href="/#business"');
     expect(html).toContain('id="business"');
     expect(html).toMatch(
-      /href="\/provider\/get-listed\/business"[\s\S]{0,100}List your business free/,
+      /href="\/list-your-business\/details"[\s\S]{0,100}List your business free/,
     );
   });
 

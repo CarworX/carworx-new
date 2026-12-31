@@ -35,7 +35,7 @@ export interface AccountInfo {
 
 function SignOut({ csrf }: { csrf: string }) {
   return (
-    <form method="post" action="/auth/sign-out" className="cx-acct-out">
+    <form method="post" action="/sign-out" className="cx-acct-out">
       <CsrfField token={csrf} />
       <button type="submit">Sign out</button>
     </form>

@@ -6,9 +6,11 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
+  useLocation,
 } from "react-router";
 
 import type { Route } from "./+types/root";
+import { canonicalPath } from "./addresses";
 import { SiteDataContext } from "./ui/site/useSiteViewer";
 import { readViewer } from "./ui/site/viewer.server";
 import geist from "./styles/fonts/Geist-latin.woff2?url";
@@ -38,7 +40,11 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const viewer = await readViewer(request, context.security.config).catch(
     () => null,
   );
-  return { viewer, csrf: context.security.csrfToken };
+  return {
+    viewer,
+    csrf: context.security.csrfToken,
+    origin: context.security.config?.appOrigin ?? null,
+  };
 }
 
 export function Layout({ children }: { children: ReactNode }) {
@@ -61,8 +67,13 @@ export function Layout({ children }: { children: ReactNode }) {
 }
 
 export default function App({ loaderData }: Route.ComponentProps) {
+  const { pathname, search } = useLocation();
+  const canonical = canonicalPath(pathname, search);
   return (
     <SiteDataContext value={loaderData}>
+      {loaderData.origin !== null && canonical !== null ? (
+        <link rel="canonical" href={`${loaderData.origin}${canonical}`} />
+      ) : null}
       <Outlet />
       <NavigationLoader />
     </SiteDataContext>

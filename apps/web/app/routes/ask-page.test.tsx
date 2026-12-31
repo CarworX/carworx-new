@@ -18,6 +18,7 @@ function render(extra: Record<string, unknown> = {}, actionData?: unknown) {
         <Page
           loaderData={{
             id: ID,
+            href: `/business/${ID}`,
             business: "Shine Studio",
             service: { slug: "wash", name: "Wash & valet" },
             csrf: "csrf-token-for-test",
@@ -41,7 +42,7 @@ const values = {
   timing: "this_week",
 };
 
-describe("/p/:publicId/enquiry", () => {
+describe("/business/:name/enquiry", () => {
   it("signed in: asks what they need, never for a name or email (D-097)", () => {
     const h = render();
     expect(h.match(/<h1\b/g)).toHaveLength(1);
@@ -65,9 +66,9 @@ describe("/p/:publicId/enquiry", () => {
     expect(h).toContain('data-form="enquiry"');
     expect(h).not.toContain('name="consent"');
     expect(h).toMatch(/<dialog class="gate"(?![^>]*\bopen)/);
-    const back = encodeURIComponent(`/p/${ID}/enquiry`);
-    expect(h).toContain(`href="/auth/sign-up?returnTo=${back}"`);
-    expect(h).toContain(`href="/auth/sign-in?returnTo=${back}"`);
+    const back = encodeURIComponent(`/business/${ID}/enquiry`);
+    expect(h).toContain(`href="/sign-up?returnTo=${back}"`);
+    expect(h).toContain(`href="/sign-in?returnTo=${back}"`);
   });
 
   it("without JavaScript a signed-out post opens the step with everything kept", () => {

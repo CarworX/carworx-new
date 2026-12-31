@@ -84,7 +84,16 @@ interface MapEnv {
   SEARCH_LIMITER?: LimiterNamespace;
   SEARCH_LIMITER_SALT?: string;
 }
-const path = (step: Step | "submitted") => `/provider/get-listed/${step}`;
+/** The first step's address: "/list-your-business/business" said it twice. */
+const FIRST_STEP = "details";
+const stepFrom = (param: string) =>
+  param === FIRST_STEP
+    ? "business"
+    : param === "business"
+      ? null
+      : getStep(param);
+const path = (step: Step | "submitted") =>
+  `/list-your-business/${step === "business" ? FIRST_STEP : step}`;
 /** The About step redraws the hours (and the typed description) it was sent. */
 interface HoursReply {
   rows: DayRow[];
@@ -133,7 +142,8 @@ export const headers: Route.HeadersFunction = () => ({
 
 export async function loader({ request, context, params }: Route.LoaderArgs) {
   const signedIn = await requireSignedIn(request, context.security);
-  const step = params.step === "submitted" ? "submitted" : getStep(params.step);
+  const step =
+    params.step === "submitted" ? "submitted" : stepFrom(params.step);
   if (!step) throwStatus(404, signedIn.headers);
   const rows = await signedIn.supabase
     .from("provider_applications")
@@ -165,12 +175,16 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
     if (!listingId) return throwRedirect(path("business"), signedIn.headers);
     const listing = await signedIn.supabase
       .from("listings")
-      .select("status")
+      .select("status, slug")
       .eq("public_id", listingId)
       .limit(1)
-      .overrideTypes<{ status: string }[], { merge: false }>();
+      .overrideTypes<
+        { status: string; slug: string | null }[],
+        { merge: false }
+      >();
     if (listing.error) throwStatus(503, signedIn.headers);
     status = listing.data[0]?.status ?? "submitted";
+    listingId = listing.data[0]?.slug ?? listingId;
   } else {
     const missing = incompleteStep(draft);
     if (
@@ -200,7 +214,7 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
 
 export async function action({ request, context, params }: Route.ActionArgs) {
   const signedIn = await requireSignedIn(request, context.security);
-  const step = getStep(params.step);
+  const step = stepFrom(params.step);
   if (!step) throwStatus(404, signedIn.headers);
   signedIn.headers.set("Cache-Control", "private, no-store");
   const reply = (problem: string, status = 400) =>
@@ -350,7 +364,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
   const next = STEPS[STEPS.indexOf(step) + 1];
   // "Save and exit" posts the step with exit=1: saved, then back to the dashboard.
   if (field(form, "exit") === "1")
-    return throwRedirect("/provider", signedIn.headers);
+    return throwRedirect("/my-business", signedIn.headers);
   return throwRedirect(path(next ?? "check"), signedIn.headers);
 }
 
@@ -430,7 +444,7 @@ function Application({ loaderData, actionData }: Route.ComponentProps) {
       <div className="ob-apply cx-canvas ob-page">
         <ObNav
           label="Business application"
-          exitHref="/provider"
+          exitHref="/my-business"
           exitText="Business dashboard"
         />
         <main id="main" className="shell">
@@ -525,12 +539,12 @@ function Application({ loaderData, actionData }: Route.ComponentProps) {
                 {live && loaderData.listingId ? (
                   <a
                     className="cx-btn outlined"
-                    href={`/p/${loaderData.listingId}`}
+                    href={`/business/${loaderData.listingId}`}
                   >
                     View listing
                   </a>
                 ) : null}
-                <a className="cx-btn primary" href="/provider">
+                <a className="cx-btn primary" href="/my-business">
                   {live ? "Finish setup" : "Go to your dashboard"}
                 </a>
               </div>
@@ -574,7 +588,7 @@ function Application({ loaderData, actionData }: Route.ComponentProps) {
   const formId = "application-step";
   const actions = (
     <ObActions
-      backHref={previous ? path(previous) : "/provider"}
+      backHref={previous ? path(previous) : "/my-business"}
       cta={step === "check" ? "Send application" : "Next"}
       busy={busy}
       form={formId}
@@ -607,7 +621,7 @@ function Application({ loaderData, actionData }: Route.ComponentProps) {
           form would send the application, so it just leaves. */}
       <ObNav
         label="Business application"
-        exitHref="/provider"
+        exitHref="/my-business"
         saveForm={step === "check" ? undefined : formId}
         exitText={step === "check" ? "Exit" : "Save and exit"}
       />
@@ -701,10 +715,7 @@ function Application({ loaderData, actionData }: Route.ComponentProps) {
                           <b>List a new business</b>
                           <small>Start fresh. Takes about 2 minutes.</small>
                         </label>
-                        <a
-                          className="ob-tile"
-                          href="/provider/get-listed/claim"
-                        >
+                        <a className="ob-tile" href="/list-your-business/claim">
                           <span className="ic">
                             <ObIcon name="flag" />
                           </span>
