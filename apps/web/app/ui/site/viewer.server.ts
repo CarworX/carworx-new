@@ -88,6 +88,8 @@ export async function readViewer(
     .eq("id", sub)
     .limit(1)
     .overrideTypes<{ display_name: string | null }[], { merge: false }>();
+  // A password alone, for someone with an app: not signed in yet.
+  if (profile.error?.code === "PT403") return null;
   const profileName =
     profile.error === null ? (profile.data[0]?.display_name ?? null) : null;
   const name =

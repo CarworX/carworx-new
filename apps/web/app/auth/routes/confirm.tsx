@@ -10,6 +10,7 @@ import {
   serializeAppCookie,
 } from "../../server/security/cookies";
 import { safeReturnTo } from "../../server/security/redirect";
+import { afterSignIn } from "../after-sign-in.server";
 import { AuthPage, CsrfField, Notice } from "../ui";
 import { Button } from "../../ui/Button";
 import type { Route } from "./+types/confirm";
@@ -60,7 +61,9 @@ export async function action({ request, context }: Route.ActionArgs) {
     return data({ failed: true, type }, { status: 400, headers: auth.headers });
   }
   if (type === "recovery")
-    return redirect("/sign-in/new-password", { headers: auth.headers });
+    return redirect(await afterSignIn(auth.supabase, "/sign-in/new-password"), {
+      headers: auth.headers,
+    });
   // PR 6: an email change needs both links (current and new address). After
   // the first, Auth accepts the link but returns no user; after the second
   // it returns the user with no pending new address.

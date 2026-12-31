@@ -2,6 +2,7 @@ import { data, Form, redirect } from "react-router";
 
 import { field, parseTotpCode } from "../forms";
 import { throwRedirect, throwStatus } from "../http.server";
+import { signedInDestination } from "../after-sign-in.server";
 import { requireSignedIn } from "../session.server";
 import { safeReturnTo } from "../../server/security/redirect";
 import { emailCodeOffered } from "../email-code.server";
@@ -20,7 +21,8 @@ export const meta: Route.MetaFunction = () => [
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function returnPath(value: string | null, appOrigin: string): string {
-  return safeReturnTo(value, appOrigin, "/admin");
+  // "" when none was asked for, or not an allowed one: then by who they are.
+  return safeReturnTo(value, appOrigin, "");
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {
@@ -30,7 +32,11 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     url.searchParams.get("returnTo"),
     signedIn.config.appOrigin,
   );
-  if (signedIn.aal === "aal2") throwRedirect(returnTo, signedIn.headers);
+  if (signedIn.aal === "aal2")
+    throwRedirect(
+      returnTo || (await signedInDestination(signedIn.supabase)),
+      signedIn.headers,
+    );
   const { data: factors, error } =
     await signedIn.supabase.auth.mfa.listFactors();
   if (error !== null) throwStatus(503, signedIn.headers);
@@ -44,7 +50,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       wasReset: url.searchParams.has("reset"),
       emailCode:
         verified !== undefined &&
-        (await emailCodeOffered(signedIn, context.cloudflare.env)),
+        emailCodeOffered(signedIn, context.cloudflare.env),
     },
     { headers: signedIn.headers },
   );
@@ -107,7 +113,9 @@ export async function action({ request, context }: Route.ActionArgs) {
       { status: 400, headers: signedIn.headers },
     );
   }
-  return redirect(returnTo, { headers: signedIn.headers });
+  return redirect(returnTo || (await signedInDestination(signedIn.supabase)), {
+    headers: signedIn.headers,
+  });
 }
 
 function CodeForm({

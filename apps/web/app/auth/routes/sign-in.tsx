@@ -6,10 +6,15 @@ import {
   type AuthFailure,
 } from "../errors";
 import { useState, useSyncExternalStore } from "react";
-import { signedInDestination } from "../after-sign-in.server";
+import { afterSignIn, secondStepPath } from "../after-sign-in.server";
 import { field, isTicked, parseEmail } from "../forms";
 import { throwRedirect } from "../http.server";
-import { authRequest, getSignedIn } from "../session.server";
+import {
+  authRequest,
+  getSignedIn,
+  getSignedInClosing,
+  needsSecondStep,
+} from "../session.server";
 import { safeReturnTo } from "../../server/security/redirect";
 import { GoogleButton } from "../GoogleButton";
 import { exchangeGoogle, googleButton, startGoogle } from "../google.server";
@@ -51,6 +56,19 @@ function fail(problem: Problem, init: { status: number; headers?: Headers }) {
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const url = new URL(request.url);
+  const half = await getSignedInClosing(request, context.security);
+  if (half !== null && (await needsSecondStep(half))) {
+    throwRedirect(
+      secondStepPath(
+        safeReturnTo(
+          url.searchParams.get("returnTo"),
+          half.config.appOrigin,
+          "",
+        ),
+      ),
+      half.headers,
+    );
+  }
   const signedIn = await getSignedIn(request, context.security);
   if (signedIn !== null) {
     throwRedirect(
@@ -121,9 +139,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       headers: auth.headers,
     });
   }
-  // Admin pages ask for the TOTP step-up themselves (aal2), wherever the
-  // user lands first.
-  const destination = requested || (await signedInDestination(auth.supabase));
+  const destination = await afterSignIn(auth.supabase, requested);
   return redirect(destination, { headers: auth.headers });
 }
 

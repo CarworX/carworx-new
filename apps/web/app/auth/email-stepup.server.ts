@@ -6,7 +6,7 @@ import {
   readMailEnvelopeConfig,
   type MailEnvelopeConfig,
 } from "../server/mail/outbox.server";
-import { isListedAdmin, type SignedIn } from "./session.server";
+import type { SignedIn } from "./session.server";
 import type { EmailStepupDatabase } from "./email-stepup-db.server";
 
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
@@ -80,7 +80,7 @@ async function codeDigest(
 async function identity(
   supabase: SupabaseClient,
   expectedUser: string,
-  freshPassword: boolean,
+  fresh: "password" | "oauth" | null,
   token?: string,
 ): Promise<{ user: string; session: string } | null> {
   // getClaims verifies the JWT; cookie contents or token iat are never proof.
@@ -98,7 +98,8 @@ async function identity(
   )
     return null;
   const amr = claims["amr"];
-  if (freshPassword && amr !== undefined) {
+  // A password re-entry may carry no amr; a Google proof must.
+  if (fresh !== null && (amr !== undefined || fresh === "oauth")) {
     const now = Date.now() / 1000;
     if (
       !Array.isArray(amr) ||
@@ -107,7 +108,7 @@ async function identity(
         const item = entry as Record<string, unknown>,
           timestamp = item["timestamp"];
         return (
-          item["method"] === "password" &&
+          item["method"] === fresh &&
           typeof timestamp === "number" &&
           Number.isFinite(timestamp) &&
           timestamp <= now + 30 &&
@@ -132,13 +133,17 @@ export function createEmailStepupService(
   return {
     async request(
       auth: SignedIn,
-      password: string,
+      /** Null for a Google-only account: its fresh Google sign-in is the proof. */
+      password: string | null,
     ): Promise<
       | { status: "queued"; challenge: string; expiresAt: string }
       | { status: "invalid" | "unavailable" }
     > {
       const to = canonicalEmail(auth.user.email);
-      if (to === null || password.length === 0 || password.length > 4096)
+      if (
+        to === null ||
+        (password !== null && (password.length === 0 || password.length > 4096))
+      )
         return { status: "invalid" };
       if (
         config.mail.origin !== auth.config.appOrigin ||
@@ -146,23 +151,26 @@ export function createEmailStepupService(
       )
         return { status: "unavailable" };
       try {
-        if (await isListedAdmin(auth.supabase)) return { status: "invalid" };
-        const primary = await auth.supabase.auth.signInWithPassword({
-          email: to,
-          password,
-        });
-        if (primary.error !== null || primary.data.user.id !== auth.user.id)
-          return { status: "invalid" };
-        const token = primary.data.session.access_token;
-        if (typeof token !== "string") return { status: "invalid" };
+        let token: string | undefined;
+        if (password !== null) {
+          const primary = await auth.supabase.auth.signInWithPassword({
+            email: to,
+            password,
+          });
+          if (primary.error !== null || primary.data.user.id !== auth.user.id)
+            return { status: "invalid" };
+          token = primary.data.session.access_token;
+          if (typeof token !== "string") return { status: "invalid" };
+        }
+        const method = password === null ? "oauth" : "password";
         const current = await identity(
           auth.supabase,
           auth.user.id,
-          true,
+          method,
           token,
         );
         if (current === null) return { status: "invalid" };
-        await db.recordReceipt(current.user, current.session);
+        await db.recordReceipt(current.user, current.session, method);
         const challenge = crypto.randomUUID(),
           digits = code();
         const expiresAt = new Date(Date.now() + 600000).toISOString();
@@ -202,7 +210,7 @@ export function createEmailStepupService(
       if (to === null || config.mail.origin !== auth.config.appOrigin)
         return "invalid";
       try {
-        const current = await identity(auth.supabase, auth.user.id, false);
+        const current = await identity(auth.supabase, auth.user.id, null);
         if (current === null) return "invalid";
         const normalizedChallenge = challenge.toLowerCase();
         const alert = await prepareMailEnvelope(

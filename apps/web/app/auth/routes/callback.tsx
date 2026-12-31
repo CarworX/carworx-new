@@ -4,7 +4,7 @@ import {
   GOOGLE_TERMS_COOKIE,
   recordAccountTerms,
 } from "../account-terms.server";
-import { signedInDestination } from "../after-sign-in.server";
+import { afterSignIn } from "../after-sign-in.server";
 import { authRequest } from "../session.server";
 import {
   RETURN_COOKIE,
@@ -74,6 +74,6 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   }
   if (!(await recordAccountTerms(auth, termsVersion)))
     return new Response(null, { status: 503, headers: auth.headers });
-  const destination = requested || (await signedInDestination(auth.supabase));
+  const destination = await afterSignIn(auth.supabase, requested);
   return redirect(destination, { headers: auth.headers });
 }

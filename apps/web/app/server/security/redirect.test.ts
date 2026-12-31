@@ -70,7 +70,6 @@ describe("safeReturnTo", () => {
     "http:/evil.example",
     "/account\r\nLocation: https://evil.example",
     "/sign-out",
-    "/sign-in/email-code",
     "/my-business/listing/a/b",
     "/admin-evil",
     "/provider-evil",

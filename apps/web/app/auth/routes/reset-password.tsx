@@ -7,6 +7,8 @@ import {
 } from "../errors";
 import { field, parsePassword } from "../forms";
 import { getSignedInIgnoringTerms } from "../session.server";
+import { secondStepPath } from "../after-sign-in.server";
+import { throwRedirect } from "../http.server";
 import { AuthPage, CsrfField, Notice, PasswordField } from "../ui";
 import { Button } from "../../ui/Button";
 import type { Route } from "./+types/reset-password";
@@ -41,6 +43,10 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (signedIn === null) {
     return fail("link_invalid", { status: 401 });
   }
+  // Supabase takes a new password only after the app's own code: an emailed
+  // code is not enough.
+  if (signedIn.aal === "aal1" && signedIn.nextAal === "aal2")
+    throwRedirect(secondStepPath("/sign-in/new-password"), signedIn.headers);
   const form = await request.formData();
   const password = parsePassword(form);
   if (password === null) {

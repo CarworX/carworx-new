@@ -21,6 +21,7 @@ import {
 
 /** C4: backup codes, the email code, the admin reset and the team rule. */
 const STEP = "/sign-in/security-code";
+const SEED_FIXED_PAGE = "/business/highveld-spur-auto-works-gauteng";
 
 async function enrol(browser: Browser, returnTo = "/account/security") {
   await browser.send(`${STEP}?returnTo=${encodeURIComponent(returnTo)}`);
@@ -75,7 +76,7 @@ describe("backup codes", () => {
     // Only the password so far: no new codes, on the page or the API.
     expect((await lost.send("/account/backup-codes")).status).toBe(302);
     const api = asUser(lost.session().access_token);
-    expect((await api.rpc("create_recovery_codes")).error?.code).toBe("42501");
+    expect((await api.rpc("create_recovery_codes")).error?.code).toBe("PT403");
     expect((await lost.send(STEP)).body).toContain("/sign-in/backup-code");
     expect((await lost.send("/sign-in/backup-code")).status).toBe(200);
     const use = (password: string, code: string) =>
@@ -111,6 +112,74 @@ describe("backup codes", () => {
       ),
     ).toEqual(["codes_created", "code_used"]);
     await enrol(lost);
+  });
+});
+
+describe("every sign-in for someone with an authenticator app", () => {
+  // Business pages are read with the catalogue login.
+  const password = randomBytes(24).toString("hex");
+  const url = new URL(stack.dbUrl);
+  url.username = "catalogue_server";
+  url.password = password;
+  beforeAll(() => {
+    const until = new Date(Date.now() + 10 * 60_000).toISOString();
+    sql(
+      `alter role catalogue_server password '${password}' valid until '${until}'`,
+    );
+  });
+  afterAll(() => {
+    sql("alter role catalogue_server password null");
+  });
+
+  it("asks for the code before any page or API read, then goes where they were heading", async () => {
+    const user = await createConfirmedUser("everytime");
+    const first = await signIn(user.email);
+    const { secret, factorId } = await enrol(first);
+
+    const next = new Browser({
+      ...workerEnv,
+      CATALOGUE_DB: { connectionString: url.toString() },
+    });
+    await next.send("/sign-in");
+    const signedIn = await next.send("/sign-in", {
+      form: { intent: "password", email: user.email, password: PASSWORD },
+    });
+    expect(signedIn.location).toBe(`${STEP}?returnTo=`);
+    for (const path of ["/account", "/account/saved", "/my-business"]) {
+      expect((await next.send(path)).location).toBe(
+        `${STEP}?returnTo=${encodeURIComponent(path)}`,
+      );
+    }
+    // The sign-in page sends them on to the code, not round in a circle.
+    expect((await next.send("/sign-in")).location).toBe(`${STEP}?returnTo=`);
+    expect((await next.send("/")).body).not.toContain('href="/account"');
+    const api = asUser(next.session().access_token);
+    const read = await api.from("profiles").select("id");
+    expect([read.status, read.error?.message]).toEqual([
+      403,
+      "two_step_required",
+    ]);
+
+    // Half signed in, a business page shows its reviews as to any visitor.
+    const businessPage = await next.send(SEED_FIXED_PAGE);
+    expect(businessPage.status).toBe(200);
+    expect(businessPage.body).not.toContain("load the reviews");
+    // Google sign-in records the accepted terms before the code page.
+    const terms = await api.rpc("accept_account_terms", {
+      p_version: "account-terms-v1",
+    });
+    expect(terms.error).toBeNull();
+    expect((await next.send(STEP)).status).toBe(200);
+    const done = await next.send(STEP, {
+      form: { intent: "verify", factorId, code: totp(secret), returnTo: "" },
+    });
+    expect(done.location).toBe("/");
+    expect((await next.send("/account")).status).toBe(200);
+    const after = asUser(next.session().access_token);
+    expect((await after.from("profiles").select("id")).error).toBeNull();
+    // Signing out from the half-way point works too.
+    const half = await signIn(user.email);
+    expect((await half.send("/sign-out", { form: {} })).status).toBe(302);
   });
 });
 
@@ -229,52 +298,24 @@ describe("a code by email", () => {
     );
   });
 
-  it("opens the team's business for this device, and nothing else", async () => {
-    const staff = await createConfirmedUser("mailcode");
-    const org = await createOrganisation("Mail Code Motors");
-    await setMembership(org, staff.id, "active");
-    await enrol(await signIn(staff.email));
+  /** A browser on a Worker with the emailed code set up for this address. */
+  function codeBrowser(email: string) {
     const url = new URL(stack.dbUrl);
     url.username = "auth_security_server";
     url.password = password;
-    const browser = new Browser({
+    return new Browser({
       ...workerEnv,
       CARWORX_ENV: "staging",
       APP_ORIGIN: "https://staging.example.test",
-      STAGING_APPROVED_RECIPIENTS_JSON: JSON.stringify([staff.email]),
+      STAGING_APPROVED_RECIPIENTS_JSON: JSON.stringify([email]),
       MAIL_ENABLED: "1",
       MAIL_ENCRYPTION_KEY: key.toString("base64url"),
       AUTH_SECURITY_ENABLED: "1",
       AUTH_CODE_PEPPER: randomBytes(32).toString("base64url"),
       AUTH_SECURITY_DB: { connectionString: url.toString() },
     });
-    await browser.send("/sign-in");
-    const signedIn = await browser.send("/sign-in", {
-      form: {
-        intent: "password",
-        email: staff.email,
-        password: PASSWORD,
-        returnTo: "",
-      },
-    });
-    expect(signedIn.status).toBe(302);
-    // No business asks for it yet, so it isn't offered.
-    expect((await browser.send(STEP)).body).not.toContain("Email me a code");
-    expect((await browser.send("/sign-in/email-code")).status).toBe(302);
-    sql(
-      `update public.organisations set team_mfa_policy = 'everyone' where id = '${org}'`,
-    );
-    expect((await browser.send(STEP)).body).toContain("Email me a code");
-    expect((await browser.send("/sign-in/email-code")).status).toBe(200);
-    const send = (form: Record<string, string>) =>
-      browser.send("/sign-in/email-code", { form });
-    expect(
-      problem((await send({ intent: "send", password: "wrong-one" })).body),
-    ).toBe("invalid");
-    const sent = await send({ intent: "send", password: PASSWORD });
-    expect(sent.status).toBe(200);
-    const challenge =
-      /name="challenge" value="([^"]+)"/.exec(sent.body)?.[1] ?? "";
+  }
+  const codeFor = (challenge: string) => {
     const row = sqlRows(
       `select logical_key || '|' || encrypted_payload from private.mail_outbox where logical_key = 'mfa/${challenge}'`,
     )[0];
@@ -294,6 +335,44 @@ describe("a code by email", () => {
         open.final(),
       ]).toString(),
     ) as { code: string };
+    return code;
+  };
+
+  it("opens the team's business for this device, and nothing else", async () => {
+    const staff = await createConfirmedUser("mailcode");
+    const org = await createOrganisation("Mail Code Motors");
+    await setMembership(org, staff.id, "active");
+    await enrol(await signIn(staff.email));
+    const browser = codeBrowser(staff.email);
+    await browser.send("/sign-in");
+    const signedIn = await browser.send("/sign-in", {
+      form: {
+        intent: "password",
+        email: staff.email,
+        password: PASSWORD,
+        returnTo: "",
+      },
+    });
+    expect(signedIn.status).toBe(302);
+    // In a business, so their emailed code is a way past the app (D-089).
+    expect((await browser.send("/my-business")).location).toBe(
+      `${STEP}?returnTo=%2Fmy-business`,
+    );
+    expect((await browser.send(STEP)).body).toContain("Email me a code");
+    expect((await browser.send("/sign-in/email-code")).status).toBe(200);
+    sql(
+      `update public.organisations set team_mfa_policy = 'everyone' where id = '${org}'`,
+    );
+    const send = (form: Record<string, string>) =>
+      browser.send("/sign-in/email-code", { form });
+    expect(
+      problem((await send({ intent: "send", password: "wrong-one" })).body),
+    ).toBe("invalid");
+    const sent = await send({ intent: "send", password: PASSWORD });
+    expect(sent.status).toBe(200);
+    const challenge =
+      /name="challenge" value="([^"]+)"/.exec(sent.body)?.[1] ?? "";
+    const code = codeFor(challenge);
     const verify = (digits: string) =>
       send({
         intent: "verify",
@@ -311,5 +390,40 @@ describe("a code by email", () => {
     // Team access only: security settings still want the app.
     expect(jwtClaims(browser.session().access_token)["aal"]).toBe("aal1");
     expect((await browser.send("/account/backup-codes")).status).toBe(302);
+  });
+
+  it("is there for a customer with no business too, and signs them in", async () => {
+    const customer = await createConfirmedUser("mailcust");
+    await enrol(await signIn(customer.email));
+    const browser = codeBrowser(customer.email);
+    await browser.send("/sign-in");
+    await browser.send("/sign-in", {
+      form: {
+        intent: "password",
+        email: customer.email,
+        password: PASSWORD,
+        returnTo: "/account/saved",
+      },
+    });
+    expect((await browser.send(STEP)).body).toContain("Email me a code");
+    const send = (form: Record<string, string>) =>
+      browser.send("/sign-in/email-code", { form });
+    expect((await browser.send("/sign-in/email-code")).status).toBe(200);
+    const sent = await send({ intent: "send", password: PASSWORD });
+    const challenge =
+      /name="challenge" value="([^"]+)"/.exec(sent.body)?.[1] ?? "";
+    const done = await send({
+      intent: "verify",
+      challenge,
+      code: codeFor(challenge),
+      returnTo: "/account/saved",
+    });
+    expect(done.location).toBe("/account/saved");
+    expect((await browser.send("/account/saved")).status).toBe(200);
+    // A new password still needs the app's own code.
+    const reset = await browser.send("/sign-in/new-password", {
+      form: { password: PASSWORD + "x", confirm: PASSWORD + "x" },
+    });
+    expect(reset.location).toBe(`${STEP}?returnTo=%2Fsign-in%2Fnew-password`);
   });
 });

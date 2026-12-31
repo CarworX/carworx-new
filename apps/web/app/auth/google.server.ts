@@ -3,7 +3,7 @@ import {
   GOOGLE_TERMS_COOKIE,
   recordAccountTerms,
 } from "./account-terms.server";
-import { signedInDestination } from "./after-sign-in.server";
+import { afterSignIn } from "./after-sign-in.server";
 import { redirect } from "react-router";
 import type { AuthRequest } from "./session.server";
 import {
@@ -130,6 +130,6 @@ export async function exchangeGoogle(
   if (error !== null) return null;
   if (!(await recordAccountTerms(auth, ACCOUNT_TERMS_VERSION)))
     return new Response(null, { status: 503, headers: auth.headers });
-  const destination = returnTo || (await signedInDestination(auth.supabase));
+  const destination = await afterSignIn(auth.supabase, returnTo);
   return redirect(destination, { headers: auth.headers });
 }

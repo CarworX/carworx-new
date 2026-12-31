@@ -591,3 +591,8 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 - The minute job handles Paystack's messages before it sends refunds.
 - An email that ends within 30 minutes, such as "accepted, pay now", goes out before older ones. Sign-in emails stay first. Migration `20261231139500_mail_soonest_first`.
 - Migration `20261231139000_money_surprises`. `PAYSTACK_ENABLED` stays off on any database that doesn't have it (launch checklist, G4). It isn't in the three staging files, so it needs its own.
+
+## 31 December 2026 — authenticator code at every sign-in (D-109)
+
+- Not on staging yet. Migration 20261231150000 goes on staging before or with the Worker: until then the app still asks for the code, but the API does not refuse a password-only session, and an emailed code would not count.
+- Way back if the check ever stops API requests: `alter role authenticator reset pgrst.db_pre_request; notify pgrst, 'reload config';`

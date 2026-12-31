@@ -17,3 +17,25 @@ export async function signedInDestination(
     ? "/my-business"
     : "/";
 }
+
+export function secondStepPath(returnTo: string): string {
+  return `/sign-in/security-code?returnTo=${encodeURIComponent(returnTo)}`;
+}
+
+/**
+ * Where a fresh sign-in goes: to the authenticator code first if the person has
+ * an app, else where they asked, else by who they are. `requested` is already a
+ * safe path or "".
+ */
+export async function afterSignIn(
+  supabase: SupabaseClient,
+  requested: string,
+): Promise<string> {
+  // Back to a code page after the fresh Google sign-in it asked for.
+  if (/^\/sign-in\/(?:backup-code|email-code)$/.test(requested))
+    return requested;
+  const level = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (level.data?.currentLevel !== "aal2" && level.data?.nextLevel === "aal2")
+    return secondStepPath(requested);
+  return requested || (await signedInDestination(supabase));
+}
