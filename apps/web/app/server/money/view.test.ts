@@ -43,7 +43,9 @@ describe("the period in the address", () => {
   });
   it("turns down days before the database's first", () => {
     expect(q("period=custom&from=2019-12-31&to=2020-01-31").problem).toBe(true);
-    expect(q("period=custom&from=2020-01-01&to=2020-01-31").problem).toBe(false);
+    expect(q("period=custom&from=2020-01-01&to=2020-01-31").problem).toBe(
+      false,
+    );
   });
   it("takes a custom one", () => {
     expect(q("period=custom&from=2026-02-01&to=2026-02-28")).toEqual({
