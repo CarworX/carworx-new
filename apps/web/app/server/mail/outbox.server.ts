@@ -15,6 +15,9 @@ export interface MailConfig extends MailEnvelopeConfig {
 }
 export const ENQUIRY_MAIL_EVENTS = ["sent", "new", "reply", "answer"] as const;
 export type EnquiryMailEvent = (typeof ENQUIRY_MAIL_EVENTS)[number];
+/** Plan step A4. Never the reason or anything from the ID. */
+export const FINES_MAIL_EVENTS = ["id_approved", "id_declined"] as const;
+export type FinesMailEvent = (typeof FINES_MAIL_EVENTS)[number];
 /** What an admin decided (plan step C1). */
 export const DECISION_MAIL_EVENTS = [
   "application_approved",
@@ -25,6 +28,7 @@ export const DECISION_MAIL_EVENTS = [
 ] as const;
 export type DecisionMailEvent = (typeof DECISION_MAIL_EVENTS)[number];
 export type MailMessage =
+  | { kind: "fines"; to: string; event: FinesMailEvent; expiresAt: string }
   /** Never a review's text: only the decision and the admin's reason. */
   | {
       kind: "decision";
@@ -211,7 +215,8 @@ function message(
       kind !== "security_alert" &&
       kind !== "account_deleted" &&
       kind !== "enquiry" &&
-      kind !== "decision")
+      kind !== "decision" &&
+      kind !== "fines")
   )
     return null;
   const expiresAt = m["expiresAt"];
@@ -223,13 +228,19 @@ function message(
       now +
         (kind === "invite" || kind === "account_deleted" || kind === "decision"
           ? 7 * 86400_000
-          : kind === "security_alert" || kind === "enquiry"
+          : kind === "security_alert" || kind === "enquiry" || kind === "fines"
             ? 86400_000
             : 600_000)
   )
     return null;
   if (kind === "security_alert" || kind === "account_deleted")
     return { kind, to, expiresAt: expiresAt as string };
+  if (kind === "fines") {
+    const event = FINES_MAIL_EVENTS.find((e) => e === m["event"]);
+    return event === undefined
+      ? null
+      : { kind, to, event, expiresAt: expiresAt as string };
+  }
   if (kind === "enquiry") {
     const event = ENQUIRY_MAIL_EVENTS.find((e) => e === m["event"]);
     const { enquiryId, business } = m;
@@ -410,7 +421,31 @@ function decisionWords(
       };
   }
 }
+const FINES_WORDS: Record<
+  FinesMailEvent,
+  { subject: string; line: string; path: string }
+> = {
+  id_approved: {
+    subject: "Your ID is confirmed",
+    line: "Your ID check is done and your ID is confirmed. You can now see your traffic fines on CarworX:",
+    path: "/fines/mine",
+  },
+  id_declined: {
+    subject: "We couldn't confirm your ID",
+    line: "Your ID check is done, but we couldn't confirm your ID. Nothing is wrong with your account. See why, and what you can do next:",
+    path: "/fines/confirm-id",
+  },
+};
 function rendered(config: MailConfig, m: MailMessage) {
+  if (m.kind === "fines") {
+    const { subject, line, path } = FINES_WORDS[m.event];
+    return {
+      from: config.from,
+      to: [m.to],
+      subject,
+      text: `${line}\n\n${config.origin}${path}\n\nWe never ask for your ID, a photo or a password by email. If you didn't start this check, tell us at ${config.origin}/support.`,
+    };
+  }
   if (m.kind === "enquiry") {
     const { subject, line, path } = enquiryWords(m.event, m.business);
     return {

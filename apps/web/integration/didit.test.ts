@@ -19,6 +19,7 @@ function event(
   signingKey = secret,
   age = 0,
   personalNumber: string | null = "9001010009081",
+  warnings: { risk: string; log_type: string }[] = [],
 ) {
   const timestamp = Math.floor(Date.now() / 1000) - age;
   const body = JSON.stringify({
@@ -30,6 +31,7 @@ function event(
             ? {}
             : { personal_number: personalNumber }),
           status: "Approved",
+          warnings,
         },
       ],
     },
@@ -121,6 +123,27 @@ describe("Didit identity webhook", () => {
         `select attempt from private.identity_checks where provider_session_id = '${next}'`,
       ),
     ).toEqual(["1"]);
+  });
+
+  it.each([
+    ["LOW_FACE_MATCH_SIMILARITY", "face_mismatch"],
+    ["IMAGE_TOO_BLURRY", "document_unreadable"],
+    ["SOMETHING_NEW", "verification_declined"],
+  ])("keeps why it was declined (%s)", async (risk, reason) => {
+    const user = await createConfirmedUser("didit-reason");
+    const session = randomUUID();
+    sql(
+      `select private.identity_start('${user.id}', '${session}', 1::smallint)`,
+    );
+    const sent = event(session, "Declined", secret, 0, null, [
+      { log_type: "error", risk },
+    ]);
+    expect((await sendRaw(sent, env)).status).toBe(200);
+    expect(
+      sqlRows(
+        `select decline_reason from private.identity_checks where provider_session_id = '${session}'`,
+      ),
+    ).toEqual([reason]);
   });
 
   it("does not reset attempts when an unfinished session expires", async () => {
