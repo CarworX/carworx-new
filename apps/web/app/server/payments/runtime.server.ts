@@ -188,8 +188,9 @@ export async function runPaymentJobs(env: unknown): Promise<void> {
   const ready = paymentRuntime(env);
   if (ready === null) return;
   for (const [name, job] of [
-    ["payments", reconcilePayments],
+    // Messages first: a dispute has to be known before a refund goes out.
     ["messages", drainPaymentEvents],
+    ["payments", reconcilePayments],
     ["holds", () => ready.db.expireHolds()],
     ["settlements", reconcileSettlements],
   ] as const)
@@ -210,11 +211,9 @@ export async function reconcilePayments(env: unknown): Promise<void> {
         attempt.reference,
         Number(attempt.amount_minor),
       );
-      // Expected on a payment we hold as paid: refunded in full or charged back.
-      if (
-        found === "mismatch" ||
-        (found === "reversed" && attempt.state !== "paid")
-      )
+      if (found === "reversed" && attempt.state === "paid")
+        await ready.db.noteReversal(attempt.id); // Only a case if we can't explain it.
+      else if (found === "mismatch" || found === "reversed")
         await ready.db.flag(attempt.id, "verification_mismatch");
     } catch {
       await ready.db.flag(attempt.id, "provider_unavailable");

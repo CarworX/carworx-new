@@ -13,6 +13,7 @@ const db = vi.hoisted(() => ({
   defer: vi.fn(),
   recovery: vi.fn(),
   flag: vi.fn(),
+  noteReversal: vi.fn(),
   claimRefunds: vi.fn(),
   refundRecovery: vi.fn(),
 }));
@@ -134,9 +135,9 @@ describe("A24/A25/A26 durable payment orchestration", () => {
     expect(db.defer).toHaveBeenCalledWith(event.event_key);
   });
   it.each([
-    { state: "paid", status: "reversed", amount: 12500, flags: 0 },
-    { state: "ready", status: "reversed", amount: 12500, flags: 1 },
-    { state: "paid", status: "reversed", amount: 100, flags: 1 },
+    { state: "paid", status: "reversed", amount: 12500, flags: 0, notes: 1 },
+    { state: "ready", status: "reversed", amount: 12500, flags: 1, notes: 0 },
+    { state: "paid", status: "reversed", amount: 100, flags: 1, notes: 0 },
   ])("asks an admin only about a surprise: %j", async (c) => {
     db.recovery.mockResolvedValue([
       { id: "attempt", reference, amount_minor: "12500", state: c.state },
@@ -161,6 +162,7 @@ describe("A24/A25/A26 durable payment orchestration", () => {
     );
     await reconcilePayments(env);
     expect(db.flag).toHaveBeenCalledTimes(c.flags);
+    expect(db.noteReversal).toHaveBeenCalledTimes(c.notes);
     expect(db.applyCharge).not.toHaveBeenCalled();
   });
   it("retries a persisted event after provider outage and after effect failure", async () => {

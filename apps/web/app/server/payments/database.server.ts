@@ -99,6 +99,11 @@ export function moneyDatabase(connectionString: string) {
         kind,
       ]);
     },
+    noteReversal(attempt: string) {
+      return scalar<unknown>("select private.note_reversal($1) as value", [
+        attempt,
+      ]);
+    },
     claimRefunds() {
       return connection(
         async (c) =>
