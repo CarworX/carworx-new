@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 grant execute on all functions in schema extensions to authenticated;
-select plan(49);
+select plan(50);
 
 insert into auth.users(id, email, email_confirmed_at, encrypted_password) values
   ('d7400000-0000-4000-8000-000000000001','olga74@example.test',now(),'x'),
@@ -22,7 +22,7 @@ insert into auth.sessions(id, user_id, created_at, updated_at) values
 create function pg_temp.give_app(p uuid) returns void language sql as $$
   insert into auth.mfa_factors(id, user_id, friendly_name, factor_type, status, created_at, updated_at, secret)
     values (gen_random_uuid(), p, 'App', 'totp', 'verified', now(), now(), 'synthetic') $$;
-select pg_temp.give_app('d7400000-0000-4000-8000-000000000002'), pg_temp.give_app('d7400000-0000-4000-8000-000000000005');
+do $$ begin perform pg_temp.give_app('d7400000-0000-4000-8000-000000000002'), pg_temp.give_app('d7400000-0000-4000-8000-000000000005'); end $$;
 insert into public.organisations(id,name) values ('d7420000-0000-4000-8000-00000000000a','Org 74 (synthetic)');
 insert into public.memberships(id,organisation_id,user_id,role,status) values
   ('d7430000-0000-4000-8000-000000000001','d7420000-0000-4000-8000-00000000000a','d7400000-0000-4000-8000-000000000001','owner','active'),
@@ -58,6 +58,8 @@ select pg_temp.act('d7400000-0000-4000-8000-000000000002','d7410000-0000-4000-80
 select throws_ok('select public.create_recovery_codes()','42501',null,'a password alone makes no codes');
 select pg_temp.act('d7400000-0000-4000-8000-000000000003','d7410000-0000-4000-8000-000000000003','aal2');
 select throws_ok('select public.create_recovery_codes()','42501',null,'nor does an account with no app');
+select pg_temp.act('d7400000-0000-4000-8000-000000000002','d7410000-0000-4000-8000-000000000009','aal2');
+select throws_ok('select public.create_recovery_codes()','42501',null,'nor a token whose session has ended');
 select pg_temp.act('d7400000-0000-4000-8000-000000000002','d7410000-0000-4000-8000-000000000002','aal2');
 insert into codes select n, c from unnest(public.create_recovery_codes()) with ordinality t(c, n);
 select is((select count(distinct code)::int from codes where code ~ '^([A-Z0-9]{4}-){3}[A-Z0-9]{4}$'), 8, 'eight different codes');
@@ -79,7 +81,7 @@ select pg_temp.act('d7400000-0000-4000-8000-000000000002','d7410000-0000-4000-80
 select throws_ok($$select public.redeem_recovery_code((select code from codes where n=1))$$,'P0001','sign_in_again','an old sign-in is not enough');
 select pg_temp.act('d7400000-0000-4000-8000-000000000002','d7410000-0000-4000-8000-000000000002','aal1','otp');
 select throws_ok($$select public.redeem_recovery_code((select code from codes where n=1))$$,'P0001','sign_in_again','nor an email link');
-select set_config('request.jwt.claims','{"sub":"d7400000-0000-4000-8000-000000000002","session_id":"d7410000-0000-4000-8000-000000000002","aal":"aal1"}',true);
+do $$ begin perform set_config('request.jwt.claims','{"sub":"d7400000-0000-4000-8000-000000000002","session_id":"d7410000-0000-4000-8000-000000000002","aal":"aal1"}',true); end $$;
 select throws_ok($$select public.redeem_recovery_code((select code from codes where n=1))$$,'P0001','sign_in_again','nor a token that says nothing');
 select pg_temp.act('d7400000-0000-4000-8000-000000000002','d7410000-0000-4000-8000-000000000003','aal1');
 select throws_ok($$select public.redeem_recovery_code((select code from codes where n=1))$$,'42501',null,'nor somebody else''s session');

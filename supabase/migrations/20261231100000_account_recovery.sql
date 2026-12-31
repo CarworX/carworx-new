@@ -56,6 +56,10 @@ begin
     raise exception 'not_allowed' using errcode = '42501';
   end if;
   perform private.lock_account_security(v_uid);
+  -- A reset signs a person out, but their token lasts until it expires.
+  if not exists (select from auth.sessions s where s.id::text = auth.jwt()->>'session_id' and s.user_id = v_uid) then
+    raise exception 'not_allowed' using errcode = '42501';
+  end if;
   if not exists (select from auth.mfa_factors f where f.user_id = v_uid and f.status = 'verified') then
     raise exception 'not_allowed' using errcode = '42501';
   end if;
