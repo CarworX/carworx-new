@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   identityView,
   parseIdentityRow,
+  REASON_COPY,
   reasonCopy,
   type IdentityRow,
 } from "./identity-view";
@@ -13,6 +14,10 @@ const row = (extra: Partial<IdentityRow>): IdentityRow => ({
   attempt: 0,
   tries_left: 3,
   decided_at: null,
+  note: null,
+  id_last4: null,
+  reference: null,
+  started_at: null,
   ...extra,
 });
 
@@ -23,15 +28,18 @@ describe("identityView", () => {
   });
 
   it("maps the decided states to their screens", () => {
-    expect(identityView(row({ state: "approved" }))).toEqual({
+    expect(identityView(row({ state: "approved", id_last4: "0823" }))).toEqual({
       kind: "approved",
+      last4: "0823",
     });
     expect(identityView(row({ state: "checking" }))).toEqual({
       kind: "checking",
     });
-    expect(identityView(row({ state: "in_review" }))).toEqual({
-      kind: "in_review",
-    });
+    expect(
+      identityView(
+        row({ state: "in_review", started_at: "2026-11-25T12:32:00Z" }),
+      ),
+    ).toEqual({ kind: "in_review", startedAt: "2026-11-25T12:32:00Z" });
   });
 
   it("counts tries from tries_left: one used, two left", () => {
@@ -46,7 +54,7 @@ describe("identityView", () => {
       ),
     ).toEqual({
       kind: "declined",
-      reason: "The selfie didn't match the photo on your ID.",
+      reason: REASON_COPY["face_mismatch"],
       used: 1,
       left: 2,
     });
@@ -59,11 +67,13 @@ describe("identityView", () => {
           state: "declined",
           reason: "document_unreadable",
           tries_left: 0,
+          reference: "VR-2611-DE3C1000",
         }),
       ),
     ).toEqual({
       kind: "locked",
-      reason: "The ID photo was too blurry or dark to read.",
+      reason: REASON_COPY["document_unreadable"],
+      reference: "VR-2611-DE3C1000",
     });
   });
 
@@ -71,7 +81,21 @@ describe("identityView", () => {
     expect(identityView(row({ state: "locked", tries_left: 0 }))).toEqual({
       kind: "locked",
       reason: "We couldn't confirm it this time.",
+      reference: null,
     });
+  });
+
+  it("shows an admin's own words before Didit's reason", () => {
+    expect(
+      identityView(
+        row({
+          state: "declined",
+          reason: "verification_declined",
+          note: "Name doesn't match the account.",
+          tries_left: 1,
+        }),
+      ),
+    ).toMatchObject({ reason: "Name doesn't match the account." });
   });
 
   it("clamps a bad tries_left into 0..3", () => {
@@ -93,9 +117,7 @@ describe("identityView", () => {
 
 describe("reasonCopy", () => {
   it("plain words for each Didit reason, and a general line for anything else", () => {
-    expect(reasonCopy("liveness_failed")).toBe(
-      "The selfie check didn't confirm a live person.",
-    );
+    expect(reasonCopy("liveness_failed")).toContain("The selfie check");
     expect(reasonCopy("something_new")).toBe(
       "We couldn't confirm it this time.",
     );

@@ -7,6 +7,7 @@ import {
   queueEnquiryMails,
   type EnquiryMailDatabase,
 } from "./enquiries.server";
+import { queueFinesMails, type FinesMailDatabase } from "./fines.server";
 import {
   createMailService,
   readMailConfig,
@@ -21,7 +22,8 @@ interface MailRuntimeEnv {
 }
 type MailRuntimeDatabase = MailDatabase &
   EnquiryMailDatabase &
-  DecisionMailDatabase;
+  DecisionMailDatabase &
+  FinesMailDatabase;
 export interface MailRuntimeDependencies {
   database?: (connectionString: string) => MailRuntimeDatabase;
   fetcher?: typeof fetch;
@@ -80,6 +82,7 @@ export async function drainScheduledMail(
     await queueDecisionMails(config, db, dependencies.now).catch(
       () => undefined,
     );
+    await queueFinesMails(config, db, dependencies.now).catch(() => undefined);
     await createMailService(
       config,
       db,

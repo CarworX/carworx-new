@@ -1,6 +1,7 @@
 import { Client } from "pg";
 
 import { isHostedDiditSession } from "./hosted-url";
+import { declineReason } from "./risks";
 
 type IdentityEnv = {
   CARWORX_ENV?: string;
@@ -182,13 +183,6 @@ export async function verifyDiditWebhook(request: Request, secret: string) {
   }
 }
 
-const reasons = {
-  DOCUMENT_EXPIRED: "document_expired",
-  FACE_MISMATCH: "face_mismatch",
-  LIVENESS_FAILED: "liveness_failed",
-  DOCUMENT_UNREADABLE: "document_unreadable",
-} as const;
-
 function nationalIdLast4(value: unknown): string | null {
   if (typeof value !== "string" || !/^\d{13}$/.test(value)) return null;
   let checksum = 0;
@@ -236,7 +230,11 @@ export async function applyDiditWebhook(
   const idChecks = items(decision["id_verifications"]);
   const last4 =
     idChecks
-      .filter((check) => check["status"] === "Approved")
+      // In review too: the admin who decides sees which ID it is.
+      .filter(
+        (check) =>
+          check["status"] === "Approved" || check["status"] === "In Review",
+      )
       .map((check) => nationalIdLast4(check["personal_number"]))
       .find((suffix) => suffix !== null) ?? null;
   const warnings = [
@@ -244,18 +242,7 @@ export async function applyDiditWebhook(
     ...items(decision["face_matches"]),
     ...items(decision["liveness_checks"]),
   ].flatMap((item) => items(item["warnings"]));
-  const risk = warnings
-    .map((item) => item["risk"])
-    .find(
-      (value): value is keyof typeof reasons =>
-        typeof value === "string" && Object.hasOwn(reasons, value),
-    );
-  const reason =
-    state === "declined"
-      ? risk === undefined
-        ? "verification_declined"
-        : reasons[risk]
-      : null;
+  const reason = state === "declined" ? declineReason(warnings) : null;
   if (!config.FORMS_DB?.connectionString) return 503;
   const db = identityClient(config.FORMS_DB.connectionString);
   try {
