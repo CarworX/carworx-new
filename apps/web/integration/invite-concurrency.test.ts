@@ -86,7 +86,15 @@ function rows(statement: string): string[] {
 }
 
 function as(user: string, aal: "aal1" | "aal2", call: string): string {
-  return `set local role authenticated; set local request.jwt.claims = '{"sub":"${user}","role":"authenticated","aal":"${aal}"}'; ${call};`;
+  // The claim functions are closed to signed-in people (D-106), so those calls
+  // keep the database owner's role. They still read the person from the claims.
+  const role =
+    /public\.(?:dispute_claim|admin_(?:decide_claim|resolve_dispute))\(/.test(
+      call,
+    )
+      ? ""
+      : "set local role authenticated; ";
+  return `${role}set local request.jwt.claims = '{"sub":"${user}","role":"authenticated","aal":"${aal}"}'; ${call};`;
 }
 
 /** Owner O holds an unused manager invite; claimant C has a pending claim. */
