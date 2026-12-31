@@ -15,7 +15,27 @@ export interface MailConfig extends MailEnvelopeConfig {
 }
 export const ENQUIRY_MAIL_EVENTS = ["sent", "new", "reply", "answer"] as const;
 export type EnquiryMailEvent = (typeof ENQUIRY_MAIL_EVENTS)[number];
+/** What an admin decided (plan step C1). */
+export const DECISION_MAIL_EVENTS = [
+  "application_approved",
+  "application_returned",
+  "review_hidden",
+  "review_kept",
+  "review_restored",
+] as const;
+export type DecisionMailEvent = (typeof DECISION_MAIL_EVENTS)[number];
 export type MailMessage =
+  /** Never a review's text: only the decision and the admin's reason. */
+  | {
+      kind: "decision";
+      to: string;
+      event: DecisionMailEvent;
+      side: "author" | "business";
+      listingId: string;
+      business: string;
+      reason: string | null;
+      expiresAt: string;
+    }
   /** D-103: news about an enquiry. Never what was written in it. */
   | {
       kind: "enquiry";
@@ -162,6 +182,16 @@ async function cipherKey(value: string) {
     "decrypt",
   ]);
 }
+/** A business name is somebody's own text: one plain line, no links. */
+function businessName(value: unknown): string {
+  const name =
+    typeof value === "string" ? clean(value.replace(/\p{Cf}/gu, ""), 80) : "";
+  const dots = name.normalize("NFKC").replaceAll("\u3002", ".");
+  return name === "" ||
+    /:\/\/|www\.|[\p{L}\p{N}]\.[\p{L}]{2,}|\d+(\.\d+){3}/iu.test(dots)
+    ? "the business"
+    : name;
+}
 function message(
   value: unknown,
   now: number,
@@ -180,7 +210,8 @@ function message(
       kind !== "auth_recovery" &&
       kind !== "security_alert" &&
       kind !== "account_deleted" &&
-      kind !== "enquiry")
+      kind !== "enquiry" &&
+      kind !== "decision")
   )
     return null;
   const expiresAt = m["expiresAt"];
@@ -190,7 +221,7 @@ function message(
     expiry <= now ||
     expiry >
       now +
-        (kind === "invite" || kind === "account_deleted"
+        (kind === "invite" || kind === "account_deleted" || kind === "decision"
           ? 7 * 86400_000
           : kind === "security_alert" || kind === "enquiry"
             ? 86400_000
@@ -202,12 +233,6 @@ function message(
   if (kind === "enquiry") {
     const event = ENQUIRY_MAIL_EVENTS.find((e) => e === m["event"]);
     const { enquiryId, business } = m;
-    // A business name is somebody's own text: one plain line, no links.
-    const name =
-      typeof business === "string"
-        ? clean(business.replace(/\p{Cf}/gu, ""), 80)
-        : "";
-    const dots = name.normalize("NFKC").replaceAll("\u3002", ".");
     return event !== undefined &&
       typeof enquiryId === "string" &&
       UUID.test(enquiryId)
@@ -216,14 +241,32 @@ function message(
           to,
           event,
           enquiryId,
-          business:
-            name === "" ||
-            /:\/\/|www\.|[\p{L}\p{N}]\.[\p{L}]{2,}|\d+(\.\d+){3}/iu.test(dots)
-              ? "the business"
-              : name,
+          business: businessName(business),
           expiresAt: expiresAt as string,
         }
       : null;
+  }
+  if (kind === "decision") {
+    const event = DECISION_MAIL_EVENTS.find((e) => e === m["event"]);
+    const { side, listingId, reason } = m;
+    if (
+      event === undefined ||
+      (side !== "author" && side !== "business") ||
+      typeof listingId !== "string" ||
+      !UUID.test(listingId) ||
+      (reason !== null && typeof reason !== "string")
+    )
+      return null;
+    return {
+      kind,
+      to,
+      event,
+      side,
+      listingId,
+      business: businessName(m["business"]),
+      reason: reason === null ? null : clean(reason, 500) || null,
+      expiresAt: expiresAt as string,
+    };
   }
   if (
     kind === "invite" &&
@@ -325,6 +368,48 @@ function enquiryWords(
       };
   }
 }
+function decisionWords(
+  event: DecisionMailEvent,
+  side: "author" | "business",
+  business: string,
+  listingId: string,
+): { subject: string; line: string; path: string } {
+  const review = side === "author" ? "Your review" : "A review";
+  const path =
+    side === "author" ? `/business/${listingId}` : "/my-business/reviews";
+  switch (event) {
+    case "application_approved":
+      return {
+        subject: `${business} is live on CarworX`,
+        line: `We've approved ${business}. Customers can now find it on CarworX. See your listing and finish setting up here:`,
+        path: "/my-business",
+      };
+    case "application_returned":
+      return {
+        subject: `${business} needs a change before it can go live`,
+        line: `We've checked ${business} and need you to change something first. Fix it and send it for review again here:`,
+        path: "/my-business",
+      };
+    case "review_hidden":
+      return {
+        subject: `${review} of ${business} was hidden`,
+        line: `${review} of ${business} was reported and we've hidden it. It no longer shows on CarworX or counts in the rating. See the reviews here:`,
+        path,
+      };
+    case "review_kept":
+      return {
+        subject: `${review} of ${business} stays up`,
+        line: `${review} of ${business} was reported. We checked it and it stays up. See the reviews here:`,
+        path,
+      };
+    case "review_restored":
+      return {
+        subject: `${review} of ${business} is back up`,
+        line: `${review} of ${business} was hidden. We looked again and it now shows on CarworX and counts in the rating. See the reviews here:`,
+        path,
+      };
+  }
+}
 function rendered(config: MailConfig, m: MailMessage) {
   if (m.kind === "enquiry") {
     const { subject, line, path } = enquiryWords(m.event, m.business);
@@ -333,6 +418,21 @@ function rendered(config: MailConfig, m: MailMessage) {
       to: [m.to],
       subject: subject.charAt(0).toUpperCase() + subject.slice(1),
       text: `${line.charAt(0).toUpperCase()}${line.slice(1)}\n\n${config.origin}${path}${m.enquiryId}\n\nReply on CarworX, not to this email. Nobody reads this address.`,
+    };
+  }
+  if (m.kind === "decision") {
+    const { subject, line, path } = decisionWords(
+      m.event,
+      m.side,
+      m.business,
+      m.listingId,
+    );
+    const why = m.reason === null ? "" : `Our reason: ${m.reason}\n\n`;
+    return {
+      from: config.from,
+      to: [m.to],
+      subject: subject.charAt(0).toUpperCase() + subject.slice(1),
+      text: `${line}\n\n${config.origin}${path}\n\n${why}Think we got it wrong? Tell us at ${config.origin}/support. Nobody reads replies to this email.`,
     };
   }
   if (m.kind === "account_deleted") {

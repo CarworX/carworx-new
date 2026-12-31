@@ -1,5 +1,9 @@
 import { readServerConfig, type ServerConfig } from "../security/config";
 import {
+  queueDecisionMails,
+  type DecisionMailDatabase,
+} from "./decisions.server";
+import {
   queueEnquiryMails,
   type EnquiryMailDatabase,
 } from "./enquiries.server";
@@ -15,7 +19,9 @@ interface MailRuntimeEnv {
   MAIL_DB?: { connectionString?: unknown };
   RESEND_WEBHOOK_SECRET?: unknown;
 }
-type MailRuntimeDatabase = MailDatabase & EnquiryMailDatabase;
+type MailRuntimeDatabase = MailDatabase &
+  EnquiryMailDatabase &
+  DecisionMailDatabase;
 export interface MailRuntimeDependencies {
   database?: (connectionString: string) => MailRuntimeDatabase;
   fetcher?: typeof fetch;
@@ -69,6 +75,9 @@ export async function drainScheduledMail(
     if (config === null) return;
     // Before the enquiry migration, or if this fails, other mail still goes.
     await queueEnquiryMails(config, db, dependencies.now).catch(
+      () => undefined,
+    );
+    await queueDecisionMails(config, db, dependencies.now).catch(
       () => undefined,
     );
     await createMailService(

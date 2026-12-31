@@ -242,6 +242,151 @@ export async function adminReviewQueue(
   return { ok: true, value: rows(result.data) as AdminReviewRow[] };
 }
 
+export const DECIDED_REVIEWS = ["hidden", "kept"] as const;
+export type DecidedReviews = (typeof DECIDED_REVIEWS)[number];
+/** A review an admin already decided on. */
+export type DecidedReviewRow = Pick<
+  AdminReviewRow,
+  "id" | "listing_public_id" | "author_display" | "rating" | "body"
+>;
+const DECIDED_COLUMNS = "id,listing_public_id,author_display,rating,body";
+
+function decidedQuery(
+  supabase: SupabaseClient,
+  which: DecidedReviews,
+  head: boolean,
+) {
+  const options = { count: "exact" as const, head };
+  if (which === "hidden")
+    return supabase
+      .from("reviews")
+      .select(DECIDED_COLUMNS, options)
+      .eq("status", "hidden");
+  // Kept: reported before, nothing waiting now, still up.
+  return supabase
+    .from("reviews")
+    .select(
+      `${DECIDED_COLUMNS},done:review_reports!inner(resolved_at),waiting:review_reports(review_id)`,
+      options,
+    )
+    .eq("status", "visible")
+    .not("done.resolved_at", "is", null)
+    .is("waiting.resolved_at", null)
+    .is("waiting", null);
+}
+
+/** Hidden or kept reviews, newest first. RLS lets only admins at aal2 see them. */
+export async function adminDecidedReviews(
+  supabase: SupabaseClient,
+  which: DecidedReviews,
+  from: number,
+  to: number,
+): Promise<ReviewOutcome<DecidedReviewRow[]>> {
+  const result: RpcResult = await decidedQuery(supabase, which, false)
+    .order("created_at", { ascending: false })
+    .order("id")
+    .range(from, to);
+  if (result.error) return reviewOutcomeOf(result.error);
+  return {
+    ok: true,
+    value: (rows(result.data) as DecidedReviewRow[]).map((r) => ({
+      id: r.id,
+      listing_public_id: r.listing_public_id,
+      author_display: r.author_display,
+      rating: r.rating,
+      body: r.body,
+    })),
+  };
+}
+
+export async function adminDecidedCount(
+  supabase: SupabaseClient,
+  which: DecidedReviews,
+): Promise<number | null> {
+  const { count, error } = await decidedQuery(supabase, which, true);
+  return error === null ? count : null;
+}
+
+export interface AdminReviewDetail extends DecidedReviewRow {
+  status: "visible" | "hidden";
+  business: string | null;
+  reports: { reason: string; created_at: string; resolved_at: string | null }[];
+  decisions: { decision: string; reason: string; at: string }[];
+}
+
+/** One review with its reports and past decisions, for the decision page. */
+export async function adminReviewDetail(
+  supabase: SupabaseClient,
+  id: string,
+): Promise<ReviewOutcome<AdminReviewDetail | null>> {
+  const [review, audit]: RpcResult[] = await Promise.all([
+    supabase
+      .from("reviews")
+      .select(
+        `${DECIDED_COLUMNS},status,review_reports(reason,created_at,resolved_at)`,
+      )
+      .eq("id", id)
+      .maybeSingle(),
+    supabase
+      .from("audit_log")
+      .select("occurred_at,details")
+      .eq("target_table", "reviews")
+      .eq("target_id", id)
+      .order("occurred_at", { ascending: false })
+      .limit(20),
+  ]);
+  if (review?.error) return reviewOutcomeOf(review.error);
+  if (audit?.error) return reviewOutcomeOf(audit.error);
+  if (!review?.data) return { ok: true, value: null };
+  const { review_reports, ...row } = review.data as Omit<
+    AdminReviewDetail,
+    "business" | "reports" | "decisions"
+  > & { review_reports: AdminReviewDetail["reports"] };
+  const names = await listingNames(supabase, [row.listing_public_id]);
+  return {
+    ok: true,
+    value: {
+      ...row,
+      business: names.get(row.listing_public_id) ?? null,
+      reports: review_reports,
+      decisions: (
+        rows(audit?.data) as {
+          occurred_at: string;
+          details: Record<string, unknown> | null;
+        }[]
+      ).flatMap(({ occurred_at, details }) =>
+        typeof details?.["decision"] === "string" &&
+        typeof details["reason"] === "string"
+          ? [
+              {
+                decision: details["decision"],
+                reason: details["reason"],
+                at: occurred_at,
+              },
+            ]
+          : [],
+      ),
+    },
+  };
+}
+
+/** Business names for a list of reviews; one that can't be read is left out. */
+export async function listingNames(
+  supabase: SupabaseClient,
+  listings: readonly string[],
+): Promise<Map<string, string>> {
+  if (listings.length === 0) return new Map();
+  const result: RpcResult = await supabase
+    .from("listings")
+    .select("public_id,display_name")
+    .in("public_id", [...new Set(listings)]);
+  return new Map(
+    (rows(result.data) as { public_id: string; display_name: string }[]).map(
+      (l) => [l.public_id, l.display_name],
+    ),
+  );
+}
+
 /** Hide, restore or dismiss a reported review, with the reason both sides are told. */
 export async function adminModerateReview(
   supabase: SupabaseClient,

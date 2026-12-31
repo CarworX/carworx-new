@@ -24,6 +24,8 @@ const ADMIN_PATHS = [
   "/admin/listings",
   "/admin/listings?status=live",
   "/admin/audit",
+  "/admin/reviews",
+  "/admin/reviews?status=hidden",
   "/admin/listings/ca7c1000-0000-4000-8000-000000000001",
 ];
 
@@ -294,5 +296,62 @@ describe("audit view", () => {
       expect(all.body + decisions.body).not.toContain(reason);
     expect((await admin.send("/admin/audit?table=secrets")).status).toBe(404);
     expect((await admin.send("/admin/audit?before=1;drop")).status).toBe(404);
+  });
+});
+
+describe("reported reviews (plan steps C1 and C5)", () => {
+  it("moves a review from Reported to Kept, Hidden and back, and notes the emails", async () => {
+    const author = await createConfirmedUser("c5-author");
+    const reporter = await createConfirmedUser("c5-reporter");
+    const listing = "ca7c1000-0000-4000-8000-000000000001";
+    const [id = ""] = sqlRows(
+      `insert into public.reviews(listing_public_id, organisation_id, author_id, author_display, rating, body)
+         select public_id, organisation_id, '${author.id}', 'Synthetic C.', 2, 'Synthetic review for the tabs'
+         from public.listings where public_id = '${listing}' returning id`,
+    );
+    const report = () =>
+      sqlRows(
+        `insert into public.review_reports(review_id, reporter_id, reason)
+           values ('${id}', '${reporter.id}', 'Synthetic report reason')
+         on conflict (review_id, reporter_id) do update set resolved_at = null`,
+      );
+    const shownIn = async () => {
+      const tabs = ["reported", "hidden", "kept"];
+      const pages = await Promise.all(
+        tabs.map((t) => admin.send(`/admin/reviews?status=${t}`)),
+      );
+      expect(pages.map((p) => p.status)).toEqual([200, 200, 200]);
+      return tabs.filter((_, i) => pages[i]?.body.includes(id));
+    };
+    const decide = async (intent: string, reason: string) => {
+      const reply = await admin.send(`/admin/reviews/${id}`, {
+        form: { intent, reason },
+      });
+      expect(reply.status).toBe(302);
+    };
+    const waiting = () =>
+      sqlRows(
+        `select event from private.decision_mail where review_id = '${id}' and recipient_user_id = '${author.id}' order by wanted_at desc limit 1`,
+      );
+
+    report();
+    expect(await shownIn()).toEqual(["reported"]);
+    const page = await admin.send(`/admin/reviews/${id}`);
+    expect(page.body).toContain("Synthetic report reason");
+    await decide("dismiss", "A real visit, fairly told.");
+    expect(await shownIn()).toEqual(["kept"]);
+    expect(waiting()).toEqual(["review_kept"]);
+
+    report();
+    expect(await shownIn()).toEqual(["reported"]);
+    await decide("hide", "It names a private person.");
+    expect(await shownIn()).toEqual(["hidden"]);
+    expect(waiting()).toEqual(["review_hidden"]);
+    await decide("restore", "The name was a business name.");
+    expect(await shownIn()).toEqual(["kept"]);
+    expect(waiting()).toEqual(["review_restored"]);
+    const after = await admin.send(`/admin/reviews/${id}`);
+    expect(after.body).toContain("It names a private person.");
+    sqlRows(`delete from public.reviews where id = '${id}'`);
   });
 });
