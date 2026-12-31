@@ -6,3 +6,8 @@ export const VERIFY = "/fines/confirm-id";
 export function fineHref(id: string): string {
   return `/fines/mine/${encodeURIComponent(id)}`;
 }
+
+/** One payment: its progress, and its receipt once the issuer confirms. */
+export function paymentHref(id: string): string {
+  return `${FINES_HOME}?payment=${encodeURIComponent(id)}`;
+}

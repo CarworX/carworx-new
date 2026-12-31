@@ -4,6 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const FULL = "GP-2026-118452"; // R450, no discount
 const DISCOUNTED = "GP-2026-131204"; // R600, R300 until the end of 2027
 const query = vi.hoisted(() => vi.fn());
+/** What the person's own payment records say. */
+const records = vi.hoisted((): { data: unknown; error: unknown } => ({
+  data: [],
+  error: null,
+}));
 
 vi.mock("pg", () => ({
   Client: class {
@@ -20,6 +25,11 @@ vi.mock("../auth/session.server", () => ({
       supabase: {
         rpc: () =>
           Promise.resolve({ data: [{ state: "approved" }], error: null }),
+        from: () => ({
+          select: () => ({
+            eq: () => ({ in: () => Promise.resolve({ ...records }) }),
+          }),
+        }),
       },
     }),
 }));
@@ -69,6 +79,8 @@ const refused = {
 
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date("2026-12-31T10:00:00+02:00") });
+  records.data = [];
+  records.error = null;
   query.mockReset().mockResolvedValue({ rows: [{ id: "payment" }] });
 });
 afterEach(() => {
@@ -111,5 +123,38 @@ describe("fines checkout amount", () => {
   it("counts a fine sent twice once", async () => {
     await payList([FULL, FULL], { [FULL]: "45000" });
     expect(charged()).toEqual([45000]);
+  });
+
+  it.each(["paid", "pending_issuer"])(
+    "refuses a second payment for a fine that is %s",
+    async (status) => {
+      records.data = [{ id: "first", notice_ids: [FULL], status }];
+      const already = {
+        data: { problem: expect.stringContaining("already paid") as string },
+        init: { status: 409 },
+      };
+      expect(await payOne(FULL, "45000")).toMatchObject(already);
+      expect(
+        await payList([FULL, DISCOUNTED], {
+          [FULL]: "45000",
+          [DISCOUNTED]: "30000",
+        }),
+      ).toMatchObject(already);
+      expect(query).not.toHaveBeenCalled();
+      // Another fine can still be paid.
+      await payOne(DISCOUNTED, "30000");
+      expect(charged()).toEqual([30000]);
+    },
+  );
+
+  it("charges nothing when the payment records can't be read, or the database refuses", async () => {
+    records.error = { message: "down" };
+    expect(await payList([FULL], { [FULL]: "45000" })).toMatchObject(refused);
+    expect(query).not.toHaveBeenCalled();
+    records.error = null;
+    query.mockRejectedValue(new Error("fines_checkout_exists"));
+    expect(await payOne(FULL, "45000")).toMatchObject({
+      data: { problem: expect.stringContaining("already paid") as string },
+    });
   });
 });

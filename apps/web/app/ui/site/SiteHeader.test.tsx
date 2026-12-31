@@ -27,6 +27,19 @@ describe("the shared site header (C1)", () => {
     expect(SIGNED_OUT).toContain("For businesses");
   });
 
+  it("hides every fines link where My fines is off", () => {
+    for (const viewer of [null, { firstName: "Thandi", initials: "TM" }]) {
+      const html = renderToStaticMarkup(
+        <SiteDataContext value={{ viewer, csrf: "t", finesOpen: false }}>
+          <SiteHeader />
+          <SiteFooter />
+        </SiteDataContext>,
+      );
+      expect(html).not.toMatch(/fines/i);
+    }
+    expect(signedIn("Thandi")).toContain('href="/fines/mine"');
+  });
+
   it("offers Sign in and Sign up when signed out", () => {
     expect(SIGNED_OUT).toContain('href="/sign-in"');
     expect(SIGNED_OUT).toContain('href="/sign-up"');

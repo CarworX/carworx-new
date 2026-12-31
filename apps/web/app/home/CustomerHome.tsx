@@ -9,6 +9,7 @@ import { SiteFooter } from "../ui/site/SiteFooter";
 import { AnnouncementBar } from "../ui/site/AnnouncementBar";
 import { SiteHeader } from "../ui/site/SiteHeader";
 import { SERVICES } from "../ui/services";
+import { useFinesOpen } from "../ui/site/useSiteViewer";
 import {
   clearRecent,
   parseRecent,
@@ -57,6 +58,7 @@ export function CustomerHome({
 
   const nearby = listings.slice(0, 6);
   const mobile = listings.filter((l) => l.mode !== "fixed").slice(0, 6);
+  const finesOpen = useFinesOpen();
   const objectFor = (key: string) =>
     SERVICES.find((s) => s.key === key)?.object ?? "";
 
@@ -97,7 +99,7 @@ export function CustomerHome({
         </section>
 
         <nav className="cx-svcrow" aria-label="Services">
-          {ROW.map((s) => (
+          {ROW.filter((s) => finesOpen || s.key !== "fines").map((s) => (
             <Link key={s.key} to={s.to}>
               <span className="k">
                 <img src={objectFor(s.key)} alt="" />
@@ -129,7 +131,7 @@ export function CustomerHome({
           </section>
         ) : null}
 
-        <FinesCard />
+        {finesOpen ? <FinesCard /> : null}
 
         {mobile.length > 0 ? (
           <section aria-labelledby="row-mobile">

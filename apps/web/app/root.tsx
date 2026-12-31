@@ -12,6 +12,7 @@ import {
 import type { Route } from "./+types/root";
 import { canonicalPath } from "./addresses";
 import { SiteDataContext } from "./ui/site/useSiteViewer";
+import { sandboxEnabled } from "./server/fines/sandbox.server";
 import { readViewer } from "./ui/site/viewer.server";
 import geist from "./styles/fonts/Geist-latin.woff2?url";
 import stylesheet from "./styles/app.css?url";
@@ -43,6 +44,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   return {
     viewer,
     csrf: context.security.csrfToken,
+    finesOpen: sandboxEnabled(context.cloudflare.env),
     origin: context.security.config?.appOrigin ?? null,
   };
 }

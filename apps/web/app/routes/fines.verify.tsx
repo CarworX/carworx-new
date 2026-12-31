@@ -19,7 +19,7 @@ import sentIll from "../../../../planning/design/brand/exports/studio/illustrati
 import errorIll from "../../../../planning/design/brand/exports/studio/illustrations/carworx-ill-error.svg?url";
 import pausedIll from "../../../../planning/design/brand/exports/studio/illustrations/carworx-ill-paused.svg?url";
 import reviewIll from "../../../../planning/design/brand/exports/studio/illustrations/carworx-ill-review.svg?url";
-import { throwRedirect } from "../auth/http.server";
+import { throwRedirect, throwStatus } from "../auth/http.server";
 import { requireSignedIn, type SignedIn } from "../auth/session.server";
 import { CsrfField } from "../auth/ui";
 import {
@@ -29,6 +29,7 @@ import {
   type IdentityView,
 } from "../fines/identity-view";
 import { DiditFrame } from "../fines/DiditFrame";
+import { sandboxEnabled } from "../server/fines/sandbox.server";
 import { createIdentitySession } from "../server/identity/didit.server";
 import {
   clearIdentityCookie,
@@ -70,6 +71,7 @@ function firstNameOf(auth: SignedIn): string | null {
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {
+  if (!sandboxEnabled(context.cloudflare.env)) throwStatus(404);
   const auth = await requireSignedIn(request, context.security);
   auth.headers.set("Cache-Control", "private, no-store");
   const open = readIdentityCookie(request, auth.user.id);
@@ -104,6 +106,7 @@ export function headers({ loaderHeaders, actionHeaders }: Route.HeadersArgs) {
 
 export async function action({ request, context }: Route.ActionArgs) {
   const env = context.cloudflare.env;
+  if (!sandboxEnabled(env)) throwStatus(404);
   const auth = await requireSignedIn(request, context.security);
   auth.headers.set("Cache-Control", "private, no-store");
   const form = await request.formData();

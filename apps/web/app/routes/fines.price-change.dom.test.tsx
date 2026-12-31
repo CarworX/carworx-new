@@ -11,6 +11,7 @@ import {
 import { expect, it } from "vitest";
 
 import { PRICE_CHANGED_TEXT } from "../fines/fine-view";
+import { testFine } from "../fines/test-fine";
 import * as detail from "./fines.$id";
 import * as list from "./fines.mine";
 
@@ -18,17 +19,13 @@ import * as list from "./fines.mine";
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
-const row = (payCents: number) => ({
-  id: "GP-1",
-  issuer: "Highveld Metro Traffic",
-  offence: "Red light notice",
-  issued: "2026-12-10",
-  amountCents: 60000,
-  payCents,
-  discounted: payCents < 60000,
-  payable: true,
-  reasonNotPayable: null,
-});
+const row = (payCents: number) =>
+  testFine({
+    id: "GP-1",
+    cents: 60000,
+    discountedCents: payCents,
+    ...(payCents < 60000 ? { discountUntil: "2999-12-31" } : {}),
+  });
 const pages = [
   {
     name: "/fines/mine",
@@ -42,6 +39,7 @@ const pages = [
         kind: "list",
         payable: [row(cents)],
         notPayable: [],
+        settled: [],
         totalCents: cents,
         checkedAt: "2026-12-31T08:00:00Z",
         onlyNotPayable: false,
