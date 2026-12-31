@@ -90,6 +90,31 @@ export async function pgClient(
   });
 }
 
+/** Home addresses of jobs that ended 90 days ago. A count only. */
+export async function purgeBookingAddresses(
+  binding: { connectionString?: unknown } | undefined,
+  makeClient: (connectionString: string) => Promise<RetentionClient>,
+): Promise<{ erased: number }> {
+  const connectionString = binding?.connectionString;
+  if (typeof connectionString !== "string" || connectionString === "")
+    throw new RetentionError("binding_missing");
+  let rows: unknown[];
+  const client = await makeClient(connectionString);
+  try {
+    await client.connect();
+    rows = (await client.query("select public.purge_booking_addresses() as n"))
+      .rows;
+  } catch {
+    throw new RetentionError("query_failed");
+  } finally {
+    await client.end().catch(() => undefined);
+  }
+  const n = (rows[0] as { n?: unknown } | undefined)?.n;
+  if (typeof n !== "number" || !Number.isInteger(n) || n < 0)
+    throw new RetentionError("bad_result");
+  return { erased: n };
+}
+
 // ---------------------------------------------------------------------------
 // Cover photo files (finish-build PR 3, D-098). Replaced, removed and orphaned
 // covers are queued in the database; this step claims a batch of their R2
