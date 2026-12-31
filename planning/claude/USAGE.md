@@ -39,4 +39,5 @@ One row per closed sub-session, so the owner can see what the model rules (D-101
 | 2026-12-31 | Review PR 238 (seven looks) | Opus medium | – | – | – | – |
 | 2026-12-31 | Test checkout (plan step B5) | Opus low | – | – | – | – |
 | 2026-12-31 | Review PR 241 (two looks) | Opus medium | – | – | – | – |
+| 2026-12-31 | Booking emails, receipts and invoices (plan steps B6 and B7) | Opus low | – | – | – | – |
 | 2026-12-31 | Review PR 242 | Opus medium | – | – | – | – |

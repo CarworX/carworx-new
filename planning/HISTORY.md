@@ -549,6 +549,24 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 - A read-only exporter for a hosted project is built and ran on a local stack. It still needs a read-only hosted login, a Storage key decision, encryption and a full staging restore before it counts as a backup.
 - D3 checks on a local copy passed; open items are listed in section H of the G-PROD checklist, each with an owner.
 
+## 2026-12-31 — Claude, booking emails (plan step B6)
+
+- One email per real change to a booking or quote: requested, accepted, declined, unanswered, held time over, confirmed, paid late, moved, cancelled, finished, refunded, and for quotes asked, sent, approved, refused and withdrawn. Whoever made the change is not emailed.
+- **Never emailed:** reading an address, holding a time, assigning staff, disputes. An email carries the business's name, the time and one link; never the customer's name, address, note or a price.
+- The older branch copied events with a cursor and allowed the money login to read addresses. This follows the enquiry, decision and fines emails instead: a trigger notes who should hear, and only the mail login reads the address.
+- **A workshop that changes its address** emails every customer with a coming booking there, with a link to change or cancel. The email doesn't contain the address.
+- News that a later change has overtaken is dropped. The email about a held time ends with the held time and goes first. At most 30 booking emails a day.
+- Migration `20261231120000_booking_mail`; apply it before the Worker. 50 database assertions. Emails still go only to approved staging addresses.
+- **Before launch:** the daily limits of all email kinds together are above the 100 a day of the free plan, so real traffic needs a paid sending plan (owner's decision).
+
+## 2026-12-31 — Claude, receipts, invoices and reviews (plan step B7)
+
+- **Receipt:** a paid booking offers a PDF receipt at `/account/receipts/CX-….pdf`. Only the payer can open it; the business, staff, an admin or a stranger gets the same "not found" as for an unknown number. It says it is not a tax invoice (OQ-E2).
+- **Review:** a finished booking now earns a review, as an enquiry does, and the booking page links to it. The other review rules are unchanged.
+- **Invoices:** CarworX's monthly invoice to a business, at `/my-business/invoices`. Switched off until commission starts (D-054): no settings row, no page, no link. The switch is for an admin with two-step sign-in and leaves an audit row. An issued invoice never changes and is deleted after five years.
+- Migration `20261231130000_receipts_reviews`; apply it before the Worker, whose daily run now also deletes old invoices. 51 database assertions; the receipt and review are tested through the built Worker.
+- **PDFs** (also the fines receipt) print "Ł" and "ś" as "L" and "s", no longer as "?". Names in other scripts still show "?".
+
 ## 31 December 2026 — authenticator code at every sign-in (D-109)
 
 - Not on staging yet. Migration 20261231150000 goes on staging before or with the Worker: until then the app still asks for the code, but the API does not refuse a password-only session, and an emailed code would not count.

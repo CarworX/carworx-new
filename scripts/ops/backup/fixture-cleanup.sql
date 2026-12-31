@@ -4,6 +4,10 @@
 -- with app triggers paused, so no audit rows are written.
 delete from public.saved_listings where user_id = '5eed0000-0000-4000-8000-000000000003';
 delete from public.listing_edits where listing_public_id = 'ca7c1000-0000-4000-8000-000000000001';
+-- Booking emails and invoices (B6, B7).
+delete from private.provider_invoices where id = 'b7000000-0000-4000-8000-000000000001';
+delete from private.billing_settings;
+delete from private.booking_mail where booking_id = 'b0c00000-0000-4000-8000-000000000003' or quote_id = 'b0c00000-0000-4000-8000-000000000004';
 -- Payments (B2), children first.
 delete from private.payment_reconcile_cursor where job='settlements';
 delete from private.payment_settlement_lines where settlement_id='9900000004';

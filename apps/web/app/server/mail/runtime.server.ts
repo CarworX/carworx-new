@@ -1,4 +1,5 @@
 import { readServerConfig, type ServerConfig } from "../security/config";
+import { queueBookingMails, type BookingMailDatabase } from "./bookings.server";
 import {
   queueDecisionMails,
   type DecisionMailDatabase,
@@ -28,6 +29,7 @@ type MailRuntimeDatabase = MailDatabase &
   EnquiryMailDatabase &
   DecisionMailDatabase &
   FinesMailDatabase &
+  BookingMailDatabase &
   SecurityNoticeDatabase;
 export interface MailRuntimeDependencies {
   database?: (connectionString: string) => MailRuntimeDatabase;
@@ -81,6 +83,10 @@ export async function drainScheduledMail(
     const config = readMailConfig(env, ready.security);
     if (config === null) return;
     await queueSecurityNotices(config, db, dependencies.now).catch(
+      () => undefined,
+    );
+    // A held time runs out in minutes, so its email goes ahead of other news.
+    await queueBookingMails(config, db, dependencies.now).catch(
       () => undefined,
     );
     // Before the enquiry migration, or if this fails, other mail still goes.

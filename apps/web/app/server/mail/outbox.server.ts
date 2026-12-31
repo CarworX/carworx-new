@@ -1,4 +1,5 @@
 import type { ServerConfig } from "../security/config";
+import { when } from "../bookings/shared";
 import { clean } from "../mail-templates/format";
 import { canonicalEmail } from "../security/recipient-policy";
 
@@ -22,6 +23,28 @@ export const FINES_MAIL_EVENTS = [
   "fine_paid",
 ] as const;
 export type FinesMailEvent = (typeof FINES_MAIL_EVENTS)[number];
+/** Plan step B6. Never a name, an address, a note or a price. */
+export const BOOKING_MAIL_EVENTS = [
+  "requested",
+  "accepted",
+  "declined",
+  "lapsed",
+  "hold_expired",
+  "confirmed",
+  "paid_late",
+  "moved",
+  "place_moved",
+  "cancelled",
+  "completed",
+  "refunded",
+  "quote_requested",
+  "quote_sent",
+  "quote_approved",
+  "quote_declined",
+  "quote_withdrawn",
+] as const;
+export type BookingMailEvent = (typeof BOOKING_MAIL_EVENTS)[number];
+export type BookingMailSide = "customer" | "business";
 /** What an admin decided (plan step C1). */
 export const DECISION_MAIL_EVENTS = [
   "application_approved",
@@ -42,6 +65,18 @@ export const SECURITY_NOTICE_EVENTS = [
 export type SecurityNoticeEvent = (typeof SECURITY_NOTICE_EVENTS)[number];
 export type MailMessage =
   | { kind: "fines"; to: string; event: FinesMailEvent; expiresAt: string }
+  /** The booking's time is there so the reader knows which one it is. */
+  | {
+      kind: "booking";
+      to: string;
+      event: BookingMailEvent;
+      side: BookingMailSide;
+      /** The booking, or the quote for news about a quote. */
+      subjectId: string;
+      business: string;
+      startsAt: string | null;
+      expiresAt: string;
+    }
   /** Never a review's text: only the decision and the admin's reason. */
   | {
       kind: "decision";
@@ -235,7 +270,8 @@ function message(
       kind !== "account_deleted" &&
       kind !== "enquiry" &&
       kind !== "decision" &&
-      kind !== "fines")
+      kind !== "fines" &&
+      kind !== "booking")
   )
     return null;
   const expiresAt = m["expiresAt"];
@@ -247,7 +283,10 @@ function message(
       now +
         (kind === "invite" || kind === "account_deleted" || kind === "decision"
           ? 7 * 86400_000
-          : kind === "security_alert" || kind === "enquiry" || kind === "fines"
+          : kind === "security_alert" ||
+              kind === "enquiry" ||
+              kind === "fines" ||
+              kind === "booking"
             ? 86400_000
             : 600_000)
   )
@@ -265,6 +304,29 @@ function message(
     return event === undefined
       ? null
       : { kind, to, event, expiresAt: expiresAt as string };
+  }
+  if (kind === "booking") {
+    const event = BOOKING_MAIL_EVENTS.find((e) => e === m["event"]);
+    const { side, subjectId, startsAt } = m;
+    if (
+      event === undefined ||
+      (side !== "customer" && side !== "business") ||
+      typeof subjectId !== "string" ||
+      !UUID.test(subjectId) ||
+      (startsAt !== null &&
+        (typeof startsAt !== "string" || Number.isNaN(Date.parse(startsAt))))
+    )
+      return null;
+    return {
+      kind,
+      to,
+      event,
+      side,
+      subjectId,
+      business: businessName(m["business"]),
+      startsAt,
+      expiresAt: expiresAt as string,
+    };
   }
   if (kind === "enquiry") {
     const event = ENQUIRY_MAIL_EVENTS.find((e) => e === m["event"]);
@@ -458,6 +520,124 @@ function decisionWords(
       };
   }
 }
+/** Subject, then what happened and what to do, in words the page also uses. */
+function bookingWords(
+  event: BookingMailEvent,
+  side: BookingMailSide,
+  business: string,
+  at: string,
+): { subject: string; line: string } {
+  const mine = side === "customer";
+  switch (event) {
+    case "requested":
+      return {
+        subject: `New booking request for ${business}`,
+        line: `A customer asked ${business} for a booking${at}. Accept or decline it here:`,
+      };
+    case "accepted":
+      return {
+        subject: `${business} accepted: pay soon to keep your time`,
+        line: `${business} accepted your booking${at}. Your time is held for a few minutes only. See how long is left and pay here:`,
+      };
+    case "declined":
+      return {
+        subject: `${business} can't take your booking`,
+        line: `${business} can't take your booking${at}. You haven't paid anything. See your booking and find another time here:`,
+      };
+    case "lapsed":
+      return {
+        subject: `${business} didn't answer in time`,
+        line: `${business} didn't answer your booking request${at} in time, so it has ended. You haven't paid anything. See your booking here:`,
+      };
+    case "hold_expired":
+      return {
+        subject: `Your held time at ${business} ran out`,
+        line: `We didn't see a payment for your booking${at} in time, so the time is no longer held. See what you can do here:`,
+      };
+    case "confirmed":
+      return mine
+        ? {
+            subject: `Your booking with ${business} is confirmed`,
+            line: `Your booking with ${business}${at} is paid and confirmed. See it, move it or cancel it here:`,
+          }
+        : {
+            subject: `Booking confirmed for ${business}`,
+            line: `A customer paid and their booking${at} is confirmed. See the job here:`,
+          };
+    case "paid_late":
+      return {
+        subject: "Your payment arrived after your held time ran out",
+        line: `Your payment to ${business} arrived after your held time ran out. Pick a new time or get your money back here:`,
+      };
+    case "moved":
+      return mine
+        ? {
+            subject: `Your booking with ${business} has moved`,
+            line: `${business} moved your booking. It is now${at}. If that doesn't suit you, change or cancel it here:`,
+          }
+        : {
+            subject: `A booking at ${business} has moved`,
+            line: `A customer moved their booking. It is now${at}. See it here:`,
+          };
+    case "place_moved":
+      return {
+        subject: `${business} has a new address`,
+        line: `${business} changed the address of its workshop. Your booking${at} is there. See the new address on its page before you go. If it doesn't suit you, change or cancel your booking here:`,
+      };
+    case "cancelled":
+      return mine
+        ? {
+            subject: `Your booking with ${business} is cancelled`,
+            line: `Your booking with ${business}${at} is cancelled. If you paid, see what happens with your money here:`,
+          }
+        : {
+            subject: `A booking at ${business} is cancelled`,
+            line: `The booking${at} is cancelled and the time is open again. See it here:`,
+          };
+    case "completed":
+      return {
+        subject: `${business} finished your job`,
+        line: `${business} marked your job as done. See your booking, or tell us if that isn't right, here:`,
+      };
+    case "refunded":
+      return {
+        subject: "Your refund is on its way",
+        line: `We've sent a refund for your booking with ${business}. Your bank can take a few working days to show it. See your booking here:`,
+      };
+    case "quote_requested":
+      return {
+        subject: `New quote request for ${business}`,
+        line: `A customer asked ${business} for a price. Read the request and send a quote here:`,
+      };
+    case "quote_sent":
+      return {
+        subject: `${business} sent you a quote`,
+        line: `${business} sent you a quote. Nothing is booked or paid until you approve it. Read it here:`,
+      };
+    case "quote_approved":
+      return {
+        subject: `A customer approved a quote from ${business}`,
+        line: `A customer approved a quote from ${business} and picked a time${at}. It is confirmed once they pay. See it here:`,
+      };
+    case "quote_declined":
+      return {
+        subject: `A customer said no to a quote from ${business}`,
+        line: `A customer declined a quote from ${business}. See it here:`,
+      };
+    case "quote_withdrawn":
+      return {
+        subject: `${business} withdrew a quote`,
+        line: `${business} withdrew your quote or can't give you one. You haven't paid anything for it. See it here:`,
+      };
+  }
+}
+/** News about a quote links to the quote; an approved one is a booking. */
+const QUOTE_NEWS = new Set<BookingMailEvent>([
+  "quote_requested",
+  "quote_sent",
+  "quote_declined",
+  "quote_withdrawn",
+]);
 const FINES_WORDS: Record<
   FinesMailEvent,
   { subject: string; line: string; path: string; foot?: string }
@@ -507,6 +687,21 @@ function rendered(config: MailConfig, m: MailMessage) {
       to: [m.to],
       subject,
       text: `${line}\n\n${config.origin}${path}\n\n${foot} ${config.origin}/support.`,
+    };
+  }
+  if (m.kind === "booking") {
+    const { subject, line } = bookingWords(
+      m.event,
+      m.side,
+      m.business,
+      m.startsAt === null ? "" : ` on ${when(m.startsAt)}`,
+    );
+    const path = `${m.side === "customer" ? "/account" : "/my-business"}/${QUOTE_NEWS.has(m.event) ? "quotes" : "bookings"}/${m.subjectId}`;
+    return {
+      from: config.from,
+      to: [m.to],
+      subject: subject.charAt(0).toUpperCase() + subject.slice(1),
+      text: `${line.charAt(0).toUpperCase()}${line.slice(1)}\n\n${config.origin}${path}\n\nPay only through CarworX. We never ask for card details by email. Nobody reads replies to this address.`,
     };
   }
   if (m.kind === "enquiry") {

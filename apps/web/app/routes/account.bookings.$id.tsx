@@ -98,6 +98,21 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
       label: b.refund_done ? "Refunded" : "Refund on its way",
       value: randText(b.refund_minor),
     });
+  // Paid: a receipt. Finished: a review, if they may write one.
+  const after = [
+    "confirmed",
+    "paid_after_expiry",
+    "cancelled",
+    "completed",
+  ].includes(b.state)
+    ? (
+        await rpc<{ receipt: string | null; review: string | null } | null>(
+          signedIn.supabase,
+          "booking_afterwards",
+          { p_booking: id },
+        )
+      ).data
+    : null;
   const done = query.get("done") ?? "";
   return data(
     {
@@ -112,6 +127,8 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
       quote: b.quote_id,
       facts,
       note: b.customer_note,
+      receipt: after?.receipt ?? null,
+      review: after?.review ?? null,
       answerBy: when(b.accept_by),
       payBy: b.hold_expires_at === null ? null : clock(b.hold_expires_at),
       payable: b.state === "awaiting_payment" && b.hold_expires_at !== null,
@@ -293,6 +310,37 @@ export default function MyBookingPage({
                 >
                   Pay {b.price}
                 </ButtonLink>
+              </div>
+            ) : null}
+            {b.state === "completed" ? (
+              <p className="cx-sub">
+                {b.business} marked this job as done. Not right?{" "}
+                <a className="cx-tlink" href="/support">
+                  Tell us
+                </a>
+                .
+              </p>
+            ) : null}
+            {b.receipt !== null || b.review !== null ? (
+              <div className="cx-actions">
+                {b.review === null ? null : (
+                  <ButtonLink
+                    href={`/business/${b.review}/review`}
+                    variant="primary"
+                    size="sm"
+                  >
+                    Write a review
+                  </ButtonLink>
+                )}
+                {b.receipt === null ? null : (
+                  <ButtonLink
+                    href={`/account/receipts/${b.receipt}.pdf`}
+                    variant="outline"
+                    size="sm"
+                  >
+                    Download receipt
+                  </ButtonLink>
+                )}
               </div>
             ) : null}
             {b.state === "payment_expired" ? (
