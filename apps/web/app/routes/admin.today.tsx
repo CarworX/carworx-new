@@ -28,7 +28,7 @@ interface Decision {
 export async function loader({ request, context }: Route.LoaderArgs) {
   const admin = await requireAdmin(request, context.security);
   const db = admin.supabase;
-  const [applications, support, businesses, decisions, reviews] =
+  const [applications, support, businesses, decisions, reviews, changes] =
     await Promise.all([
       db
         .from("listings")
@@ -63,9 +63,13 @@ export async function loader({ request, context }: Route.LoaderArgs) {
         },
         { merge: false }
       >(),
+      db
+        .from("listing_edits")
+        .select("listing_public_id", { count: "exact", head: true })
+        .eq("status", "waiting"),
     ]);
   if (
-    [applications, support, businesses, decisions, reviews].some(
+    [applications, support, businesses, decisions, reviews, changes].some(
       (result) => result.error !== null,
     )
   ) {
@@ -75,6 +79,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     {
       counts: {
         applications: applications.count ?? 0,
+        changes: changes.count ?? 0,
         support: support.count ?? 0,
         businesses: businesses.count ?? 0,
         pending_identity_reviews: reviews.data?.pending_identity_reviews ?? 0,
@@ -94,6 +99,11 @@ export default function AdminToday({ loaderData }: Route.ComponentProps) {
       title: "Applications waiting",
       value: counts.applications,
       href: "/admin/listings?status=submitted",
+    },
+    {
+      title: "New words waiting",
+      value: counts.changes,
+      href: "/admin/listings?status=changes",
     },
     {
       title: "Open support cases",

@@ -67,6 +67,7 @@ export function SiteHeader() {
     csrf,
     links: [
       { href: "/account/enquiries", label: "My enquiries" },
+      { href: "/account/saved", label: "Saved businesses" },
       ...(finesOpen ? [{ href: "/fines/mine", label: "My fines" }] : []),
       { href: "/account", label: "Account" },
       { href: "/my-business", label: "My business" },

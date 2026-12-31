@@ -10,6 +10,7 @@ import {
   type ListingSummary,
 } from "../ui/public/ListingResult";
 import { SERVICES } from "../ui/services";
+import { SaveButton } from "./saved";
 
 const TINTS = ["", "t2", "t3", "t4"] as const;
 
@@ -19,12 +20,6 @@ export function tintFor(id: string): string {
   for (const c of id) hash = (hash * 31 + c.charCodeAt(0)) >>> 0;
   return TINTS[hash % TINTS.length] ?? "";
 }
-
-/**
- * The save heart needs a saved-listings table, which does not exist yet. It
- * stays off until that API is live (listing card brief, step 5).
- */
-export const SAVED_LISTINGS_ENABLED: boolean = false;
 
 /** Two letters for a business without a photo: "Marula Motorworks" → "MM". */
 export function initialsOf(name: string): string {
@@ -322,15 +317,7 @@ export function ListingCard({
           </span>
         </span>
       </div>
-      {SAVED_LISTINGS_ENABLED ? (
-        <button
-          type="button"
-          className="cx-save"
-          aria-label={`Save ${listing.display_name}`}
-        >
-          ♡
-        </button>
-      ) : null}
+      <SaveButton id={listing.public_id} name={listing.display_name} />
     </article>
   );
 }

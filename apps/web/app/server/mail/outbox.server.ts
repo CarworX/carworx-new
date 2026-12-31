@@ -22,6 +22,8 @@ export type FinesMailEvent = (typeof FINES_MAIL_EVENTS)[number];
 export const DECISION_MAIL_EVENTS = [
   "application_approved",
   "application_returned",
+  "text_approved",
+  "text_returned",
   "review_hidden",
   "review_kept",
   "review_restored",
@@ -400,6 +402,18 @@ function decisionWords(
         subject: `${business} needs a change before it can go live`,
         line: `We've checked ${business} and need you to change something first. Fix it and send it for review again here:`,
         path: "/my-business",
+      };
+    case "text_approved":
+      return {
+        subject: `Your new wording for ${business} is up`,
+        line: `We've approved your new name or description. Customers now see it on CarworX. See your listing here:`,
+        path: `/business/${listingId}`,
+      };
+    case "text_returned":
+      return {
+        subject: `Your new wording for ${business} needs a change`,
+        line: `We couldn't use your new name or description as it is. Your listing still shows the old words. Change it and send it again here:`,
+        path: `/my-business/listing/${listingId}`,
       };
     case "review_hidden":
       return {

@@ -484,3 +484,10 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 - **Also added:** at most 10 unanswered booking requests and 10 unanswered quote requests per person, and no booking more than about two months ahead. Slots offered after a late payment fit the job's real length.
 - No screens yet, so nothing changes for people using staging.
 - **After review:** the team's two-step sign-in rule now covers every bookings table and function; moving a booking has the same 62-day limit as making one; a mobile-only service can't be booked as a workshop visit; an account being closed can't start a booking or quote.
+
+## 2026-12-31 — Claude, saved businesses and changing a live listing (plan steps C3 and C2)
+
+- **Saved businesses:** a heart on every business card and page, and a list at `/account/saved`. At most 200 each. Only the customer can read their list, not the business and not an admin; it is part of their data download and goes with their account.
+- **Changing a live listing:** an owner or manager edits the name, description, place and prices at `/my-business/listing/<name>`. A new name or description waits for an admin and **the old words stay up until then**; place, reach and prices change at once. Why: words are what we moderate, and a wrong address or price shouldn't stay wrong while it waits.
+- The business gets the decision by email, through the mail job from step C1. An admin can't approve words that changed after they opened the page.
+- Two migrations, one new table each; `decision_mail_due` and the data download are extended.

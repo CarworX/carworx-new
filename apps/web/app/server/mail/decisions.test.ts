@@ -93,7 +93,15 @@ describe("decision emails (plan step C1)", () => {
       expect(mail.to).toEqual(["synthetic@example.test"]);
       expect(mail.subject).toContain("Form test Wash A");
       expect(mail.text).toContain(
-        `${config.origin}/my-business${event.startsWith("review") ? "/reviews" : ""}\n`,
+        `${config.origin}${
+          event.startsWith("review")
+            ? "/my-business/reviews"
+            : event === "text_approved"
+              ? `/business/${LISTING}`
+              : event === "text_returned"
+                ? `/my-business/listing/${LISTING}`
+                : "/my-business"
+        }\n`,
       );
       expect(mail.text).toContain(
         "Our reason: It shares a private phone number.",

@@ -40,6 +40,13 @@ interface Listing {
   branch_public_id: string | null;
 }
 
+/** Words a live business wants instead of the ones it has (plan step C2). */
+interface WaitingText {
+  display_name: string;
+  description: string;
+  submitted_at: string;
+}
+
 /**
  * /admin/listings/:publicId: review, suspend or reinstate a listing and
  * remove an organisation's members. Never reads service_areas, so a mobile
@@ -122,6 +129,13 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     .eq("listing_public_id", l.public_id)
     .maybeSingle<{ object_key: string }>();
   if (cover.error !== null) throwStatus(503, admin.headers);
+  const change = await db
+    .from("listing_edits")
+    .select("display_name, description, submitted_at")
+    .eq("listing_public_id", l.public_id)
+    .eq("status", "waiting")
+    .maybeSingle<WaitingText>();
+  if (change.error !== null) throwStatus(503, admin.headers);
   return data(
     {
       csrf: context.security.csrfToken,
@@ -131,6 +145,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
         organisation: org.data.name,
         address: branch.data?.public_address ?? null,
       },
+      change: change.data,
       decisions: decisions.data,
       cover: cover.data === null ? null : `/media/${cover.data.object_key}`,
       members: members.data.map((m) => ({
@@ -164,6 +179,19 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     ({ error } = await admin.supabase.rpc("admin_decide_application", {
       p_listing: params.publicId,
       ...decision,
+    }));
+  } else if (intent === "approve-text" || intent === "return-text") {
+    const approve = intent === "approve-text";
+    const reason = approve ? null : parseReason(form, "reason", 5, 500);
+    const submittedAt = field(form, "submittedAt");
+    if ((!approve && reason === null) || Number.isNaN(Date.parse(submittedAt)))
+      return fail("invalid_input");
+    // The time says which words were read: the database refuses newer ones.
+    ({ error } = await admin.supabase.rpc("admin_decide_listing_text", {
+      p_listing: params.publicId,
+      p_submitted_at: submittedAt,
+      p_approve: approve,
+      p_reason: reason,
     }));
   } else if (intent === "suspend" || intent === "reinstate") {
     const reason = parseReason(form, "reason", 5, 500);
@@ -211,7 +239,15 @@ export default function AdminListing({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { listing: l, decisions, members, cover, csrf, done } = loaderData;
+  const {
+    listing: l,
+    change,
+    decisions,
+    members,
+    cover,
+    csrf,
+    done,
+  } = loaderData;
   return (
     <AdminShell title={l.display_name} listingStatus={l.status}>
       <div data-listing-status={l.status}>
@@ -267,6 +303,84 @@ export default function AdminListing({
 
       {l.status === "submitted" ? (
         <ApplicationReview csrf={csrf} business={l} />
+      ) : null}
+
+      {change ? (
+        <section
+          className="cx-admin-panel mt-8 grid max-w-[65ch] gap-4"
+          aria-labelledby="new-words"
+          data-admin-change
+        >
+          <h2 id="new-words" className="type-title">
+            New words waiting
+          </h2>
+          <p className="type-caption">
+            Sent {sast(change.submitted_at)}. Customers see the old words until
+            you approve.
+          </p>
+          {(
+            [
+              ["Name", l.display_name, change.display_name],
+              ["Description", l.description, change.description],
+            ] as const
+          ).map(([label, before, after]) => (
+            <div key={label}>
+              <h3 className="type-label">{label}</h3>
+              {before === after ? (
+                <p className="type-body">No change</p>
+              ) : (
+                <dl className="type-body grid gap-2">
+                  <div>
+                    <dt className="type-caption">Now</dt>
+                    <dd className="whitespace-pre-line">{before}</dd>
+                  </div>
+                  <div>
+                    <dt className="type-caption">New</dt>
+                    <dd className="whitespace-pre-line">
+                      <strong>{after}</strong>
+                    </dd>
+                  </div>
+                </dl>
+              )}
+            </div>
+          ))}
+          <Form method="post">
+            <CsrfField token={csrf} />
+            <input
+              type="hidden"
+              name="submittedAt"
+              value={change.submitted_at}
+            />
+            <Button
+              type="submit"
+              name="intent"
+              value="approve-text"
+              variant="primary"
+            >
+              Approve the new words
+            </Button>
+          </Form>
+          <Form method="post" className="grid gap-3">
+            <CsrfField token={csrf} />
+            <input
+              type="hidden"
+              name="submittedAt"
+              value={change.submitted_at}
+            />
+            <TextField
+              label="What needs to change (the business sees this)"
+              name="reason"
+              required
+              minLength={5}
+              maxLength={500}
+            />
+            <div>
+              <Button type="submit" name="intent" value="return-text">
+                Send back
+              </Button>
+            </div>
+          </Form>
+        </section>
       ) : null}
 
       {l.status === "live" || l.status === "suspended" ? (
