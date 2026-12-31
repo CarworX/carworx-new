@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import type { BookingMailDatabase } from "./bookings.server";
 import type { DecisionMailDatabase } from "./decisions.server";
 import type { EnquiryMailDatabase } from "./enquiries.server";
 import type { FinesMailDatabase } from "./fines.server";
@@ -17,7 +18,13 @@ function fixture() {
     EnquiryMailDatabase &
     DecisionMailDatabase &
     FinesMailDatabase &
+    BookingMailDatabase &
     SecurityNoticeDatabase = {
+    bookingMailDue: () => {
+      seen.push("bookings");
+      return Promise.resolve([]);
+    },
+    queueBookingMail: () => Promise.resolve(true),
     securityNoticesDue: () => {
       seen.push("security");
       return Promise.resolve([]);
@@ -98,15 +105,17 @@ describe("mail Worker integration", () => {
     expect(f.seen).toEqual([
       "purge",
       "security",
+      "bookings",
       "enquiries",
       "decisions",
       "fines",
       "claim",
     ]);
   });
-  it("still sends other mail when security, enquiry, decision and fines emails fail", async () => {
+  it("still sends other mail when security, booking, enquiry, decision and fines emails fail", async () => {
     const f = fixture();
     f.db.securityNoticesDue = () => Promise.reject(new Error("synthetic"));
+    f.db.bookingMailDue = () => Promise.reject(new Error("synthetic"));
     f.db.finesMailDue = () => Promise.reject(new Error("synthetic"));
     f.db.enquiryMailDue = () => Promise.reject(new Error("synthetic"));
     f.db.decisionMailDue = () => Promise.reject(new Error("synthetic"));

@@ -66,7 +66,9 @@ select is_empty($$select p.oid::regprocedure from pg_proc p join pg_namespace n 
     'public.claim_didit_user_deletions(integer)'::regprocedure, 'private.claim_didit_user_deletions(integer)'::regprocedure,
     'public.complete_didit_user_deletion(uuid,uuid,boolean)'::regprocedure, 'private.complete_didit_user_deletion(uuid,uuid,boolean)'::regprocedure,
     -- B1: home addresses 90 days after the job.
-    'public.purge_booking_addresses()'::regprocedure, 'private.purge_booking_addresses()'::regprocedure)$$,
+    'public.purge_booking_addresses()'::regprocedure, 'private.purge_booking_addresses()'::regprocedure,
+    -- B7: CarworX's invoices to businesses after five years.
+    'private.purge_old_invoices()'::regprocedure)$$,
   'retention_server can execute nothing else in public, private or api');
 select is_empty($$select rolname from pg_roles where rolname = 'retention_server'
   and not (rolcanlogin and rolconnlimit = 5 and not rolsuper and not rolbypassrls and not rolinherit and not rolcreaterole and not rolcreatedb)$$,

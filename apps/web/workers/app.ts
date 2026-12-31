@@ -22,6 +22,10 @@ import {
   runRetention,
 } from "../app/server/retention/run";
 import {
+  issueMonthlyInvoices,
+  purgeOldInvoices,
+} from "../app/server/receipts/jobs.server";
+import {
   MAIL_WEBHOOK_PATH,
   dispatchMailWebhook,
   drainScheduledMail,
@@ -141,6 +145,15 @@ export default {
       throw new Error("Unknown scheduled task");
     const binding = (env as { RETENTION_DB?: { connectionString?: unknown } })
       .RETENTION_DB;
+    // Last month's invoices, once; nothing until commission starts (D-054).
+    const money = (env as { MONEY_DB?: { connectionString?: unknown } })
+      .MONEY_DB;
+    if (typeof money?.connectionString === "string")
+      ctx.waitUntil(
+        issueMonthlyInvoices(money, pgClient).then((issued) => {
+          console.log(JSON.stringify({ event: "invoices", issued }));
+        }),
+      );
     const counts = await runRetention(binding, pgClient);
     console.log(JSON.stringify({ event: "retention", counts }));
     // Cover photo files (D-098): counts only in the log.
@@ -169,5 +182,7 @@ export default {
     console.log(JSON.stringify({ event: "retention_didit", ...didit }));
     const addresses = await purgeBookingAddresses(binding, pgClient);
     console.log(JSON.stringify({ event: "retention_addresses", ...addresses }));
+    const invoices = await purgeOldInvoices(binding, pgClient);
+    console.log(JSON.stringify({ event: "retention_invoices", invoices }));
   },
 } satisfies ExportedHandler<Env>;

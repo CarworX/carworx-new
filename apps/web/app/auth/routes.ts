@@ -34,6 +34,7 @@ export const authRoutes: RouteConfigEntry[] = [
   route("account/bookings", "routes/account.bookings.tsx"),
   // B5: Paystack's test checkout and the way back from it.
   route("account/bookings/payment", "routes/account.bookings.payment.tsx"),
+  route("account/receipts/:file", "routes/account.receipts.$file.ts"),
   route("account/bookings/:id", "routes/account.bookings.$id.tsx"),
   route("account/bookings/:id/pay", "routes/account.bookings.$id.pay.tsx"),
   route("account/quotes/:id", "routes/account.quotes.$id.tsx"),
@@ -55,6 +56,9 @@ export const authRoutes: RouteConfigEntry[] = [
   route("my-business/bookings/setup", "routes/provider.bookings.setup.tsx"),
   route("my-business/bookings/:id", "routes/provider.bookings.$id.tsx"),
   route("my-business/quotes/:id", "routes/provider.quotes.$id.tsx"),
+  // B7: CarworX's monthly invoices; 404 until commission starts (D-054).
+  route("my-business/invoices", "routes/provider.invoices.tsx"),
+  route("my-business/invoices/:file", "routes/provider.invoices.$file.ts"),
   route("my-business/jobs", "routes/provider.jobs.tsx"),
   route("list-your-business/:step", "routes/provider.get-listed.$step.tsx"),
   route(

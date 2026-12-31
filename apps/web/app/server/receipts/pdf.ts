@@ -65,20 +65,43 @@ const WIN_ANSI: Record<string, number> = {
   "—": 151,
 };
 
+// Letters that don't come apart into a plain letter and an accent.
+const PLAIN: Record<string, string> = {
+  Ł: "L",
+  ł: "l",
+  Đ: "D",
+  đ: "d",
+  Ħ: "H",
+  ħ: "h",
+  ı: "i",
+  Œ: "OE",
+  œ: "oe",
+  ẞ: "SS",
+};
+
+/** A name without the accents these fonts lack: "Ł" to "L", "ń" to "n". */
+const plain = (c: string) =>
+  PLAIN[c] ?? c.normalize("NFD").replace(/\p{M}+/gu, "");
+
 /**
  * Text as WinAnsi bytes (one char per byte). Latin-1 letters keep their
- * code; the minus sign becomes a hyphen; anything the standard fonts can't
- * draw becomes "?", never a broken byte sequence.
+ * code; the minus sign becomes a hyphen; other Latin letters lose their
+ * accent; anything else the standard fonts can't draw becomes "?", never a
+ * broken byte sequence.
  */
 export function winAnsi(text: string): string {
   let out = "";
-  for (const c of text) {
+  // Composed first, so an accent typed on its own joins its letter.
+  for (const c of text.normalize("NFC")) {
     const code = c.codePointAt(0) ?? 63;
     if (c === "−") out += "-";
     else if (code >= 32 && code <= 126) out += c;
     else if (code >= 160 && code <= 255) out += c;
     else if (WIN_ANSI[c] !== undefined) out += String.fromCharCode(WIN_ANSI[c]);
-    else out += "?";
+    else {
+      const letters = plain(c);
+      out += /^[\x20-\x7e]+$/.test(letters) ? letters : "?";
+    }
   }
   return out;
 }

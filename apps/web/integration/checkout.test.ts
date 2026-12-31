@@ -132,6 +132,19 @@ async function minuteJob() {
   await Promise.all(work);
 }
 
+/** Runs the job until it has sent this booking's refund: it sends two a
+ * minute, and an earlier run's refunds may come first. */
+async function untilRefunded(id: string) {
+  for (let run = 0; run < 8; run += 1) {
+    await minuteJob();
+    if (
+      sqlRows(`select r.state from private.payment_refunds r join private.payment_attempts a on a.id = r.attempt_id
+        where a.booking_id = '${id}'`)[0] === "processed"
+    )
+      return;
+  }
+}
+
 const real = globalThis.fetch;
 const [listing, offer] = [randomUUID(), randomUUID()];
 let org = "";
@@ -338,7 +351,7 @@ describe("B5 test checkout and money page", () => {
     expect(await read(me, `/account/bookings/${id}`)).toContain(
       "Refund on its way",
     );
-    await minuteJob();
+    await untilRefunded(id);
     expect(await read(me, `/account/bookings/${id}`)).toContain("Refunded");
     const sent = [...refunds.values()].filter((r) => r["transaction"] === t.id);
     expect(sent.map((r) => r["amount"])).toEqual([125000]);
@@ -436,7 +449,7 @@ describe("B5 test checkout and money page", () => {
       form: { intent: "send", id: refund, reason: "Bank decided for us" },
     });
     expect(send.location).toBe("/admin/money?done=send");
-    await minuteJob();
+    await untilRefunded(id);
     expect(await read(me, `/account/bookings/${id}`)).toContain("Refunded");
   });
 
@@ -466,5 +479,52 @@ describe("B5 test checkout and money page", () => {
       sqlRows(`select r.amount_minor from private.payment_refunds r join private.payment_attempts a on a.id = r.attempt_id
         where a.booking_id = '${id}'`),
     ).toEqual(["25000"]);
+  });
+
+  it("gives only the payer a receipt, and a review once the job is done", async () => {
+    const id = await accepted(5);
+    const reference = await open(id);
+    succeed(reference);
+    await me.send(`/account/bookings/payment?reference=${reference}`);
+    const page = await read(me, `/account/bookings/${id}`);
+    const receipt =
+      /href="(\/account\/receipts\/CX-[0-9A-F]{12}\.pdf)"/.exec(page)?.[1] ??
+      "";
+    expect(receipt).not.toBe("");
+    expect(page).not.toContain("Write a review");
+    const pdf = await me.send(receipt);
+    expect(pdf.status).toBe(200);
+    expect(pdf.body.startsWith("%PDF-")).toBe(true);
+    for (const someoneElse of [other, business, admin])
+      expect((await someoneElse.send(receipt)).status).toBe(404);
+    sql(
+      `update public.bookings set state = 'completed', completed_at = now() where id = '${id}'`,
+    );
+    const done = await read(me, `/account/bookings/${id}`);
+    const review =
+      /href="(\/business\/[0-9a-f-]{36}\/review)"/.exec(done)?.[1] ?? "";
+    expect(review).not.toBe("");
+    const form = await me.send(review);
+    const at = form.location ?? review;
+    const saved = await me.send(at, {
+      form: {
+        intent: "save",
+        rating: "5",
+        body: "Synthetic: they fixed it on the day.",
+      },
+    });
+    expect(saved.status).toBe(302);
+    expect(
+      sqlRows(
+        `select rating from public.reviews where listing_public_id = '${listing}'`,
+      ),
+    ).toEqual(["5"]);
+  });
+
+  it("keeps the invoices page closed until commission starts", async () => {
+    expect((await business.send("/my-business/invoices")).status).toBe(404);
+    expect(await read(business, "/my-business/bookings")).not.toContain(
+      "/my-business/invoices",
+    );
   });
 });
