@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 grant execute on all functions in schema extensions to authenticated;
-select plan(39);
+select plan(40);
 
 insert into auth.users(id, email, email_confirmed_at) values
   ('d7300000-0000-4000-8000-000000000001','olga73@example.test',now()),
@@ -108,6 +108,7 @@ select is((select l.service_slug||' '||(select string_agg(s.service_slug,',' ord
 
 -- ===== Place ================================================================
 set local role authenticated;
+select throws_ok($$select public.set_listing_place('d7320000-0000-4000-8000-000000000001','Call 082 000 0000 Now','2 New Street',null,null,null,null)$$,'22023',null,'a metro is from the list, never free text');
 select throws_ok($$select public.set_listing_place('d7320000-0000-4000-8000-000000000001','Gauteng','2 New Street',51.5,0.1,'tap',null)$$,'22023',null,'only in South Africa');
 select throws_ok($$select public.set_listing_place('d7320000-0000-4000-8000-000000000002','Gauteng','2 New Street',null,null,null,30)$$,'22023',null,'a mobile business has no public address to give away');
 select public.set_listing_place('d7320000-0000-4000-8000-000000000001','Gauteng','1 Old Street',null,null,null,null);

@@ -102,7 +102,7 @@ export default function SavedBusinesses({
       <p className="cx-sub">Only you can see this list.</p>
       {actionData ? <StatusNote tone="err" title={actionData.problem} /> : null}
       {offer ? (
-        <form method="post" action="/account/saved" className="cx-empty">
+        <form method="post" action="/account/saved" className="cx-empty mb-6">
           <CsrfField token={csrf} />
           <input type="hidden" name="listing" value={offer.id} />
           <h2>Save {offer.name}?</h2>

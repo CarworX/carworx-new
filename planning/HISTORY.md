@@ -488,6 +488,6 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 ## 2026-12-31 — Claude, saved businesses and changing a live listing (plan steps C3 and C2)
 
 - **Saved businesses:** a heart on every business card and page, and a list at `/account/saved`. At most 200 each. Only the customer can read their list, not the business and not an admin; it is part of their data download and goes with their account.
-- **Changing a live listing:** an owner or manager edits the name, description, place and prices at `/my-business/listing/<name>`. A new name or description waits for an admin and **the old words stay up until then**; place, reach and prices change at once. Why: words are what we moderate, and a wrong address or price shouldn't stay wrong while it waits.
+- **Changing a live listing:** an owner or manager edits the name, description, services and place at `/my-business/listing/<name>`. A new name or description waits for an admin and **the old words stay up until then**; services, place and reach change at once. Why: words are what we moderate, and a wrong address shouldn't stay wrong while it waits.
 - The business gets the decision by email, through the mail job from step C1. An admin can't approve words that changed after they opened the page.
 - Two migrations, one new table each; `decision_mail_due` and the data download are extended.

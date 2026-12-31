@@ -134,3 +134,9 @@ insert into public.quote_versions(quote_id, organisation_id, version, lines, tot
   ('b0c00000-0000-4000-8000-000000000004','5eed0000-0000-4000-8000-0000000000a1',1,'[{"label":"Synthetic line","amount_minor":45000}]',45000,60,'2030-01-10 00:00+02','5eed0000-0000-4000-8000-000000000001');
 insert into public.travel_bands(organisation_id, listing_public_id, up_to_km, travel_minutes) values
   ('5eed0000-0000-4000-8000-0000000000a1','ca7c1000-0000-4000-8000-000000000001',10,15);
+
+-- Saved businesses (C3) and a new wording waiting for a check (C2).
+insert into public.saved_listings(user_id, listing_public_id) values
+  ('5eed0000-0000-4000-8000-000000000003','ca7c1000-0000-4000-8000-000000000001');
+insert into public.listing_edits(listing_public_id, organisation_id, display_name, description) values
+  ('ca7c1000-0000-4000-8000-000000000001','5eed0000-0000-4000-8000-0000000000a1','Synthetic Wash Edited','Synthetic new description');

@@ -136,6 +136,11 @@ declare
   v_metro text; v_address text; v_source uuid; v_moved boolean := false;
 begin
   v_metro := private.clean_text(p_metro, 2, 120);
+  -- The metro goes into the public page and address, so only the app's list
+  -- (METROS in onboarding/draft.ts) or the one already on file.
+  if v_metro <> v_l.metro and not v_metro = any (array['Johannesburg','Pretoria / Tshwane','Cape Town','Durban / eThekwini','Gqeberha / Nelson Mandela Bay','East London / Buffalo City','Bloemfontein / Mangaung','Ekurhuleni','Gauteng','Western Cape','KwaZulu-Natal','Eastern Cape','Free State','Limpopo','Mpumalanga','North West','Northern Cape']) then
+    perform private.bad_input();
+  end if;
   if (p_lat is null) <> (p_lng is null) or (p_lat is null) <> (p_source is null)
      or (p_lat is not null and (not (p_lat between -35 and -22) or not (p_lng between 16 and 33)
        or p_source not in ('tap','device')))
