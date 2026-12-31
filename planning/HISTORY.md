@@ -570,3 +570,4 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 ## 31 December 2026 — authenticator code at every sign-in (D-109)
 
 - Not on staging yet. Migration 20261231150000 goes on staging before or with the Worker: until then the app still asks for the code, but the API does not refuse a password-only session, and an emailed code would not count.
+- Way back if the check ever stops API requests: `alter role authenticator reset pgrst.db_pre_request; notify pgrst, 'reload config';`

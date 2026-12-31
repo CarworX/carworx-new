@@ -31,6 +31,9 @@ export async function afterSignIn(
   supabase: SupabaseClient,
   requested: string,
 ): Promise<string> {
+  // Back to a code page after the fresh Google sign-in it asked for.
+  if (/^\/sign-in\/(?:backup-code|email-code)$/.test(requested))
+    return requested;
   const level = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   if (level.data?.currentLevel !== "aal2" && level.data?.nextLevel === "aal2")
     return secondStepPath(requested);

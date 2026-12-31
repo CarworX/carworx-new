@@ -21,6 +21,7 @@ import {
 
 /** C4: backup codes, the email code, the admin reset and the team rule. */
 const STEP = "/sign-in/security-code";
+const SEED_FIXED_PAGE = "/business/highveld-spur-auto-works-gauteng";
 
 async function enrol(browser: Browser, returnTo = "/account/security") {
   await browser.send(`${STEP}?returnTo=${encodeURIComponent(returnTo)}`);
@@ -115,12 +116,30 @@ describe("backup codes", () => {
 });
 
 describe("every sign-in for someone with an authenticator app", () => {
+  // Business pages are read with the catalogue login.
+  const password = randomBytes(24).toString("hex");
+  const url = new URL(stack.dbUrl);
+  url.username = "catalogue_server";
+  url.password = password;
+  beforeAll(() => {
+    const until = new Date(Date.now() + 10 * 60_000).toISOString();
+    sql(
+      `alter role catalogue_server password '${password}' valid until '${until}'`,
+    );
+  });
+  afterAll(() => {
+    sql("alter role catalogue_server password null");
+  });
+
   it("asks for the code before any page or API read, then goes where they were heading", async () => {
     const user = await createConfirmedUser("everytime");
     const first = await signIn(user.email);
     const { secret, factorId } = await enrol(first);
 
-    const next = new Browser();
+    const next = new Browser({
+      ...workerEnv,
+      CATALOGUE_DB: { connectionString: url.toString() },
+    });
     await next.send("/sign-in");
     const signedIn = await next.send("/sign-in", {
       form: { intent: "password", email: user.email, password: PASSWORD },
@@ -141,6 +160,10 @@ describe("every sign-in for someone with an authenticator app", () => {
       "two_step_required",
     ]);
 
+    // Half signed in, a business page shows its reviews as to any visitor.
+    const businessPage = await next.send(SEED_FIXED_PAGE);
+    expect(businessPage.status).toBe(200);
+    expect(businessPage.body).not.toContain("load the reviews");
     // Google sign-in records the accepted terms before the code page.
     const terms = await api.rpc("accept_account_terms", {
       p_version: "account-terms-v1",
@@ -275,25 +298,52 @@ describe("a code by email", () => {
     );
   });
 
-  it("opens the team's business for this device, and nothing else", async () => {
-    const staff = await createConfirmedUser("mailcode");
-    const org = await createOrganisation("Mail Code Motors");
-    await setMembership(org, staff.id, "active");
-    await enrol(await signIn(staff.email));
+  /** A browser on a Worker with the emailed code set up for this address. */
+  function codeBrowser(email: string) {
     const url = new URL(stack.dbUrl);
     url.username = "auth_security_server";
     url.password = password;
-    const browser = new Browser({
+    return new Browser({
       ...workerEnv,
       CARWORX_ENV: "staging",
       APP_ORIGIN: "https://staging.example.test",
-      STAGING_APPROVED_RECIPIENTS_JSON: JSON.stringify([staff.email]),
+      STAGING_APPROVED_RECIPIENTS_JSON: JSON.stringify([email]),
       MAIL_ENABLED: "1",
       MAIL_ENCRYPTION_KEY: key.toString("base64url"),
       AUTH_SECURITY_ENABLED: "1",
       AUTH_CODE_PEPPER: randomBytes(32).toString("base64url"),
       AUTH_SECURITY_DB: { connectionString: url.toString() },
     });
+  }
+  const codeFor = (challenge: string) => {
+    const row = sqlRows(
+      `select logical_key || '|' || encrypted_payload from private.mail_outbox where logical_key = 'mfa/${challenge}'`,
+    )[0];
+    const [logical = "", sealed = ""] = (row ?? "").split("|");
+    const [, iv = "", body = ""] = sealed.split(".");
+    const bytes = Buffer.from(body, "base64url");
+    const open = createDecipheriv(
+      "aes-256-gcm",
+      key,
+      Buffer.from(iv, "base64url"),
+    );
+    open.setAAD(Buffer.from(`${logical}:security_code`));
+    open.setAuthTag(bytes.subarray(-16));
+    const { code } = JSON.parse(
+      Buffer.concat([
+        open.update(bytes.subarray(0, -16)),
+        open.final(),
+      ]).toString(),
+    ) as { code: string };
+    return code;
+  };
+
+  it("opens the team's business for this device, and nothing else", async () => {
+    const staff = await createConfirmedUser("mailcode");
+    const org = await createOrganisation("Mail Code Motors");
+    await setMembership(org, staff.id, "active");
+    await enrol(await signIn(staff.email));
+    const browser = codeBrowser(staff.email);
     await browser.send("/sign-in");
     const signedIn = await browser.send("/sign-in", {
       form: {
@@ -322,25 +372,7 @@ describe("a code by email", () => {
     expect(sent.status).toBe(200);
     const challenge =
       /name="challenge" value="([^"]+)"/.exec(sent.body)?.[1] ?? "";
-    const row = sqlRows(
-      `select logical_key || '|' || encrypted_payload from private.mail_outbox where logical_key = 'mfa/${challenge}'`,
-    )[0];
-    const [logical = "", sealed = ""] = (row ?? "").split("|");
-    const [, iv = "", body = ""] = sealed.split(".");
-    const bytes = Buffer.from(body, "base64url");
-    const open = createDecipheriv(
-      "aes-256-gcm",
-      key,
-      Buffer.from(iv, "base64url"),
-    );
-    open.setAAD(Buffer.from(`${logical}:security_code`));
-    open.setAuthTag(bytes.subarray(-16));
-    const { code } = JSON.parse(
-      Buffer.concat([
-        open.update(bytes.subarray(0, -16)),
-        open.final(),
-      ]).toString(),
-    ) as { code: string };
+    const code = codeFor(challenge);
     const verify = (digits: string) =>
       send({
         intent: "verify",
@@ -358,5 +390,40 @@ describe("a code by email", () => {
     // Team access only: security settings still want the app.
     expect(jwtClaims(browser.session().access_token)["aal"]).toBe("aal1");
     expect((await browser.send("/account/backup-codes")).status).toBe(302);
+  });
+
+  it("is there for a customer with no business too, and signs them in", async () => {
+    const customer = await createConfirmedUser("mailcust");
+    await enrol(await signIn(customer.email));
+    const browser = codeBrowser(customer.email);
+    await browser.send("/sign-in");
+    await browser.send("/sign-in", {
+      form: {
+        intent: "password",
+        email: customer.email,
+        password: PASSWORD,
+        returnTo: "/account/saved",
+      },
+    });
+    expect((await browser.send(STEP)).body).toContain("Email me a code");
+    const send = (form: Record<string, string>) =>
+      browser.send("/sign-in/email-code", { form });
+    expect((await browser.send("/sign-in/email-code")).status).toBe(200);
+    const sent = await send({ intent: "send", password: PASSWORD });
+    const challenge =
+      /name="challenge" value="([^"]+)"/.exec(sent.body)?.[1] ?? "";
+    const done = await send({
+      intent: "verify",
+      challenge,
+      code: codeFor(challenge),
+      returnTo: "/account/saved",
+    });
+    expect(done.location).toBe("/account/saved");
+    expect((await browser.send("/account/saved")).status).toBe(200);
+    // A new password still needs the app's own code.
+    const reset = await browser.send("/sign-in/new-password", {
+      form: { password: PASSWORD + "x", confirm: PASSWORD + "x" },
+    });
+    expect(reset.location).toBe(`${STEP}?returnTo=%2Fsign-in%2Fnew-password`);
   });
 });

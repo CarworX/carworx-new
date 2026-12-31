@@ -41,7 +41,7 @@ const ALLOWED = [
   // A reset link for someone with an authenticator app: code first.
   /^\/sign-in\/new-password$/,
   // Only for the fresh Google sign-in a backup code needs.
-  /^\/sign-in\/backup-code$/,
+  /^\/sign-in\/(?:backup-code|email-code)$/,
   // From an email about a listing's new words.
   /^\/my-business\/(?:listing|hours)\/[a-z0-9-]{1,90}(?:\/place)?$/,
   /^\/sign-up\/accept-terms(?:[?#]|$)/,

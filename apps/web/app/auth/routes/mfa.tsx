@@ -50,7 +50,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       wasReset: url.searchParams.has("reset"),
       emailCode:
         verified !== undefined &&
-        (await emailCodeOffered(signedIn, context.cloudflare.env)),
+        emailCodeOffered(signedIn, context.cloudflare.env),
     },
     { headers: signedIn.headers },
   );

@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
-select plan(13);
+select plan(14);
 
 select ok((select 'pgrst.db_pre_request=public.two_step_gate' = any(rolconfig) from pg_roles where rolname = 'authenticator'), 'the API runs the check first');
 
@@ -39,7 +39,7 @@ select throws_ok($$select pg_temp.ask('d7600000-0000-4000-8000-000000000001','aa
 select lives_ok($$select pg_temp.ask('d7600000-0000-4000-8000-000000000001','aal1','/rpc/account_closure_status')$$, 'so does the sign-in itself');
 select lives_ok($$select pg_temp.ask('d7600000-0000-4000-8000-000000000002','aal1','/profiles')$$, 'an unfinished set-up asks for nothing');
 reset role;
--- An emailed code opens this sign-in, for anyone but an admin.
+-- An emailed code opens this sign-in.
 insert into private.mfa_stepups(user_id, session_id, issued_at, expires_at)
   values ('d7600000-0000-4000-8000-000000000001', 'd7600000-0000-4000-8000-0000000000aa', now(), now() + interval '1 hour');
 set local role authenticated;
@@ -51,9 +51,21 @@ select throws_ok($$select pg_temp.ask('d7600000-0000-4000-8000-000000000001','aa
 reset role;
 update private.mfa_stepups set revoked_at = null;
 insert into private.platform_admins(user_id) values ('d7600000-0000-4000-8000-000000000001');
+update auth.users set encrypted_password = '' where id = 'd7600000-0000-4000-8000-000000000001';
+update private.mfa_stepups set issued_at = now();
 set local role authenticated;
-select throws_ok($$select pg_temp.ask('d7600000-0000-4000-8000-000000000001','aal1','/profiles')$$, 'PT403', 'two_step_required', 'never for an admin');
+select lives_ok($$select pg_temp.ask('d7600000-0000-4000-8000-000000000001','aal1','/profiles')$$, 'for an admin and a Google-only account too');
 reset role;
+-- A Google-only admin can ask for a code, proven by their Google sign-in.
+update private.mfa_stepups set revoked_at = now();
+insert into auth.identities(id, user_id, provider, provider_id, identity_data, created_at, updated_at)
+  values (gen_random_uuid(), 'd7600000-0000-4000-8000-000000000001', 'google', 'g-1', '{"sub":"g-1"}', now(), now());
+update auth.users set updated_at = now() - interval '1 hour' where id = 'd7600000-0000-4000-8000-000000000001';
+do $$ begin perform private.record_primary_auth_receipt('d7600000-0000-4000-8000-000000000001', 'd7600000-0000-4000-8000-0000000000aa', 'oauth'); end $$;
+select ok(private.issue_email_stepup('d7600000-0000-4000-8000-000000000001', 'd7600000-0000-4000-8000-0000000000aa',
+  gen_random_uuid(), decode(repeat('ab', 32), 'hex'),
+  encode(extensions.digest(convert_to('app@example.test', 'UTF8'), 'sha256'), 'hex'),
+  'v1.abcdefghijklmnop.abcdefghijklmnopqrstuvwxyz0123456789', now() + interval '5 minutes'), 'a code is issued');
 set local role anon;
 do $$ begin perform set_config('request.jwt.claims', '{"role":"anon"}', true); end $$;
 select lives_ok($$select public.two_step_gate()$$, 'visitors pass');

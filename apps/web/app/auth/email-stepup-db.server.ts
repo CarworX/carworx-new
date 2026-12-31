@@ -6,7 +6,11 @@ export interface StepupEnvelope {
   expiresAt: string;
 }
 export interface EmailStepupDatabase {
-  recordReceipt(user: string, session: string): Promise<void>;
+  recordReceipt(
+    user: string,
+    session: string,
+    method: "password" | "oauth",
+  ): Promise<void>;
   issue(
     user: string,
     session: string,
@@ -46,11 +50,12 @@ export function createEmailStepupDatabase(
     }
   }
   return {
-    async recordReceipt(user, session) {
-      await query(
-        "select private.record_primary_auth_receipt($1,$2,'password')",
-        [user, session],
-      );
+    async recordReceipt(user, session, method) {
+      await query("select private.record_primary_auth_receipt($1,$2,$3)", [
+        user,
+        session,
+        method,
+      ]);
     },
     issue(user, session, challenge, digest, mail) {
       return query(

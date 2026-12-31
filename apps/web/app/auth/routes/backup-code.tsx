@@ -7,31 +7,16 @@
 import { data, Form, redirect } from "react-router";
 
 import { Button } from "../../ui/Button";
-import { hasPassword } from "../email-code.server";
+import { hasPassword, justSignedIn } from "../email-code.server";
 import { field } from "../forms";
 import { startGoogle } from "../google.server";
-import { requireSignedIn, type SignedIn } from "../session.server";
+import { requireSignedIn } from "../session.server";
 import { AuthPage, CsrfField, Notice } from "../ui";
 import type { Route } from "./+types/backup-code";
 
 export const meta: Route.MetaFunction = () => [
   { title: "Use a backup code · CarworX" },
 ];
-
-/** A Google sign-in young enough to use a code with (the database decides). */
-async function justSignedIn(signedIn: SignedIn): Promise<boolean> {
-  const { data: verified } = await signedIn.supabase.auth.getClaims();
-  const amr: unknown = verified?.claims.amr;
-  return (
-    Array.isArray(amr) &&
-    (amr as { method?: unknown; timestamp?: unknown }[]).some(
-      (e) =>
-        e.method === "oauth" &&
-        typeof e.timestamp === "number" &&
-        e.timestamp > Date.now() / 1000 - 240,
-    )
-  );
-}
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const signedIn = await requireSignedIn(request, context.security);

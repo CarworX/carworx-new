@@ -104,8 +104,11 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   // Reviews (B-23): read through RLS as the visitor. Signed out, the anonymous
   // client sees only visible reviews; signed in, the account's client does.
   const sort = parseReviewSort(new URL(request.url).searchParams.get("sort"));
+  // The anonymous one carries no cookies: a half-finished sign-in (a password,
+  // before the second step) would be refused.
   const reviewClient =
-    signedIn?.supabase ?? createRequestSupabase(request, config).supabase;
+    signedIn?.supabase ??
+    createRequestSupabase(new Request(request.url), config).supabase;
   const loaded = await listReviews(reviewClient, listing.public_id, sort);
   const reviews = loaded.ok ? sortReviews(loaded.value, sort) : null;
   let eligibility: "write" | "message_first" | "sign_in" | "unavailable" =
