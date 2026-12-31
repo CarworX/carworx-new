@@ -28,6 +28,9 @@ test("every app table is exported except the named transient security tables", (
     "public.demand_requests",
     "public.support_cases",
     "public.invites",
+    "public.bookings",
+    "public.reservations",
+    "private.booking_addresses",
   ])
     assert.ok(tables.includes(t), t);
   const plan = classify(tables);
