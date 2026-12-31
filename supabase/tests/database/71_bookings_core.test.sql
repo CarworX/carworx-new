@@ -585,6 +585,9 @@ select throws_ok($$select public.request_quote('c7000000-0000-4000-8000-00000000
 reset role;
 
 -- A closing account can't start anything new (cleared again for the next part).
+-- Closures made by hand, past the B4 rule that a paid job ahead stops one
+-- (tested in 75): what follows must hold even for such a row.
+alter table private.account_closures disable trigger account_closure_booking_guard;
 insert into private.account_closures(user_id, requested_at, delete_after)
   values ('c0000000-0000-4000-8000-000000000007', now(), now() + interval '14 days');
 select tests.act('c0000000-0000-4000-8000-000000000007'); set local role authenticated;

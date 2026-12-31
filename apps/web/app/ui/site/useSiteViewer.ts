@@ -7,6 +7,8 @@ export interface SiteData {
   csrf: string;
   /** My fines works here. False hides every link that leads to it. */
   finesOpen?: boolean;
+  /** Bookings work here (not on the live site yet). */
+  bookingsOpen?: boolean;
 }
 
 /**
@@ -22,6 +24,11 @@ export const SiteDataContext = createContext<SiteData>({
 /** The root loader always says; a page on its own (a test) shows the links. */
 export function useFinesOpen(): boolean {
   return useContext(SiteDataContext).finesOpen ?? true;
+}
+
+/** Hidden unless the root loader says bookings are open. */
+export function useBookingsOpen(): boolean {
+  return useContext(SiteDataContext).bookingsOpen ?? false;
 }
 
 export function useSiteViewer(): SiteData {

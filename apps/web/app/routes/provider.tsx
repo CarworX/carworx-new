@@ -8,6 +8,7 @@ import { field } from "../auth/forms";
 import { throwRedirect, throwStatus } from "../auth/http.server";
 import { requireSignedIn } from "../auth/session.server";
 import { CsrfField } from "../auth/ui";
+import { bookingsOpen } from "../server/bookings/shared";
 import {
   parseId,
   parseDescription,
@@ -141,6 +142,19 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     .in("organisation_id", controlled)
     .eq("state", "business");
   if (waiting.error !== null) throwStatus(503, signedIn.headers);
+  // B3: booking requests waiting for an answer, where bookings are open.
+  const open = bookingsOpen(context.security.config);
+  const requests =
+    open && controlled.length > 0
+      ? await db
+          .from("bookings")
+          .select("id", { count: "exact", head: true })
+          .in("organisation_id", controlled)
+          .eq("state", "requested")
+          .gt("accept_by", new Date().toISOString())
+      : null;
+  if (requests !== null && requests.error !== null)
+    throwStatus(503, signedIn.headers);
   const latest = new Map<string, Decision>();
   for (const d of decisions.data)
     if (!latest.has(d.listing_public_id)) latest.set(d.listing_public_id, d);
@@ -215,6 +229,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
                   ?.public_id ?? "",
               ),
       })),
+      bookings: open,
+      bookingsWaiting: requests === null ? null : (requests.count ?? 0),
       enquiriesWaiting: controlled.length === 0 ? null : (waiting.count ?? 0),
     },
     { headers: signedIn.headers },
@@ -364,6 +380,7 @@ export default function Provider({
             configuredHours={org.configuredHours}
             hasTeam={org.hasTeam}
             hasCover={org.hasCover}
+            bookings={loaderData.bookings}
           />
           {org.listings.map((l) => (
             <article
@@ -500,6 +517,21 @@ export default function Provider({
         </section>
       ))}
 
+      {loaderData.bookingsWaiting !== null ? (
+        <section className="mt-10" data-bookings-link>
+          <h2 className="type-title">Bookings</h2>
+          <p className="type-body-sm text-quiet mt-1">
+            {loaderData.bookingsWaiting === 0
+              ? "No booking is waiting for you."
+              : loaderData.bookingsWaiting === 1
+                ? "1 booking is waiting for your answer."
+                : `${String(loaderData.bookingsWaiting)} bookings are waiting for your answer.`}
+          </p>
+          <ButtonLink href="/my-business/bookings" size="sm" className="mt-3">
+            Open bookings
+          </ButtonLink>
+        </section>
+      ) : null}
       {loaderData.enquiriesWaiting !== null ? (
         <section className="mt-10" data-enquiries-link>
           <h2 className="type-title">Enquiries</h2>

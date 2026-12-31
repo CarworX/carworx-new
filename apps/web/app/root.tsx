@@ -12,6 +12,7 @@ import {
 import type { Route } from "./+types/root";
 import { canonicalPath } from "./addresses";
 import { SiteDataContext } from "./ui/site/useSiteViewer";
+import { bookingsOpen } from "./server/bookings/open";
 import { sandboxEnabled } from "./server/fines/sandbox.server";
 import { SavedProvider } from "./sites/saved";
 import { readViewer } from "./ui/site/viewer.server";
@@ -46,6 +47,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     viewer,
     csrf: context.security.csrfToken,
     finesOpen: sandboxEnabled(context.cloudflare.env),
+    bookingsOpen: bookingsOpen(context.security.config),
     origin: context.security.config?.appOrigin ?? null,
   };
 }

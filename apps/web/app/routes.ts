@@ -18,6 +18,8 @@ export default [
   route("business/:name", "routes/p.$publicId.tsx"),
   // D-103: ask this business for a price (approved screen 1).
   route("business/:name/enquiry", "routes/p.$publicId.enquiry.tsx"),
+  // B4: pick a service and a time. 404 on the live site for now.
+  route("business/:name/book", "routes/p.$publicId.book.tsx"),
   route("business/:name/review", "routes/p.$publicId.review.tsx"),
   route(
     "business/:name/reviews/:reviewId/report",

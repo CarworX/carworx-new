@@ -22,6 +22,8 @@ const ALLOWED = [
   // D-097: back to a business page after signing in to send an enquiry or
   // write a review.
   /^\/business\/[a-z0-9-]{1,90}(?:#enquiry|\/enquiry|\/review)?$/,
+  // B4: back to the service, day and place being booked.
+  /^\/business\/[a-z0-9-]{1,90}\/book(?:\?[A-Za-z0-9=&-]{0,200})?$/,
   /^\/list-your-business\/(?:details|service|location|about|check|submitted)$/,
   // Setup links carry the organisation as exactly one UUID query (setupHref).
   /^\/my-business\/setup\/[a-z-]+\/[a-z-]+(?:\?org=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$/,
@@ -32,6 +34,10 @@ const ALLOWED = [
   /^\/fines\/(?:mine(?:\/[A-Za-z0-9-]+)?|mine\/payments\/[0-9a-f-]{36}(?:\/checkout)?|confirm-id)(?:[?#]|$)/,
   /^\/my-business\/reviews(?:[?#]|$)/,
   /^\/my-business\/enquiries(?:\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?(?:[?#]|$)/,
+  // B3: a business's bookings, its setup, one quote and the staff job list.
+  /^\/my-business\/bookings(?:\/(?:setup|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}))?(?:[?#]|$)/,
+  /^\/my-business\/quotes\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:[?#]|$)/,
+  /^\/my-business\/jobs(?:[?#]|$)/,
   // Only for the fresh Google sign-in a backup code needs.
   /^\/sign-in\/backup-code$/,
   // From an email about a listing's new words.

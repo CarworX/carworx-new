@@ -11,6 +11,7 @@ insert into public.categories(slug,name) values('p3-money-test','Synthetic money
 insert into public.services(slug,category_slug,name) values('p3-money-test','p3-money-test','Synthetic service');
 insert into public.listings(public_id,organisation_id,service_slug,display_name,description,metro,mode,provenance_kind,provenance_reference)
  values('ad210000-0000-4000-8000-000000000004','ad210000-0000-4000-8000-000000000003','p3-money-test','Synthetic money provider','Synthetic fixture','Gauteng','mobile','provider_application','synthetic-money');
+update public.listings set status='live' where public_id='ad210000-0000-4000-8000-000000000004';
 insert into public.service_offers(id,organisation_id,listing_public_id,name,pricing,price_minor,duration_minutes)
  values('ad210000-0000-4000-8000-000000000005','ad210000-0000-4000-8000-000000000003','ad210000-0000-4000-8000-000000000004','Synthetic wash','fixed',12500,30);
 insert into public.resources(id,organisation_id,kind,name)

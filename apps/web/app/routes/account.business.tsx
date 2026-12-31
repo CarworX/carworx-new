@@ -289,6 +289,12 @@ export async function action({ request, context }: Route.ActionArgs) {
         "This listing is suspended by CarworX. Contact us about it instead.",
         409,
       );
+    if (closed.error.message === "bookings_open")
+      return reply(
+        false,
+        "Customers have paid for work booked on this listing, or are paying now. Finish or cancel those bookings first.",
+        409,
+      );
     if (closed.error.message === "not_open")
       return reply(false, "This listing isn't in search.", 409);
     return failed(closed.error);

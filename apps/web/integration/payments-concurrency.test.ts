@@ -55,7 +55,10 @@ function fixture() {
       values ('${booking}', '${org}', '${customer}', '${offer}', tstzrange(now() + interval '1 day', now() + interval '1 day 30 minutes', '[)'), now(), true);
     insert into public.reservations(id, organisation_id, resource_id, booking_id, during, kind, expires_at)
       select '${hold}', organisation_id, '${bay}', id, during, 'hold', now() + interval '15 minutes' from public.bookings where id = '${booking}';
+    -- A request is only accepted on a live listing.
+    update public.listings set status = 'live' where public_id = '${listing}';
     update public.bookings set hold_id = '${hold}', amount_minor = 12500, state = 'awaiting_payment' where id = '${booking}';
+    update public.listings set status = 'draft' where public_id = '${listing}';
     insert into private.payment_accounts(organisation_id, subaccount) values ('${org}', 'ACCT_synthetic');
   `);
   return { booking, hold, customer };
