@@ -89,6 +89,15 @@ grant execute on function
 --    paying for, work booked on it. Finish or cancel those first; cancelling
 --    refunds them in full.
 -- ---------------------------------------------------------------------------
+create function private.late_payment_returned(p_booking uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  -- A late payment that was refunded in full leaves its booking in
+  -- paid_after_expiry; nobody has anything left to settle.
+  select coalesce(bool_and(a.amount_minor <= (select coalesce(sum(r.amount_minor), 0)
+      from private.payment_refunds r where r.attempt_id = a.id and r.state = 'processed')), false)
+    from private.payment_attempts a where a.booking_id = p_booking and a.state = 'paid';
+$$;
+revoke all on function private.late_payment_returned(uuid) from public, anon, authenticated, service_role;
 create function private.listing_closure_guard() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -96,6 +105,7 @@ begin
     select from public.bookings b join public.service_offers so on so.id = b.offer_id
     where so.listing_public_id = new.listing_public_id
       and b.state in ('awaiting_payment','confirmed','paid_after_expiry')
+      and not (b.state = 'paid_after_expiry' and private.late_payment_returned(b.id))
   ) then raise exception 'bookings_open' using errcode = 'P0001'; end if;
   return new;
 end $$;

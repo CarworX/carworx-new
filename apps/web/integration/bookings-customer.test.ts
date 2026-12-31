@@ -297,6 +297,19 @@ describe("B4 customer booking screens", () => {
     sql(
       `update public.bookings set moved_by_business = false where id = '${booking}'`,
     );
+
+    // Once the job is done, extra work paid later still gets its own button.
+    sql(
+      `update public.bookings set during = tstzrange(now() - interval '1 hour', now() + interval '1 hour', '[)') where id in ('${booking}', '${extraWork}')`,
+    );
+    expect(
+      (await business.send(`/my-business/bookings/${extraWork}`)).body,
+    ).toContain("Finished the extra work?");
+    await business.send(`/my-business/bookings/${booking}`, {
+      form: { intent: "complete" },
+    });
+    expect(stateOf(booking)).toBe("completed");
+    expect(stateOf(extraWork)).toBe("completed");
   });
 
   it("offers a new time or a refund after a late payment", async () => {

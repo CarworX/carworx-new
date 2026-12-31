@@ -89,7 +89,7 @@ begin execute 'select count(*) from (' || stmt || ') s' into n; return n;
 exception when insufficient_privilege then return -1; end $$;
 grant execute on all functions in schema tests to anon, authenticated, booking_contract;
 
-select plan(34);
+select plan(41);
 
 create function tests.pay(p_k text) returns text language plpgsql set search_path = '' as $$
 declare v uuid := gen_random_uuid(); h uuid;
@@ -189,6 +189,16 @@ reset role;
 update public.reservations set state = 'expired', released_at = now() where id = tests.hold('m1');
 update public.bookings set state = 'payment_expired' where id = tests.id('m1');
 do $$ begin perform tests.pay('m1'); end $$;
+savepoint late;
+update public.bookings set state = 'cancelled' where id = tests.id('qb');
+select throws_ok($$insert into private.account_closures(user_id) values ('c0000000-0000-4000-8000-000000000006')$$, 'P0001', 'bookings_open', 'late payment: the account stays open until it is settled');
+insert into private.payment_refunds(attempt_id, amount_minor, reason, actor, state)
+  select id, amount_minor, 'synthetic', 'test:late', 'pending' from private.payment_attempts where booking_id = tests.id('m1') and state = 'paid';
+select ok(not private.late_payment_returned(tests.id('m1')), 'late payment: a refund on its way is not settled yet');
+update private.payment_refunds set state = 'processed' where actor = 'test:late';
+select lives_ok($$insert into private.account_closures(user_id) values ('c0000000-0000-4000-8000-000000000006')$$, 'late payment: refunded in full, the account can close');
+select lives_ok($$insert into private.listing_closures(listing_public_id, organisation_id) values ('c5000000-0000-4000-8000-000000000003', 'c1000000-0000-4000-8000-00000000000a')$$, 'late payment: and so can the listing');
+rollback to late;
 select tests.act('c0000000-0000-4000-8000-000000000006'); set local role authenticated;
 select public.rebook_at(tests.id('m1'), tests.at('15:00'));
 select results_eq($$select state, starts_at from public.my_bookings(tests.id('m1'))$$, $$values ('confirmed'::text, tests.at('15:00'))$$,
@@ -205,6 +215,16 @@ reset role; select tests.act('c0000000-0000-4000-8000-000000000006'); set local 
 select tests.put('x1', public.approve_quote_version(tests.id('x1v')));
 reset role;
 do $$ begin perform tests.pay('x1'); end $$;
+savepoint done;
+update public.bookings set during = tstzrange(now() - interval '1 hour', now() + interval '1 hour', '[)') where id in (tests.id('m1'), tests.id('x1'));
+select tests.act('c0000000-0000-4000-8000-000000000001'); set local role authenticated;
+select lives_ok($$select public.complete_booking(tests.id('m1'))$$, 'done: the owner finishes the job');
+reset role;
+select is((select state from public.bookings where id = tests.id('x1')), 'completed', 'done: its paid extra work is finished with it');
+update public.bookings set state = 'confirmed', completed_at = null where id = tests.id('x1');
+select tests.act('c0000000-0000-4000-8000-000000000001'); set local role authenticated;
+select lives_ok($$select public.complete_booking(tests.id('x1'))$$, 'done: extra work paid later is finished by itself');
+rollback to done;
 update public.bookings set during = tstzrange(now() + interval '10 hours', now() + interval '11 hours', '[)'), moved_by_business = (id = tests.id('m1'))
   where id in (tests.id('m1'), tests.id('x1'));
 select tests.act('c0000000-0000-4000-8000-000000000006'); set local role authenticated;

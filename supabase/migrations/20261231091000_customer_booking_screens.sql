@@ -199,6 +199,7 @@ begin
       and (b.state in ('awaiting_payment','paid_after_expiry') or (b.state = 'confirmed' and upper(b.during) > now()))
       and not exists (select from public.reservations r
         where b.state = 'awaiting_payment' and r.id = b.hold_id and (r.state <> 'active' or r.expires_at <= now()))
+      and not (b.state = 'paid_after_expiry' and private.late_payment_returned(b.id))
   ) then raise exception 'bookings_open' using errcode = 'P0001'; end if;
   return new;
 end $$;
@@ -298,3 +299,28 @@ revoke all on function private.accept_needs_live_listing() from public, anon, au
 create trigger bookings_accept_live before update of state on public.bookings
   for each row when (old.state = 'requested' and new.state = 'awaiting_payment')
   execute function private.accept_needs_live_listing();
+
+-- ---------------------------------------------------------------------------
+-- Finishing a job finishes its paid extra work too. Extra work paid after
+-- that is finished on its own page.
+-- ---------------------------------------------------------------------------
+create or replace function private.complete_booking(p_booking uuid)
+returns void
+language plpgsql volatile security definer set search_path = '' as $$
+declare b record; v_extra uuid;
+begin
+  perform private.lock_booking(p_booking);
+  select * into b from public.bookings where id = p_booking;
+  if not found then raise exception 'not_found' using errcode = 'P0001'; end if;
+  perform private.require_org_manager(b.organisation_id);
+  if b.state <> 'confirmed' then raise exception 'wrong_state' using errcode = 'P0001'; end if;
+  if lower(b.during) > now() then raise exception 'not_started' using errcode = 'P0001'; end if;
+  update public.bookings set state = 'completed', completed_at = now(), updated_at = now() where id = b.id;
+  perform private.booking_log(b.id, 'completed');
+  for v_extra in select x.id from public.bookings x
+    where x.parent_booking_id = b.id and x.state = 'confirmed' order by x.id for update
+  loop
+    update public.bookings set state = 'completed', completed_at = now(), updated_at = now() where id = v_extra;
+    perform private.booking_log(v_extra, 'completed');
+  end loop;
+end $$;

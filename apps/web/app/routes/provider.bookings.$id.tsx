@@ -432,17 +432,24 @@ export default function ProviderBooking({
                     : "This booking was cancelled."}
               </p>
             ) : null}
+            {b.state === "confirmed" && b.started ? (
+              <Form method="post" className="cx-replybox">
+                {intent("complete")}
+                <h2 className="cx-h3">
+                  {b.extra ? "Finished the extra work?" : "Finished the job?"}
+                </h2>
+                {b.extras.length > 0 ? (
+                  <p className="cx-small">
+                    This also finishes the extra work that is paid.
+                  </p>
+                ) : null}
+                <Button type="submit" variant="primary" busy={busy}>
+                  Mark as done
+                </Button>
+              </Form>
+            ) : null}
             {open ? (
               <>
-                {b.started ? (
-                  <Form method="post" className="cx-replybox">
-                    {intent("complete")}
-                    <h2 className="cx-h3">Finished the job?</h2>
-                    <Button type="submit" variant="primary" busy={busy}>
-                      Mark as done
-                    </Button>
-                  </Form>
-                ) : null}
                 <section className="cx-replybox" aria-labelledby="team-h">
                   <h2 id="team-h" className="cx-h3">
                     Who does this job

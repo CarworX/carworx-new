@@ -510,6 +510,7 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 - **Why both in one pull request:** they share the time picker and the same database functions, and neither is useful alone.
 - Migrations `20261231090000_booking_screens` and `20261231091000_customer_booking_screens`. New rules: a job at the customer's place needs a team that travels, and an account with open bookings can't be closed until they are finished or cancelled.
 - **After review:** extra work is refunded on the main booking's terms, whenever it was sold; looking up a customer's suburb counts against the same limits as search; a request can't be accepted once its listing isn't live; a business can turn a quote request down; setup asks for travel minutes there and back, as they are added once.
+- **Finishing:** marking a job as done also finishes its paid extra work; extra work paid later has its own button. A late payment that was refunded in full no longer blocks closing the account or the listing.
 - **Before real customers:** the privacy notice says CarworX doesn't ask customers for a street address, and booking a job at their place does (the owner approves the new wording). Bookings in downloaded data come with B8.
 - Shown locally and on staging only (`bookingsOpen`); production answers 404. "Pay" is a note until the test checkout (B5).
 - Merge only after the B1 and B2 migrations are on staging, because these pages call them.
