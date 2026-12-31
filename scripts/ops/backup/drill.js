@@ -638,7 +638,11 @@ async function verify(config, factor, read) {
     "K4 B",
   );
   const admin = await signIn(config, 3);
-  assert.deepEqual(await ids(admin), []);
+  // D-109: with an authenticator app, a password alone is refused outright.
+  const halfway = await api(config, "/rest/v1/organisations?select=id", {
+    token: admin,
+  });
+  assert.equal(halfway.status, 403);
   assert.deepEqual(
     await ids(await elevate(config, admin, factor.id, factor.secret)),
     sql(config, "all-organisations", "select id from public.organisations;")
