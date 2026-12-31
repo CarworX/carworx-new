@@ -110,6 +110,8 @@ Each stays **open until evidenced**; never counted as a pass from screenshots (D
 | H11 | Paystack: test keys on staging now; marketplace approval and live keys later (G-LIVEPAY) | Owner | Test payment on staging; approval letter | 🔴 |
 | H12 | Real-world checks: Google sign-in, ID camera on iPhone and Android, one enquiry email to a real inbox | Owner | Owner's note with date | 🔴 |
 
+**D3 checks on a local copy, 31 December (made-up data):** Lighthouse accessibility 100 on the public pages checked and on nine signed-in pages; home page largest paint about 2.4 s (limit 2.5 s, so little room); `pnpm audit --prod` found nothing; security headers are set on every page. Supabase's security advisor on staging shows no policy-less table outside `private` (intended), the public listing view running as its owner (intended, tested) and leaked-password protection off (H7). A person's own checks on real phones stay open (F2 to F4).
+
 ## How to update this file
 
 Change an item's state only in a PR that links the evidence. Add the date in SAST.
