@@ -542,3 +542,9 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 - Migration `20261231110000_checkout`. Test mode only: without the test key, the money database connection and `PAYSTACK_ENABLED=1`, the page says that online payment is off.
 - **Staging still needs:** the two Paystack secrets from the owner, a money database connection (`MONEY_DB`), the test-mode settings, and an opening in Cloudflare Access for `/api/payments/paystack` only. Check Paystack's existing test webhook address before changing it.
 - Checked against a stand-in for Paystack, never the real service: pay, signed message, cancel and refund, a held refund, a part refund. 41 new database assertions. No sideways scrolling and no axe findings at 1280 and 390 pixels.
+
+## 31 December 2026 — backup exporter, launch checklist (D2 part, D3, D4)
+
+- D1 merged as PR 241.
+- A read-only exporter for a hosted project is built and ran on a local stack. It still needs a read-only hosted login, a Storage key decision, encryption and a full staging restore before it counts as a backup.
+- D3 checks on a local copy passed; open items are listed in section H of the G-PROD checklist, each with an owner.
