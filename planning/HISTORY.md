@@ -480,3 +480,4 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 - **Race tests:** 12 sessions at once open one payment, store one message and confirm the booking once; payments, cancellations and the clean-up running together all finish.
 - **After review:** payment details follow the team's two-step rule and refuse an account that is closing; a refund is never sent while its payment has a dispute, because the bank may take the same money back (an admin decides, on the B5 money page).
 - Nothing calls Paystack yet; that is B5.
+- The refund job locks a payment before it looks for a dispute, so a refund can't go out while its dispute is still being recorded. A race test covers it, and fails with the earlier function.

@@ -171,5 +171,34 @@ describe.skipIf(spawnSync("psql", ["--version"]).status !== 0)(
         ),
       ).toEqual([]);
     });
+
+    it("a refund never goes out while its dispute is being recorded", async () => {
+      const f = fixture();
+      const key = randomUUID().replaceAll("-", "").repeat(2);
+      const provider = String(Math.trunc(Math.random() * 1e12) + 1);
+      const refund = randomUUID();
+      sql(`select private.prepare_payment('${f.hold}', '${f.customer}');
+        update private.payment_attempts set state = 'paid' where hold_id = '${f.hold}';
+        insert into private.payment_refunds(id, attempt_id, amount_minor, reason, actor, created_at)
+          select '${refund}', id, 12500, 'Synthetic', 'test/${refund}', now() - interval '1 year'
+          from private.payment_attempts where hold_id = '${f.hold}';
+        insert into private.payment_inbox(event_key, reference, kind, provider_id, amount_minor, currency, status)
+          select '${key}', reference, 'charge.dispute.create', '${provider}', 12500, 'ZAR', 'open'
+          from private.payment_attempts where hold_id = '${f.hold}';`);
+      await Promise.all([
+        run(`do $$ begin
+          perform private.apply_verified_adjustment('${key}', reference, '${provider}', 12500, 'open', null)
+            from private.payment_attempts where hold_id = '${f.hold}';
+          perform pg_sleep(0.6);
+        end $$;`),
+        run("select pg_sleep(0.3); select private.claim_refunds();"),
+      ]);
+      expect(
+        sqlRows(`select
+          (select state from private.payment_refunds where id = '${refund}'),
+          (select count(*) from private.payment_disputes d join private.payment_attempts a on a.id = d.attempt_id
+            where a.hold_id = '${f.hold}')`),
+      ).toEqual(["requested|1"]);
+    });
   },
 );

@@ -463,7 +463,7 @@ alter function public.payment_details(text) volatile;
 -- ---------------------------------------------------------------------------
 create or replace function private.claim_refunds() returns table(id uuid, reference text, amount_minor bigint)
 language plpgsql security definer set search_path = '' as $$
-declare v_stuck uuid[];
+declare v_stuck uuid[]; v_ready uuid[];
 begin
   -- Unknown submissions are never blindly retried. A payment another job is
   -- working on is left for the next run.
@@ -478,9 +478,18 @@ begin
     select distinct r.attempt_id, 'refund_unknown' from private.payment_refunds r
     where r.attempt_id = any(v_stuck) and r.state = 'reconcile'
     on conflict do nothing;
+  -- Lock the payments first, then look for disputes in a new statement: a
+  -- dispute that is being recorded holds the payment, and one that has just
+  -- been recorded is only visible to a statement that starts after the lock.
+  select coalesce(array_agg(s.id), '{}') into v_ready from (
+    select a.id from private.payment_attempts a
+    where exists (select from private.payment_refunds r where r.attempt_id = a.id and r.state = 'requested')
+      and not exists (select from private.payment_disputes d where d.attempt_id = a.id)
+    order by (select min(r.created_at) from private.payment_refunds r where r.attempt_id = a.id and r.state = 'requested'), a.id
+    for update skip locked limit 2) s;
   return query with batch as (
     select r.id from private.payment_refunds r
-    where r.state = 'requested'
+    where r.state = 'requested' and r.attempt_id = any(v_ready)
       and not exists (select from private.payment_disputes d where d.attempt_id = r.attempt_id)
     order by r.created_at, r.id for update skip locked limit 2
   ), claimed as (
