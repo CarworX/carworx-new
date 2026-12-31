@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { Browser, createConfirmedUser, signIn, sqlRows } from "./harness";
+import { Browser, createConfirmedUser, signIn, sql, sqlRows } from "./harness";
 
 /** C3: saved businesses, through the built Worker and the seeded catalogue. */
 const SEED = "ca7c1000-0000-4000-8000-000000000001";
@@ -66,4 +66,27 @@ it("refuses a business that isn't live, a missing token and a stranger", async (
   const visitor = await new Browser().send(`/account/saved?add=${SEED}`);
   expect(visitor.status).toBe(302);
   expect(visitor.location).toContain("/sign-in");
+});
+
+it("lets a person clear saved businesses that are no longer listed", async () => {
+  const dee = await signIn((await createConfirmedUser("saved-dee")).email);
+  await dee.send("/account/saved");
+  await dee.send("/account/saved/ids", {
+    form: { listing: SEED, intent: "save" },
+  });
+  // Without scripts, each card still has its own Remove button.
+  expect((await dee.send("/account/saved")).body).toContain("<noscript>");
+  sql(
+    `update public.listings set status='suspended' where public_id='${SEED}'`,
+  );
+  try {
+    expect((await dee.send("/account/saved")).body).toContain("Remove");
+    const cleared = await dee.send("/account/saved", {
+      form: { intent: "remove-unlisted" },
+    });
+    expect(cleared.status).toBe(302);
+    expect(await ids(dee)).toEqual([]);
+  } finally {
+    sql(`update public.listings set status='live' where public_id='${SEED}'`);
+  }
 });

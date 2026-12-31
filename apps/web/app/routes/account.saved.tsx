@@ -68,12 +68,41 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 /** Without scripts, a heart posts here and lands on the list. */
 export async function action({ request, context }: Route.ActionArgs) {
   const signedIn = await requireSignedIn(request, context.security);
-  const result = await changeSaved(signedIn.supabase, await request.formData());
+  const form = await request.formData();
+  const result =
+    form.get("intent") === "remove-unlisted"
+      ? await removeUnlisted(signedIn.supabase, signedIn.config)
+      : await changeSaved(signedIn.supabase, form);
   if (result === "done") throwRedirect("/account/saved", signedIn.headers);
   return data(
     { problem: PROBLEM[result] },
     { status: SAVED_STATUS[result], headers: signedIn.headers },
   );
+}
+
+/** Saved businesses that aren't listed can't show a heart of their own. */
+async function removeUnlisted(
+  db: Parameters<typeof savedIds>[0],
+  config: Parameters<typeof listingsByIds>[0],
+): Promise<SavedResult> {
+  const ids = await savedIds(db);
+  if (ids === null) return "failed";
+  try {
+    const live = new Set(
+      (await listingsByIds(config, ids)).map((l) => l.public_id),
+    );
+    for (const id of ids.filter((i) => !live.has(i))) {
+      const form = new FormData();
+      form.set("listing", id);
+      form.set("intent", "remove");
+      const result = await changeSaved(db, form);
+      if (result !== "done") return result;
+    }
+    return "done";
+  } catch (error) {
+    if (!(error instanceof CatalogueUnavailable)) throw error;
+    return "failed";
+  }
 }
 
 const PROBLEM: Record<Exclude<SavedResult, "done">, string> = {
@@ -116,12 +145,23 @@ export default function SavedBusinesses({
       {items.length > 0 ? (
         <div className="cx-lgrid">
           {items.map((item) => (
-            <ListingCard
-              key={item.public_id}
-              listing={item}
-              hours={item.hours}
-              now={new Date(now)}
-            />
+            <div key={item.public_id} className="grid content-start gap-2">
+              <ListingCard
+                listing={item}
+                hours={item.hours}
+                now={new Date(now)}
+              />
+              {/* Without scripts a heart can't know it's already on. */}
+              <noscript>
+                <form method="post" action="/account/saved">
+                  <CsrfField token={csrf} />
+                  <input type="hidden" name="listing" value={item.public_id} />
+                  <Button type="submit" name="intent" value="remove">
+                    Remove {item.display_name}
+                  </Button>
+                </form>
+              </noscript>
+            </div>
           ))}
         </div>
       ) : offer ? null : (
@@ -140,6 +180,14 @@ export default function SavedBusinesses({
             : `${String(hidden)} saved businesses aren't listed right now.`}{" "}
           They come back here if they&rsquo;re listed again.
         </p>
+      ) : null}
+      {hidden > 0 ? (
+        <form method="post" action="/account/saved">
+          <CsrfField token={csrf} />
+          <Button type="submit" name="intent" value="remove-unlisted">
+            Remove {hidden === 1 ? "it" : "them"} from my list
+          </Button>
+        </form>
       ) : null}
     </SitesShell>
   );
