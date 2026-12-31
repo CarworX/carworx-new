@@ -116,7 +116,7 @@ create function tests.hold(p_k text) returns uuid language sql stable security d
   select hold_id from public.bookings where id = tests.id(p_k) $$;
 grant execute on all functions in schema tests to anon, authenticated, booking_contract;
 
-select plan(139);
+select plan(143);
 
 -- ===== A18 capacity N, staggered case (plan §5 C1). Bay capacity 2, day 0 =====
 select tests.put('r1', private.reserve('c6000000-0000-4000-8000-000000000001', tests.span('09:00','10:00'), 'booking'));
@@ -506,6 +506,26 @@ do $$ begin perform public.reschedule_booking(tests.id('mv2'), tests.at('07:00',
 reset role; select tests.act('c0000000-0000-4000-8000-000000000007'); set local role authenticated;
 select is(public.cancel_booking(tests.id('mv2')), 'cancelled_refund_requested', 'late move: if the business moved it, the customer can cancel for a refund');
 reset role;
+-- The business moves a job from days away to a few hours away.
+select tests.put('mv3', tests.book('c0000000-0000-4000-8000-000000000007', 'c7000000-0000-4000-8000-000000000001', tests.at('08:00',6)));
+do $$ begin perform tests.paid(tests.id('mv3')); end $$;
+select tests.act('c0000000-0000-4000-8000-000000000001'); set local role authenticated;
+do $$ begin perform public.reschedule_booking(tests.id('mv3'), tests.at('08:00',7)); end $$;
+reset role;
+select ok((select moved_by_business from public.bookings where id = tests.id('mv3')), 'business move: remembered');
+update public.bookings set during = tstzrange(now() + interval '3 hours', now() + interval '4 hours', '[)') where id = tests.id('mv3');
+savepoint moved_by_business;
+select tests.act('c0000000-0000-4000-8000-000000000007'); set local role authenticated;
+select is(public.cancel_booking(tests.id('mv3')), 'cancelled_refund_requested', 'business move: a full refund, however short the notice');
+reset role;
+select is((select amount_minor from private.payment_refunds r where r.attempt_id = (select id from private.payment_attempts where booking_id = tests.id('mv3'))),
+  25000::bigint, 'business move: all of the money');
+rollback to moved_by_business;
+select tests.act('c0000000-0000-4000-8000-000000000007'); set local role authenticated;
+do $$ begin perform public.reschedule_booking(tests.id('mv3'), tests.at('08:00',7)); end $$;
+reset role;
+select results_eq($$select moved_by_business, moved_late from public.bookings where id = tests.id('mv3')$$, $$values (false, false)$$,
+  'business move: once the customer picks a time themselves, the normal 24-hour rule applies');
 
 -- ===== Late extra-work payment is refund-only (PR 102 review) =====
 select tests.put('lp', tests.book('c0000000-0000-4000-8000-000000000006', 'c7000000-0000-4000-8000-000000000001', tests.at('17:00',6)));

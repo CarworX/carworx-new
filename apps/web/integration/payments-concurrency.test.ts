@@ -139,5 +139,37 @@ describe.skipIf(spawnSync("psql", ["--version"]).status !== 0)(
         ),
       ).toEqual([]);
     });
+
+    it("refund messages and the refund job never block each other", async () => {
+      // Both lock the payment before its refunds (migration part 8).
+      const jobs = Array.from({ length: 4 }, () => {
+        const f = fixture();
+        const key = randomUUID().replaceAll("-", "").repeat(2);
+        const provider = String(Math.trunc(Math.random() * 1e12) + 1);
+        const refund = randomUUID();
+        sql(`select private.prepare_payment('${f.hold}', '${f.customer}');
+          update private.payment_attempts set state = 'paid' where hold_id = '${f.hold}';
+          insert into private.payment_refunds(id, attempt_id, amount_minor, reason, actor, state, updated_at)
+            select '${refund}', id, 1000, 'Synthetic', 'test/${refund}', 'submitting', now() - interval '5 minutes'
+            from private.payment_attempts where hold_id = '${f.hold}';
+          insert into private.payment_inbox(event_key, reference, kind, provider_id, amount_minor, currency, status)
+            select '${key}', reference, 'refund.processed', '${provider}', 1000, 'ZAR', 'processed'
+            from private.payment_attempts where hold_id = '${f.hold}';`);
+        return [
+          run(`do $$ declare v text; begin
+            select reference into v from private.payment_attempts where hold_id = '${f.hold}' for update;
+            perform pg_sleep(0.2);
+            perform private.apply_verified_adjustment('${key}', v, '${provider}', 1000, 'processed', '${refund}');
+          end $$;`),
+          run("select pg_sleep(0.1); select private.claim_refunds();"),
+        ];
+      }).flat();
+      const results = await Promise.allSettled(jobs);
+      expect(
+        results.flatMap((r) =>
+          r.status === "rejected" ? [String(r.reason)] : [],
+        ),
+      ).toEqual([]);
+    });
   },
 );

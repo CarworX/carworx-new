@@ -328,11 +328,15 @@ end $$;
 -- ---------------------------------------------------------------------------
 -- 6. Moving a booking is no way round the 24-hour refund rule: a customer who
 --    moves it less than 24 hours before the start keeps the place, but not the
---    refund. If the business moves it, the refund right comes back.
+--    refund. After the business moves it, however short the notice, the
+--    customer can cancel for a full refund until the job starts or until they
+--    move it themselves.
 --    Paid extra work moves with its job; before, it kept the old time, and
 --    once that had passed the customer couldn't cancel the job at all.
 -- ---------------------------------------------------------------------------
 alter table public.bookings add column moved_late boolean not null default false;
+alter table public.bookings add column moved_by_business boolean not null default false;
+comment on column public.bookings.moved_by_business is 'The business made the last move, so the customer can cancel for a full refund until the start.';
 comment on column public.bookings.moved_late is 'The customer moved this booking less than 24 hours before its start, so cancelling it gives no refund.';
 
 create or replace function private.reschedule_booking(p_booking uuid, p_new_starts_at timestamptz)
@@ -374,11 +378,14 @@ begin
   if v_res is null then raise exception 'capacity_full' using errcode = 'P0001'; end if;
   -- Only now release the old slot (A28: a failure above kept it).
   if v_old is not null then perform private.release_reservation(v_old, 'released'); end if;
-  v_late := v_actor = 'customer' and (b.moved_late or lower(b.during) - now() < interval '24 hours');
-  update public.bookings set during = v_new, moved_late = v_late, resource_id = (select resource_id from public.reservations where id = v_res),
+  -- Moving a time the business chose is never "late": cancelling would have
+  -- given the money back anyway.
+  v_late := v_actor = 'customer' and not b.moved_by_business
+    and (b.moved_late or lower(b.during) - now() < interval '24 hours');
+  update public.bookings set during = v_new, moved_late = v_late, moved_by_business = (v_actor = 'provider'), resource_id = (select resource_id from public.reservations where id = v_res),
     reschedule_count = reschedule_count + 1, updated_at = now()
   where id = b.id;
-  update public.bookings set during = v_new, moved_late = v_late, updated_at = now()
+  update public.bookings set during = v_new, moved_late = v_late, moved_by_business = (v_actor = 'provider'), updated_at = now()
   where parent_booking_id = b.id and state in ('awaiting_payment','confirmed');
   perform private.booking_log(b.id, 'rescheduled', jsonb_build_object('by', v_actor));
 end $$;
@@ -407,6 +414,7 @@ begin
     v_refund := case
       when v_actor in ('provider','admin') then b.amount_minor
       when b.state = 'paid_after_expiry' then b.amount_minor
+      when b.moved_by_business then b.amount_minor
       when b.moved_late then 0
       when lower(b.during) - now() >= interval '24 hours' then b.amount_minor
       else 0 end;
@@ -428,4 +436,78 @@ begin
     end if;
   end if;
   return v_outcome;
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- 7. One payment, as its customer or the business may see it. A business's
+--    owner or manager needs the team's two-step sign-in, as for bookings, and
+--    an account that is being closed no longer acts for a business.
+-- ---------------------------------------------------------------------------
+create or replace function private.payment_details(p_reference text) returns jsonb
+language sql volatile security definer set search_path = '' as $$
+ select jsonb_build_object('id',a.id,'booking_id',a.booking_id,'reference',a.reference,
+ 'amount_minor',a.amount_minor,'currency',a.currency,'state',private.payment_state(a.booking_id),
+ 'late_payment',exists(select from private.payment_cases c where c.attempt_id=a.id and c.kind='late_payment' and c.status='open'),
+ 'checkout_url',case when a.customer_id=auth.uid() and a.state='ready' and a.hold_expires_at>now() then a.checkout_url end)
+ from private.payment_attempts a where a.reference=p_reference and
+ (a.customer_id=auth.uid() or private.is_platform_admin()
+  or (private.has_org_role(a.organisation_id,array['owner','manager']) and private.org_mfa_satisfied(a.organisation_id)
+      and not exists (select from private.account_closures c where c.user_id=auth.uid())))
+$$;
+alter function public.payment_details(text) volatile;
+
+-- ---------------------------------------------------------------------------
+-- 8. Refund jobs: the payment is always locked before its refunds, and a
+--    payment with a dispute is never refunded by itself as well: the bank may
+--    already have given that money back. An admin decides (money page, B5).
+-- ---------------------------------------------------------------------------
+create or replace function private.claim_refunds() returns table(id uuid, reference text, amount_minor bigint)
+language plpgsql security definer set search_path = '' as $$
+declare v_stuck uuid[];
+begin
+  -- Unknown submissions are never blindly retried. A payment another job is
+  -- working on is left for the next run.
+  select coalesce(array_agg(s.id), '{}') into v_stuck from (
+    select a.id from private.payment_attempts a
+    where exists (select from private.payment_refunds r where r.attempt_id = a.id
+      and (r.state = 'reconcile' or (r.state = 'submitting' and r.updated_at < clock_timestamp() - interval '2 minutes')))
+    order by a.id for update skip locked) s;
+  update private.payment_refunds r set state = 'reconcile'
+    where r.attempt_id = any(v_stuck) and r.state = 'submitting' and r.updated_at < clock_timestamp() - interval '2 minutes';
+  insert into private.payment_cases(attempt_id, kind)
+    select distinct r.attempt_id, 'refund_unknown' from private.payment_refunds r
+    where r.attempt_id = any(v_stuck) and r.state = 'reconcile'
+    on conflict do nothing;
+  return query with batch as (
+    select r.id from private.payment_refunds r
+    where r.state = 'requested'
+      and not exists (select from private.payment_disputes d where d.attempt_id = r.attempt_id)
+    order by r.created_at, r.id for update skip locked limit 2
+  ), claimed as (
+    update private.payment_refunds r set state = 'submitting', updated_at = clock_timestamp()
+    from batch where r.id = batch.id returning r.*
+  ) select r.id, a.reference, r.amount_minor from claimed r join private.payment_attempts a on a.id = r.attempt_id;
+end $$;
+
+create or replace function private.record_refund(p_id uuid, p_provider text, p_amount bigint, p_state text)
+returns void language plpgsql security definer set search_path = '' as $$
+declare r private.payment_refunds; b uuid; next_state text;
+begin
+ select a.booking_id into b from private.payment_attempts a
+  where a.id=(select attempt_id from private.payment_refunds where id=p_id) for update;
+ select * into r from private.payment_refunds where id=p_id for update;
+ if not found or r.amount_minor<>p_amount or p_provider !~ '^[1-9][0-9]{0,29}$'
+ or (r.provider_id is not null and r.provider_id<>p_provider)
+ or p_state is null or p_state not in('pending','processing','processed','failed','needs-attention')
+ then raise exception 'refund_verification_invalid' using errcode='P0001'; end if;
+ if r.state='processed' then return; end if;
+ next_state:=case when p_state='processed' then 'processed' when p_state='failed' then 'failed'
+ when p_state='needs-attention' then 'reconcile' else 'pending' end;
+ -- Never revive a failed reservation automatically; an operator must investigate.
+ if r.state='failed' and next_state<>'failed' then
+  perform private.flag_payment(r.attempt_id,'refund_unknown'); return;
+ end if;
+ update private.payment_refunds set provider_id=p_provider,state=next_state,updated_at=clock_timestamp() where id=r.id;
+ if next_state<>r.state then insert into private.payment_event(booking_id,kind)
+ values(b,case next_state when 'processed' then 'refunded' when 'failed' then 'refund_failed' else 'refund_pending' end); end if;
 end $$;

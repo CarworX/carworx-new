@@ -473,9 +473,10 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 
 ## 2026-12-31 — Claude, payment tables (plan step B2)
 
-- The three payment migrations from `phase-3` (PR 102) are re-dated to `20261231060000` to `060200` with no other change; `20261231060300_money_on_current_main.sql` adds that branch's own later fixes. Test money only: the tables refuse any other mode.
+- The three payment migrations from `phase-3` (PR 102) are re-dated to `20261231061000` to `061200` with no other change; `20261231061300_money_on_current_main.sql` adds that branch's own later fixes. Test money only: the tables refuse any other mode.
 - **Fixed on the way:** a late payment that was already partly refunded can now get the rest back (before, it could be neither refunded nor rebooked). An open payment dispute keeps the job's address past 90 days until it is resolved.
-- **Refund rule closed:** a customer who moves a booking less than 24 hours before its start can no longer cancel the moved booking for a refund. If the business moves it, the refund right comes back. Paid extra work now moves with its job.
+- **Refund rule closed:** a customer who moves a booking less than 24 hours before its start can no longer cancel the moved booking for a refund. After the business moves it, the customer can cancel for a full refund until the start, or until they move it themselves. Paid extra work now moves with its job.
 - **One lock order** (quote, parent booking, booking, slot, payment) for paying, cancelling, quoting and expiring, so they can't block each other.
 - **Race tests:** 12 sessions at once open one payment, store one message and confirm the booking once; payments, cancellations and the clean-up running together all finish.
+- **After review:** payment details follow the team's two-step rule and refuse an account that is closing; a refund is never sent while its payment has a dispute, because the bank may take the same money back (an admin decides, on the B5 money page).
 - Nothing calls Paystack yet; that is B5.

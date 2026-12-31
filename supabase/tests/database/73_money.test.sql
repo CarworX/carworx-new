@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=public,extensions;
-select plan(22);
+select plan(25);
 insert into auth.users(id,email) values
  ('ad210000-0000-4000-8000-000000000001','money.customer@example.test'),
  ('ad210000-0000-4000-8000-000000000002','money.other@example.test');
@@ -51,6 +51,12 @@ select is((select count(*) from private.payment_effects where attempt_id=(select
 create temporary table money_refund as select private.request_refund('ad210000-0000-4000-8000-000000000007',1000,'Synthetic partial refund','test/refund') as id;
 select is(private.request_refund('ad210000-0000-4000-8000-000000000007',1000,'Synthetic partial refund','test/refund'),(select id from money_refund),'A29 refund idempotency key collapses replay');
 select throws_ok($$select private.request_refund('ad210000-0000-4000-8000-000000000007',2000,'Synthetic partial refund','test/refund')$$,'P0001','refund_key_conflict','A29 conflicting refund replay fails');
+insert into private.payment_disputes(provider_id,attempt_id,amount_minor,state) values('777',(select (value->>'id')::uuid from money_first),12500,'open');
+select is((select count(*) from private.claim_refunds()),0::bigint,'a disputed payment is not refunded as well');
+update private.payment_disputes set state='resolved' where provider_id='777';
+select is((select count(*) from private.claim_refunds()),0::bigint,'nor by itself once the dispute is over: the bank may have paid it back');
+delete from private.payment_disputes where provider_id='777';
+select is((select amount_minor from private.claim_refunds()),1000::bigint,'without a dispute the refund goes out');
 select ok(not has_table_privilege('money_server','private.payment_attempts','select'),'money login has no direct ledger read');
 select ok(pg_has_role('money_server','booking_contract','usage'),'money login inherits booking contract');
 select * from finish();
