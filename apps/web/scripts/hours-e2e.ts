@@ -181,7 +181,8 @@ async function shot(p: Page, name: string) {
 async function copyMonday(p: Page) {
   const reply = p.waitForResponse(
     (r) =>
-      r.request().method() === "POST" && r.url().includes("/provider/hours/"),
+      r.request().method() === "POST" &&
+      r.url().includes("/my-business/hours/"),
   );
   await p.getByRole("button", { name: "Copy Monday to weekdays" }).click();
   await reply;
@@ -218,18 +219,18 @@ try {
     deviceScaleFactor: 2,
   });
   const p = await context.newPage();
-  await p.goto(`${ORIGIN}/auth/sign-in`);
+  await p.goto(`${ORIGIN}/sign-in`);
   await p.getByLabel("Email").fill(email);
   await p.getByLabel("Password").fill(PASSWORD);
   await p.getByRole("button", { name: "Sign in", exact: true }).click();
   await p.waitForLoadState("networkidle");
 
-  await p.goto(`${ORIGIN}/provider`);
+  await p.goto(`${ORIGIN}/my-business`);
   await p
     .locator(`[data-listing="${listing}"]`)
     .getByRole("link", { name: "Opening hours" })
     .click();
-  await p.waitForURL(`${ORIGIN}/provider/hours/${listing}`);
+  await p.waitForURL(`${ORIGIN}/my-business/hours/${listing}`);
   check(
     "editor starts from the defaults, Sunday closed",
     !(await p.getByRole("switch", { name: "Open on Sunday" }).isChecked()) &&
@@ -278,7 +279,7 @@ try {
       deviceScaleFactor: 2,
     })
   ).newPage();
-  await visitor.goto(`${ORIGIN}/p/${listing}`);
+  await visitor.goto(`${ORIGIN}/business/${listing}`);
   const table = visitor.locator("#hours table");
   check(
     "public table has seven days",

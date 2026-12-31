@@ -24,6 +24,8 @@ import {
   drainScheduledMail,
 } from "../app/server/mail/runtime.server";
 
+import { forward, forwardTo } from "../app/server/addresses";
+import { listingSlug } from "../app/server/catalogue/public";
 import { withFreshSession } from "../app/auth/renew-session.server";
 import {
   withSecurityBoundary,
@@ -38,6 +40,8 @@ declare module "react-router" {
     };
     /** Set by the T5 security boundary for every request. */
     security: SecurityContext;
+    /** False while a page is drawn as the answer to a form post. */
+    reading: boolean;
   }
 }
 
@@ -71,11 +75,21 @@ export default {
     }
     // Every request passes the T5 boundary: Origin and CSRF checks before the
     // app runs, cache, cookie, redirect and security headers after it.
-    return withSecurityBoundary(request, env, (checked, security) =>
-      withFreshSession(checked, security.config, (fresh) =>
-        requestHandler(fresh, { cloudflare: { env, ctx }, security }),
-      ),
-    );
+    return withSecurityBoundary(request, env, async (checked, security) => {
+      const { config } = security;
+      // Old and misspelled page addresses go to the one real address first.
+      const moved = await forwardTo(checked, (id) =>
+        config ? listingSlug(config, id) : Promise.resolve(null),
+      );
+      if (moved !== null) return forward(moved);
+      return withFreshSession(checked, config, (fresh) =>
+        requestHandler(fresh, {
+          cloudflare: { env, ctx },
+          security,
+          reading: fresh.method === "GET" || fresh.method === "HEAD",
+        }),
+      );
+    });
   },
   // Keep the minute mail drain separate from the daily retention job.
   async scheduled(controller, env) {

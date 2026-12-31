@@ -104,7 +104,7 @@ describe("close my account", () => {
     // Signed out on every device.
     const other = await second.send("/account/profile");
     expect(other.status).toBe(302);
-    expect(other.location).toContain("/auth/sign-in");
+    expect(other.location).toContain("/sign-in");
   });
 
   it("asks to reinstate after signing back in, and restores nothing silently", async () => {
@@ -168,9 +168,7 @@ describe("close my account", () => {
     });
     expect(noCsrf.status).toBe(403);
     expect(closing(user.id)).toEqual(["0"]);
-    expect((await new Browser().send(PATH)).location).toContain(
-      "/auth/sign-in",
-    );
+    expect((await new Browser().send(PATH)).location).toContain("/sign-in");
   });
 
   it("lets a sole owner close their account once their business is closed", async () => {

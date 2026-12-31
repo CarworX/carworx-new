@@ -195,9 +195,9 @@ try {
   page.setDefaultTimeout(10_000);
 
   // 1. Sign in with a native form post.
-  const signIn = await page.goto(`${ORIGIN}/auth/sign-in?returnTo=/account`);
+  const signIn = await page.goto(`${ORIGIN}/sign-in?returnTo=/account`);
   console.log(
-    `info  /auth/sign-in Referrer-Policy: ${String(signIn?.headers()["referrer-policy"])}`,
+    `info  /sign-in Referrer-Policy: ${String(signIn?.headers()["referrer-policy"])}`,
   );
   const probe = await context.newPage();
   await probe.setContent(
@@ -216,7 +216,7 @@ try {
   );
 
   // 2. Reach aal2 with TOTP, still without JavaScript.
-  await page.goto(`${ORIGIN}/auth/mfa?returnTo=/admin/support`);
+  await page.goto(`${ORIGIN}/sign-in/security-code?returnTo=/admin/support`);
   await page
     .getByRole("button", { name: "Set up an authenticator app" })
     .click();

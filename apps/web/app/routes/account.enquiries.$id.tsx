@@ -289,7 +289,7 @@ export default function MyEnquiryPage({
             <Steps steps={steps} />
             {answered && !e.declined ? (
               <ButtonLink
-                href={`/p/${e.listing}/review`}
+                href={`/business/${e.listing}/review`}
                 variant="outline"
                 size="sm"
               >

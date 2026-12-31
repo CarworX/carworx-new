@@ -1,3 +1,4 @@
+import { businessHref } from "../../addresses";
 import { topCategoryOf } from "../../catalogue/taxonomy";
 import { StatusLabel } from "../Chip";
 import { Icon } from "../Icon";
@@ -5,6 +6,7 @@ import { SERVICES } from "../services";
 
 export interface ListingSummary {
   public_id: string;
+  slug?: string | null | undefined;
   display_name: string;
   metro: string;
   mode: string;
@@ -94,7 +96,7 @@ export function ListingResult({
             </div>
           ) : null}
           <h3>
-            <a href={`/p/${listing.public_id}`}>{listing.display_name}</a>
+            <a href={businessHref(listing)}>{listing.display_name}</a>
           </h3>
           <p className="m">{where}</p>
         </div>

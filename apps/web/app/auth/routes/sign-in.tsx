@@ -150,7 +150,7 @@ export default function SignIn({
       )}
       {problem === "email_not_confirmed" && (
         <p>
-          <Link to="/auth/check-email?resend=signup">
+          <Link to="/sign-in/check-email?resend=signup">
             Send a new confirmation link
           </Link>
         </p>
@@ -184,15 +184,15 @@ export default function SignIn({
         </button>
       </Form>
       <p>
-        <Link to="/auth/forgot-password">Forgot your password?</Link>
+        <Link to="/sign-in/forgot-password">Forgot your password?</Link>
       </p>
       <p>
         New to CarworX?{" "}
         <Link
           to={
             loaderData.returnTo
-              ? `/auth/sign-up?returnTo=${encodeURIComponent(loaderData.returnTo)}`
-              : "/auth/sign-up"
+              ? `/sign-up?returnTo=${encodeURIComponent(loaderData.returnTo)}`
+              : "/sign-up"
           }
         >
           Create an account

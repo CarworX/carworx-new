@@ -544,7 +544,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
         503,
       );
     // unenroll does not refresh the session, so this cookie's token would
-    // still say aal2. Refresh now so the page and /auth/mfa see the new level
+    // still say aal2. Refresh now so the page and /sign-in/security-code see the new level
     // (Set-Cookie goes out in signedIn.headers).
     const refreshed = await signedIn.supabase.auth.refreshSession();
     // A security change ends every other session, whether or not the refresh
@@ -782,14 +782,14 @@ export default function Settings({
                     : "Two-step sign-in is off."}
               </p>
               {loaderData.aal !== "aal2" ? (
-                <ButtonLink href="/auth/mfa?returnTo=%2Faccount%2Fsecurity">
+                <ButtonLink href="/sign-in/security-code?returnTo=%2Faccount%2Fsecurity">
                   {loaderData.enrolled
                     ? "Verify with your authenticator"
                     : "Set up two-step sign-in"}
                 </ButtonLink>
               ) : null}
               <h3 className="type-title">Password and devices</h3>
-              <a className="cx-tlink" href="/auth/forgot-password">
+              <a className="cx-tlink" href="/sign-in/forgot-password">
                 Reset your password
               </a>
               <form method="post">
@@ -978,7 +978,7 @@ export default function Settings({
                       <ButtonLink
                         variant="outline"
                         size="sm"
-                        href={`/provider#business-${membership.organisation_id}`}
+                        href={`/my-business#business-${membership.organisation_id}`}
                         aria-label={`Open ${membership.organisations.name} workspace`}
                       >
                         Open workspace
@@ -1020,7 +1020,7 @@ export default function Settings({
             </>
           )}
         </section>
-        <form method="post" action="/auth/sign-out">
+        <form method="post" action="/sign-out">
           <CsrfField token={csrf} />
           <Button type="submit">Sign out</Button>
         </form>

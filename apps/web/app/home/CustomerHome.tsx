@@ -1,6 +1,7 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { Link } from "react-router";
 
+import { businessHref } from "../addresses";
 import type { PublicListing } from "../server/catalogue/public";
 import { Button } from "../ui/Button";
 import { ListingCard } from "../sites/ListingCard";
@@ -25,10 +26,14 @@ export function greetingFor(now: Date): string {
 
 /** The service row: the four categories, then fines. */
 const ROW = [
-  { key: "wash", label: "Wash", to: "/c/wash-and-detailing" },
-  { key: "repairs", label: "Repairs", to: "/c/repairs-and-maintenance" },
-  { key: "glass", label: "Glass", to: "/c/glass-repair-and-replacement" },
-  { key: "tyres", label: "Tyres", to: "/c/tyres-and-wheel-alignment" },
+  { key: "wash", label: "Wash", to: "/services/wash-and-detailing" },
+  { key: "repairs", label: "Repairs", to: "/services/repairs-and-maintenance" },
+  {
+    key: "glass",
+    label: "Glass",
+    to: "/services/glass-repair-and-replacement",
+  },
+  { key: "tyres", label: "Tyres", to: "/services/tyres-and-wheel-alignment" },
   { key: "fines", label: "Fines", to: "/fines/mine" },
 ] as const;
 
@@ -57,7 +62,8 @@ export function CustomerHome({
 
   return (
     <div className="cx-home cx-customer">
-      <AnnouncementBar /><div className="cx-shell-top">
+      <AnnouncementBar />
+      <div className="cx-shell-top">
         <SiteHeader />
       </div>
       <main id="top" className="cx-cust">
@@ -108,7 +114,7 @@ export function CustomerHome({
                 <h2 id="row-nearby">Browse businesses</h2>
                 <small>Listed on CarworX, in every category</small>
               </div>
-              <Link to="/c/wash-and-detailing">See all →</Link>
+              <Link to="/services/wash-and-detailing">See all →</Link>
             </div>
             <div className="cx-rail">
               {nearby.map((l) => (
@@ -165,7 +171,11 @@ export function CustomerHome({
             </div>
             <div className="cx-rail">
               {recent.map((r) => (
-                <Link key={r.id} className="cx-rcard" to={`/p/${r.id}`}>
+                <Link
+                  key={r.id}
+                  className="cx-rcard"
+                  to={businessHref({ public_id: r.id, slug: r.slug })}
+                >
                   <span className="cx-rcard-name">{r.name}</span>
                   <span className="cx-rcard-svc">{r.service}</span>
                 </Link>
@@ -186,7 +196,7 @@ function FinesCard() {
         <h2 id="fines-h">Check your traffic fines</h2>
         <p>Confirm your ID once, then see and pay fines here.</p>
       </div>
-      <Link className="cx-btn primary" to="/fines/verify">
+      <Link className="cx-btn primary" to="/fines/confirm-id">
         Get started
       </Link>
     </section>

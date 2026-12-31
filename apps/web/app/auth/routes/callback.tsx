@@ -53,7 +53,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     const query = new URLSearchParams({ error });
     if (requested !== "" && requested !== DEFAULT_AFTER_SIGN_IN)
       query.set("returnTo", requested);
-    return redirect(`/auth/sign-${signup ? "up" : "in"}?${query}`, {
+    return redirect(`/sign-${signup ? "up" : "in"}?${query}`, {
       headers: auth.headers,
     });
   };

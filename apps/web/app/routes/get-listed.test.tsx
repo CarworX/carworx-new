@@ -62,7 +62,7 @@ function render(step: string, extra: Record<string, unknown> = {}) {
     .replace(/&amp;/g, "&");
 }
 
-describe("/provider/get-listed: the preview application", () => {
+describe("/my-business/get-listed: the preview application", () => {
   it("draws the focused bar, rail, segment bar and listing card", () => {
     const h = render("business");
     expect(h).toContain('class="ob-navwrap"');
@@ -91,14 +91,14 @@ describe("/provider/get-listed: the preview application", () => {
     expect(first?.[1]).toBe("Next");
     const check = render("check");
     expect(check).toMatch(
-      /<a class="cx-btn outlined sm" href="\/provider">Exit<\/a>/,
+      /<a class="cx-btn outlined sm" href="\/my-business">Exit<\/a>/,
     );
     expect(check).not.toContain('name="exit"');
   });
   it("business: name and role as real fields", () => {
     const h = render("business");
     expect(h).toContain("Tell us who you are");
-    expect(h).toContain('href="/provider/get-listed/claim"');
+    expect(h).toContain('href="/list-your-business/claim"');
     expect(h).toContain('name="businessName"');
     expect(h).toContain('value="Shine Bay Car Wash"');
     expect(h).toMatch(/name="role" value="owner"[^>]*checked/);
@@ -154,7 +154,7 @@ describe("/provider/get-listed: the preview application", () => {
     expect(h).toContain("Application sent");
     expect(h).toContain("Sent · 2026-11-17 09:04 SAST");
     expect(h).toContain("What happens next");
-    expect(h).toContain('href="/provider"');
+    expect(h).toContain('href="/my-business"');
     expect(h).not.toContain("booking");
   });
 });

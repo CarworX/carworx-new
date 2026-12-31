@@ -1,5 +1,5 @@
 /**
- * /p/:publicId/review: write or edit your one review of a business (A8, B-23).
+ * /business/:name/review: write or edit your one review of a business (A8, B-23).
  * Signed out, the visitor goes to sign-in and comes back here. Only a customer
  * who has messaged the business can post; anyone else sees "Message them first".
  */
@@ -12,7 +12,9 @@ import { CsrfField } from "../auth/ui";
 import { Button } from "../ui/Button";
 import { PublicShell } from "../ui/public/PublicShell";
 import { StatusNote } from "../ui/Note";
-import { listingById } from "../server/catalogue/public";
+import { businessHref } from "../addresses";
+import { toRealAddress } from "../server/catalogue/address";
+import { listingByAddress } from "../server/catalogue/public";
 import {
   canReview,
   deleteMyReview,
@@ -36,22 +38,23 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export async function loader({ request, params, context }: Route.LoaderArgs) {
   const config = context.security.config;
   if (!config) throwStatus(503);
-  const listing = await listingById(config, params.publicId);
+  const listing = await listingByAddress(config, params.name);
   if (!listing) throwStatus(404);
+  toRealAddress(request, context, params.name, listing);
   const signedIn = await getSignedIn(request, context.security);
   const here = new URL(request.url).pathname;
   if (signedIn === null)
-    throwRedirect(`/auth/sign-in?returnTo=${encodeURIComponent(here)}`);
+    throwRedirect(`/sign-in?returnTo=${encodeURIComponent(here)}`);
   const headers = signedIn.headers;
   headers.set("Cache-Control", "private, no-store");
 
-  const can = await canReview(signedIn.supabase, params.publicId);
-  const mine = await myReview(signedIn.supabase, params.publicId);
+  const can = await canReview(signedIn.supabase, listing.public_id);
+  const mine = await myReview(signedIn.supabase, listing.public_id);
   return data(
     {
       csrf: context.security.csrfToken,
       business: listing.display_name,
-      listingId: listing.public_id,
+      back: businessHref(listing),
       eligible: can.ok ? can.value : false,
       failed: !can.ok || !mine.ok,
       mine: mine.ok ? mine.value : null,
@@ -69,13 +72,15 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   const signedIn = await getSignedIn(request, context.security);
   if (signedIn === null)
     throwRedirect(
-      `/auth/sign-in?returnTo=${encodeURIComponent(`/p/${params.publicId}/review`)}`,
+      `/sign-in?returnTo=${encodeURIComponent(`/business/${params.name}/review`)}`,
     );
   const headers = signedIn.headers;
   headers.set("Cache-Control", "private, no-store");
+  const listing = await listingByAddress(config, params.name);
+  if (!listing) throwStatus(404, headers);
   const form = await request.formData();
   const intent = form.get("intent");
-  const back = `/p/${params.publicId}#reviews`;
+  const back = `${businessHref(listing)}#reviews`;
 
   if (intent === "delete") {
     const id = form.get("review");
@@ -116,7 +121,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       { status: 400, headers },
     );
   const saved = await saveReview(signedIn.supabase, {
-    listing: params.publicId,
+    listing: listing.public_id,
     rating,
     body,
     service: typeof service === "string" && service !== "" ? service : null,
@@ -141,9 +146,7 @@ export default function WriteReview({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { csrf, business, listingId, eligible, failed, mine, services } =
-    loaderData;
-  const back = `/p/${listingId}`;
+  const { csrf, business, back, eligible, failed, mine, services } = loaderData;
   const problem = actionData?.problem;
   return (
     <PublicShell signedIn>

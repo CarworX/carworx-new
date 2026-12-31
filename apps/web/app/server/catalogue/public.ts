@@ -24,6 +24,8 @@ export interface PublicListing {
   cover_key?: string | null;
   rating_avg?: number | null;
   rating_count?: number;
+  /** The page address, /business/<slug>. */
+  slug?: string | null;
   /** Added for cards from the scoped read; absent when unknown. */
   hours?: HoursRow[] | undefined;
 }
@@ -34,7 +36,7 @@ export interface CatalogueConfig {
 }
 
 const COLUMNS =
-  "public_id,display_name,description,metro,mode,service_slug,service_name,category_slug,category_name,public_address,public_latitude,public_longitude,verification_labels,cover_key,rating_avg,rating_count";
+  "public_id,display_name,description,metro,mode,service_slug,service_name,category_slug,category_name,public_address,public_latitude,public_longitude,verification_labels,cover_key,rating_avg,rating_count,slug";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SLUG = /^[a-z][a-z0-9-]{0,79}$/;
 export const PAGE_SIZE = 20;
@@ -92,26 +94,50 @@ export async function listingsInCategories(
   };
 }
 
-/** One live listing by public ID, or null. */
-export async function listingById(
+const ADDRESS = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/**
+ * One live listing by its page address, or null. A former address or the
+ * public ID finds it too; the page then forwards to `slug`.
+ */
+export async function listingByAddress(
+  config: CatalogueConfig,
+  address: string,
+  send: typeof fetch = fetch,
+): Promise<PublicListing | null> {
+  if (address.length > 90 || !ADDRESS.test(address)) return null;
+  const one = async (column: string, filter: string) => {
+    const query = new URLSearchParams({ select: COLUMNS, limit: "1" });
+    query.set(column, filter);
+    return (await read(config, query, send))[0] ?? null;
+  };
+  if (UUID.test(address)) return one("public_id", `eq.${address}`);
+  return (
+    (await one("slug", `eq.${address}`)) ??
+    (await one("former_slugs", `cs.{${address}}`))
+  );
+}
+
+/** A live listing's page address by public ID, or null. */
+export async function listingSlug(
   config: CatalogueConfig,
   id: string,
   send: typeof fetch = fetch,
-): Promise<PublicListing | null> {
+): Promise<string | null> {
   if (!UUID.test(id)) return null;
-  const rows = await read(
-    config,
-    new URLSearchParams({ select: COLUMNS, public_id: `eq.${id}`, limit: "1" }),
-    send,
-  );
-  return rows[0] ?? null;
+  const query = new URLSearchParams({
+    select: "slug",
+    public_id: `eq.${id}`,
+    limit: "1",
+  });
+  return (await read(config, query, send))[0]?.slug ?? null;
 }
 
 const COVER = /^covers\/[0-9a-f]{32}\.(?:jpg|png|webp)$/;
 
 type CardDetails = Pick<
   PublicListing,
-  "cover_key" | "rating_avg" | "rating_count"
+  "cover_key" | "rating_avg" | "rating_count" | "slug"
 >;
 
 /** Add photo and review summaries to search cards in one bounded public read. */
@@ -126,7 +152,7 @@ export async function listingCardDetails(
     const rows = await read(
       config,
       new URLSearchParams({
-        select: "public_id,cover_key,rating_avg,rating_count",
+        select: "public_id,cover_key,rating_avg,rating_count,slug",
         public_id: `in.(${wanted.join(",")})`,
       }),
       send,
@@ -139,6 +165,7 @@ export async function listingCardDetails(
             r.cover_key && COVER.test(r.cover_key) ? r.cover_key : null,
           rating_avg: r.rating_avg,
           rating_count: r.rating_count,
+          slug: r.slug,
         },
       ]),
     );

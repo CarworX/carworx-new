@@ -84,14 +84,14 @@ describe("/search page: the Sites preview search screen", () => {
     expect(h).not.toMatch(/name="area"[^>]*required/);
     expect(h).toContain('class="card summary"');
     expect(h).toContain('class="cx-h1"');
-    expect(h).toContain('href="/auth/sign-up"');
+    expect(h).toContain('href="/sign-up"');
   });
 
   it("results: the card's name is its one link, with labels and distance", () => {
     const h = render(results);
     expect(h).toContain("Businesses near Rosebank");
     expect(
-      h.match(/href="\/p\/de3c1000-0000-4000-8000-000000000001"/g),
+      h.match(/href="\/business\/de3c1000-0000-4000-8000-000000000001"/g),
     ).toHaveLength(1);
     expect(h).toContain("Identity checked");
     expect(h).toContain("Gauteng");
@@ -111,7 +111,7 @@ describe("/search page: the Sites preview search screen", () => {
         mobile: { items: [], next: null },
       } as never,
     });
-    expect(h).toContain('href="/demand?category="');
+    expect(h).toContain('href="/notify-me?category="');
   });
 
   it("browse results: businesses without an area, no distance chips", () => {
@@ -150,7 +150,9 @@ describe("/search page: the Sites preview search screen", () => {
       moreAll: "/search?q=Shine&all_cursor=cursor",
     });
     expect(h).toContain("Businesses matching “Shine”");
-    expect(h).toContain('href="/p/de3c1000-0000-4000-8000-000000000001"');
+    expect(h).toContain(
+      'href="/business/de3c1000-0000-4000-8000-000000000001"',
+    );
     expect(h).toContain('value="Shine"');
     expect(h).toContain("More businesses →");
     expect(h).not.toContain("Within 25 km");

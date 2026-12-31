@@ -20,7 +20,7 @@ function expectAppCookieFlags(setCookies: string[]) {
 describe("CSRF and Origin checks on the sign-in and sign-out mutations", () => {
   it("issues the CSRF cookie with strict flags and renders the token in the forms", async () => {
     const browser = new Browser();
-    const page = await browser.send("/auth/sign-in");
+    const page = await browser.send("/sign-in");
     expect(page.status).toBe(200);
     expectAppCookieFlags(page.setCookies);
     expect(page.body).toContain(`name="csrf" value="${browser.csrf()}"`);
@@ -40,8 +40,8 @@ describe("CSRF and Origin checks on the sign-in and sign-out mutations", () => {
     async (_label, init) => {
       const user = await createConfirmedUser("origin");
       const browser = new Browser();
-      await browser.send("/auth/sign-in");
-      const reply = await browser.send("/auth/sign-in", {
+      await browser.send("/sign-in");
+      const reply = await browser.send("/sign-in", {
         ...init,
         form: {
           intent: "password",
@@ -58,28 +58,28 @@ describe("CSRF and Origin checks on the sign-in and sign-out mutations", () => {
   it("refuses a post with no CSRF token, or a token that doesn't match the cookie", async () => {
     const user = await createConfirmedUser("csrf");
     const browser = new Browser();
-    await browser.send("/auth/sign-in");
+    await browser.send("/sign-in");
     const form = {
       intent: "password",
       email: user.email,
       password: PASSWORD,
     };
-    expect(
-      (await browser.send("/auth/sign-in", { form, csrf: false })).status,
-    ).toBe(403);
+    expect((await browser.send("/sign-in", { form, csrf: false })).status).toBe(
+      403,
+    );
     expect(
       (
-        await browser.send("/auth/sign-in", {
+        await browser.send("/sign-in", {
           form: { ...form, csrf: "x".repeat(43) },
         })
       ).status,
     ).toBe(403);
     // An attacker's page has its own token but not the victim's cookie.
     const attacker = new Browser();
-    await attacker.send("/auth/sign-in");
+    await attacker.send("/sign-in");
     expect(
       (
-        await browser.send("/auth/sign-in", {
+        await browser.send("/sign-in", {
           form: { ...form, csrf: attacker.csrf() },
         })
       ).status,
@@ -90,7 +90,7 @@ describe("CSRF and Origin checks on the sign-in and sign-out mutations", () => {
   it("refuses a cross-site sign-out, and the session keeps working", async () => {
     const user = await createConfirmedUser("signout-csrf");
     const browser = await signIn(user.email);
-    const forged = await browser.send("/auth/sign-out", {
+    const forged = await browser.send("/sign-out", {
       form: {},
       origin: "https://evil.example",
     });
@@ -106,12 +106,12 @@ describe("redirect allowlist on returnTo", () => {
     "/\\evil.example",
     "/%2F%2Fevil.example",
     "javascript:alert(1)",
-    "/auth/sign-out",
+    "/sign-out",
   ])("ignores returnTo=%j after sign-in", async (returnTo) => {
     const user = await createConfirmedUser("redirect");
     const browser = new Browser();
-    await browser.send("/auth/sign-in");
-    const reply = await browser.send("/auth/sign-in", {
+    await browser.send("/sign-in");
+    const reply = await browser.send("/sign-in", {
       form: {
         intent: "password",
         email: user.email,
@@ -127,8 +127,8 @@ describe("redirect allowlist on returnTo", () => {
   it("follows an allowed returnTo", async () => {
     const user = await createConfirmedUser("redirect-ok");
     const browser = new Browser();
-    await browser.send("/auth/sign-in");
-    const reply = await browser.send("/auth/sign-in", {
+    await browser.send("/sign-in");
+    const reply = await browser.send("/sign-in", {
       form: {
         intent: "password",
         email: user.email,
@@ -143,20 +143,20 @@ describe("redirect allowlist on returnTo", () => {
     const browser = new Browser();
     browser.jar.set("__Host-cx-return", "https://evil.example/");
     const reply = await browser.send("/auth/callback?error=access_denied");
-    expect(reply.location).toBe("/auth/sign-in?error=oauth_denied");
+    expect(reply.location).toBe("/sign-in?error=oauth_denied");
     const signedIn = await signIn(
       (await createConfirmedUser("return-cookie")).email,
     );
     signedIn.jar.set("__Host-cx-return", "//evil.example");
     // With a session but no code the callback still cannot redirect off-site.
     const noCode = await signedIn.send("/auth/callback");
-    expect(noCode.location).toBe("/auth/sign-in?error=oauth_failed");
+    expect(noCode.location).toBe("/sign-in?error=oauth_failed");
   });
 
   it("sends a signed-out user to sign in with a checked returnTo", async () => {
     const reply = await new Browser().send("/admin");
     expect(reply.status).toBe(302);
-    expect(reply.location).toBe("/auth/sign-in?returnTo=%2Fadmin");
+    expect(reply.location).toBe("/sign-in?returnTo=%2Fadmin");
   });
 });
 
@@ -164,8 +164,8 @@ describe("session cookies and server-side validation", () => {
   it("sets only Secure, HttpOnly, SameSite=Lax, __Host- session cookies", async () => {
     const user = await createConfirmedUser("flags");
     const browser = new Browser();
-    await browser.send("/auth/sign-in");
-    const reply = await browser.send("/auth/sign-in", {
+    await browser.send("/sign-in");
+    const reply = await browser.send("/sign-in", {
       form: {
         intent: "password",
         email: user.email,
@@ -206,7 +206,7 @@ describe("session cookies and server-side validation", () => {
     );
     const reply = await browser.send("/account");
     expect(reply.status).toBe(302);
-    expect(reply.location).toBe("/auth/sign-in?returnTo=%2Faccount");
+    expect(reply.location).toBe("/sign-in?returnTo=%2Faccount");
   });
 
   it("rejects a real session whose token was tampered with", async () => {
@@ -236,19 +236,19 @@ describe("session cookies and server-side validation", () => {
     const browser = await signIn(user.email);
     const copy = new Browser();
     for (const [k, v] of browser.jar) copy.jar.set(k, v);
-    const out = await browser.send("/auth/sign-out", { form: {} });
+    const out = await browser.send("/sign-out", { form: {} });
     expect(out.status).toBe(302);
     expect(out.location).toBe("/");
     expect(browser.sessionCookieNames()).toEqual([]);
     const replay = await copy.send("/account");
     expect(replay.status).toBe(302);
-    expect(replay.location).toBe("/auth/sign-in?returnTo=%2Faccount");
+    expect(replay.location).toBe("/sign-in?returnTo=%2Faccount");
   });
 
-  it("signs nobody out on GET /auth/sign-out", async () => {
+  it("signs nobody out on GET /sign-out", async () => {
     const user = await createConfirmedUser("get-signout");
     const browser = await signIn(user.email);
-    const reply = await browser.send("/auth/sign-out");
+    const reply = await browser.send("/sign-out");
     expect(reply.status).toBe(302);
     expect((await browser.send("/account")).status).toBe(200);
   });
@@ -261,13 +261,13 @@ describe("personal responses are never cacheable", () => {
     const paths = [
       "/account",
       "/account.data",
-      "/auth/sign-in",
-      "/auth/sign-up",
-      "/auth/forgot-password",
-      "/auth/check-email",
-      "/auth/mfa",
+      "/sign-in",
+      "/sign-up",
+      "/sign-in/forgot-password",
+      "/sign-in/check-email",
+      "/sign-in/security-code",
       "/admin",
-      "/org/00000000-0000-4000-8000-000000000000",
+      "/my-business/organisation/00000000-0000-4000-8000-000000000000",
       "/",
     ];
     for (const path of paths) {
@@ -276,12 +276,12 @@ describe("personal responses are never cacheable", () => {
         "private, no-store",
       );
     }
-    const anonymous = await new Browser().send("/auth/sign-in");
+    const anonymous = await new Browser().send("/sign-in");
     expect(anonymous.headers.get("Cache-Control")).toBe("private, no-store");
   });
 
   it("adds the baseline security headers to pages", async () => {
-    const reply = await new Browser().send("/auth/sign-in");
+    const reply = await new Browser().send("/sign-in");
     expect(reply.headers.get("X-Content-Type-Options")).toBe("nosniff");
     expect(reply.headers.get("X-Frame-Options")).toBe("DENY");
     expect(reply.headers.get("Referrer-Policy")).toBe("same-origin");

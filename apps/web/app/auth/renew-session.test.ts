@@ -100,7 +100,7 @@ describe("renewing an expired session before the page loads", () => {
   });
 
   it.each([
-    ["/auth/sign-in", "GET"],
+    ["/sign-in", "GET"],
     ["/api/search", "GET"],
     ["/", "HEAD"],
   ])("leaves %s %s alone", async (path, method) => {

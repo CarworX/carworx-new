@@ -257,7 +257,7 @@ describe("D-041 states", () => {
     expect(h).toMatch(/<a href="\/" class="cx-btn primary arrow">Back to home/);
     expect(h).toContain(">Find a service</a>");
     // The chips go to the real category pages and the fines guide.
-    expect(count(h, /href="\/c\/[a-z-]+"/g)).toBe(4);
+    expect(count(h, /href="\/services\/[a-z-]+"/g)).toBe(4);
     expect(count(h, /href="\/fines"/g)).toBe(1);
     expect(h).toContain('<canvas class="fx" aria-hidden="true">');
   });
@@ -432,10 +432,10 @@ describe("Claude 23 O1 onboarding components", () => {
     );
     expect(count(h, /Profile and settings/g)).toBe(2); // dropdown and sheet
     expect(count(h, /Security and two-step sign-in/g)).toBe(2);
-    expect(count(h, /<form[^>]*action="\/auth\/sign-out"[^>]*>/g)).toBe(2);
+    expect(count(h, /<form[^>]*action="\/sign-out"[^>]*>/g)).toBe(2);
     expect(h).toContain('value="tok"');
     expect(count(h, /method="post"/g)).toBe(2);
-    expect(h).not.toMatch(/href="\/auth\/sign-out"/);
+    expect(h).not.toMatch(/href="\/sign-out"/);
   });
 
   it("NavBar without an account renders no account menu", () => {

@@ -279,7 +279,7 @@ function Categories({ catalogue }: { catalogue: HomeCatalogue | null }) {
         <ul className="lp-cats">
           {CATEGORIES.map((c, i) => (
             <li key={c.slug}>
-              <a className="lp-cat" href={`/c/${c.slug}`}>
+              <a className="lp-cat" href={`/services/${c.slug}`}>
                 <small>{String(i + 1).padStart(2, "0")}</small>
                 <img src={objectFor(c.slug)} alt="" width={46} height={46} />
                 <h3>{c.label}</h3>
@@ -518,7 +518,7 @@ function FinesBand() {
           </ul>
         </section>
         <div className="biz-cta">
-          <a className="pill" href="/auth/sign-in?returnTo=%2Ffines%2Fmine">
+          <a className="pill" href="/sign-in?returnTo=%2Ffines%2Fmine">
             <span>Sign in to see your fines</span>
           </a>
           <small>Free to check. You pay only the fine.</small>
@@ -568,7 +568,7 @@ function ForBusinesses() {
           }}
         />
         <div className="biz-cta">
-          <a className="pill" href="/provider/get-listed/business">
+          <a className="pill" href="/list-your-business/details">
             <span>List your business free</span>
           </a>
           <small>

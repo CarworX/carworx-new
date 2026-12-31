@@ -2,6 +2,8 @@ import { index, route, type RouteConfig } from "@react-router/dev/routes";
 
 import { authRoutes } from "./auth/routes";
 
+// File names keep the addresses these pages had before 31 December 2026
+// (p, c, provider, demand); old addresses forward (server/addresses.ts).
 export default [
   index("routes/home.tsx"),
   route("healthz", "routes/healthz.ts"),
@@ -12,13 +14,13 @@ export default [
   route("search", "routes/search.tsx"),
   route("search/location", "routes/search.location.tsx"),
   route("search/map", "routes/search.map.ts"),
-  route("c/:category", "routes/c.$category.tsx"),
-  route("p/:publicId", "routes/p.$publicId.tsx"),
+  route("services/:category", "routes/c.$category.tsx"),
+  route("business/:name", "routes/p.$publicId.tsx"),
   // D-103: ask this business for a price (approved screen 1).
-  route("p/:publicId/enquiry", "routes/p.$publicId.enquiry.tsx"),
-  route("p/:publicId/review", "routes/p.$publicId.review.tsx"),
+  route("business/:name/enquiry", "routes/p.$publicId.enquiry.tsx"),
+  route("business/:name/review", "routes/p.$publicId.review.tsx"),
   route(
-    "p/:publicId/reviews/:reviewId/report",
+    "business/:name/reviews/:reviewId/report",
     "routes/p.$publicId.reviews.$reviewId.report.tsx",
   ),
   // Finish-build PR 3 (D-098): cover photos from the R2 bucket MEDIA.
@@ -26,11 +28,11 @@ export default [
   route("fines", "routes/fines.tsx"),
   route("fines/mine", "routes/fines.mine.tsx"),
   // A6: confirm your ID before your fines show (K2 Didit session, decided by webhook).
-  route("fines/verify", "routes/fines.verify.tsx"),
+  route("fines/confirm-id", "routes/fines.verify.tsx"),
   // A6: one notice on this ID: its details and a single payment.
-  route("fines/:id", "routes/fines.$id.tsx"),
-  // P2-5 visitor forms (Claude 22). The enquiry form is /p/:publicId/enquiry.
-  route("demand", "routes/demand.tsx"),
+  route("fines/mine/:id", "routes/fines.$id.tsx"),
+  // P2-5 visitor forms (Claude 22). The enquiry form is /business/:name/enquiry.
+  route("notify-me", "routes/demand.tsx"),
   route("support", "routes/support.tsx"),
   // G-PROD E1 and E2: rendered from planning/legal/ (drafts until approved).
   route("privacy", "routes/privacy.tsx"),

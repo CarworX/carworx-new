@@ -74,7 +74,7 @@ describe("CustomerHome markup", () => {
     expect(html).toContain("Good morning, Thandi.");
     expect(html).toContain("What does your car need?");
     expect(html).toContain('action="/search"');
-    expect(html).toContain('href="/c/wash-and-detailing"');
+    expect(html).toContain('href="/services/wash-and-detailing"');
     expect(html).toContain('href="/fines/mine"');
   });
 

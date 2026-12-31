@@ -135,7 +135,7 @@ export function hasSessionCookie(request: Request): boolean {
 export function signInUrl(request: Request, appOrigin: string): string {
   const url = new URL(request.url);
   const returnTo = safeReturnTo(`${url.pathname}${url.search}`, appOrigin);
-  return `/auth/sign-in?returnTo=${encodeURIComponent(returnTo)}`;
+  return `/sign-in?returnTo=${encodeURIComponent(returnTo)}`;
 }
 
 /**

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it, onTestFinished } from "vitest";
 
 import {
+  address as pageAddress,
   attr,
   Browser,
   createConfirmedUser,
@@ -27,15 +28,15 @@ const ADMIN_PATHS = [
 const TAG = randomUUID().slice(0, 8);
 
 async function stepUp(browser: Browser): Promise<void> {
-  await browser.send("/auth/mfa?returnTo=%2Fadmin");
-  const enrolled = await browser.send("/auth/mfa", {
+  await browser.send("/sign-in/security-code?returnTo=%2Fadmin");
+  const enrolled = await browser.send("/sign-in/security-code", {
     form: { intent: "enrol", returnTo: "/admin" },
   });
   const secret = attr(enrolled.body, "data-totp-secret");
   const factorId = /name="factorId" value="([^"]+)"/.exec(enrolled.body)?.[1];
   if (secret === undefined || factorId === undefined)
     throw new Error("no enrolment details");
-  const verified = await browser.send("/auth/mfa", {
+  const verified = await browser.send("/sign-in/security-code", {
     form: {
       intent: "verify",
       factorId,
@@ -171,7 +172,7 @@ describe("customer enquiries (D-103)", () => {
     expect(list.body).toContain("2019 Volkswagen Polo");
     expect(list.body).toContain("Waiting");
 
-    const reply = await owner.send(`/provider/enquiries/${id}`, {
+    const reply = await owner.send(`/my-business/enquiries/${id}`, {
       form: {
         intent: "reply",
         kind: "price_range",
@@ -202,7 +203,7 @@ describe("customer enquiries (D-103)", () => {
     });
     expect(sent.status).toBe(302);
     expect(sent.location).toBe(`${path}?sent=1`);
-    expect((await owner.send("/provider/enquiries")).body).toContain(
+    expect((await owner.send("/my-business/enquiries")).body).toContain(
       "Synthetic: Thursday at nine?",
     );
 
@@ -282,7 +283,7 @@ describe("customer enquiries (D-103)", () => {
     const visitor = await new Browser().send(path);
     expect(visitor.status).toBe(302);
     expect(visitor.location).toBe(
-      `/auth/sign-in?returnTo=${encodeURIComponent(path)}`,
+      `/sign-in?returnTo=${encodeURIComponent(path)}`,
     );
     const customer = await signIn(sender.email);
     expect((await customer.send("/account/enquiries/nope")).status).toBe(404);
@@ -305,7 +306,7 @@ describe("provider enquiries inbox", () => {
       select c.id,'${mine.listing}','${mine.org}','Synthetic Sender','inbox-${TAG}@example.test',
       'Synthetic paged enquiry',c.id,timestamptz '2026-11-01 12:00:00.123456+00',timestamptz '2026-11-01 12:00:00.123456+00' from c returning id`);
     const b = await signIn(mine.owner.email);
-    let path: string | null = "/provider/enquiries";
+    let path: string | null = "/my-business/enquiries";
     const seen: string[] = [];
     for (let pages = 0; path !== null; pages++) {
       expect(pages).toBeLessThan(4);
@@ -327,7 +328,7 @@ describe("provider enquiries inbox", () => {
     }
     expect(seen).toHaveLength(61);
     expect(new Set(seen)).toEqual(new Set(ids));
-    expect((await b.send("/provider/enquiries?before=invalid")).status).toBe(
+    expect((await b.send("/my-business/enquiries?before=invalid")).status).toBe(
       404,
     );
   });
@@ -350,11 +351,11 @@ describe("provider enquiries inbox", () => {
     );
 
     const owner = await signIn(mine.owner.email);
-    expect((await owner.send("/provider")).body).toContain(
+    expect((await owner.send("/my-business")).body).toContain(
       "1 enquiry is waiting for your reply.",
     );
-    const inbox = await owner.send("/provider/enquiries");
-    const detail = await owner.send(`/provider/enquiries/${id}`);
+    const inbox = await owner.send("/my-business/enquiries");
+    const detail = await owner.send(`/my-business/enquiries/${id}`);
     for (const page of [inbox, detail]) {
       expect(page.status).toBe(200);
       expect(page.headers.get("Cache-Control")).toBe("private, no-store");
@@ -365,33 +366,33 @@ describe("provider enquiries inbox", () => {
       expect(page.body).not.toContain(`sender-${TAG}@example.test`);
       expect(page.body).not.toContain(sender.id);
     }
-    expect((await owner.send(`/provider/enquiries/${hidden}`)).status).toBe(
+    expect((await owner.send(`/my-business/enquiries/${hidden}`)).status).toBe(
       404,
     );
-    expect((await owner.send("/provider/enquiries/nope")).status).toBe(404);
+    expect((await owner.send("/my-business/enquiries/nope")).status).toBe(404);
 
     // Staff help run the business but don't read or answer customers'
     // messages, and neither does an admin or the sender through these pages.
     for (const email of [mine.staff.email, sender.email]) {
       const b = await signIn(email);
-      expect((await b.send("/provider/enquiries")).body).not.toContain(id);
-      expect((await b.send(`/provider/enquiries/${id}`)).status).toBe(404);
-      const forced = await b.send(`/provider/enquiries/${id}`, {
+      expect((await b.send("/my-business/enquiries")).body).not.toContain(id);
+      expect((await b.send(`/my-business/enquiries/${id}`)).status).toBe(404);
+      const forced = await b.send(`/my-business/enquiries/${id}`, {
         form: { intent: "reply", kind: "message", body: "Not allowed" },
       });
       expect(forced.status).toBe(403);
     }
-    expect((await admin.send(`/provider/enquiries/${id}`)).status).toBe(404);
+    expect((await admin.send(`/my-business/enquiries/${id}`)).status).toBe(404);
     expect(
       sqlRows(
         `select id from public.enquiry_messages where enquiry_id = '${id}'`,
       ),
     ).toHaveLength(0);
 
-    const out = await new Browser().send(`/provider/enquiries/${id}`);
+    const out = await new Browser().send(`/my-business/enquiries/${id}`);
     expect(out.status).toBe(302);
     expect(out.location).toContain(
-      encodeURIComponent(`/provider/enquiries/${id}`),
+      encodeURIComponent(`/my-business/enquiries/${id}`),
     );
   });
 
@@ -405,7 +406,7 @@ describe("provider enquiries inbox", () => {
       "Synthetic brakes squeal",
     );
     const owner = await signIn(mine.owner.email);
-    const path = `/provider/enquiries/${id}`;
+    const path = `/my-business/enquiries/${id}`;
     await owner.send(path);
 
     // Refused in words, with what they typed kept.
@@ -441,9 +442,9 @@ describe("provider enquiries inbox", () => {
     ).toEqual(["businessprice_range85000-140000"]);
     const after = await owner.send(path);
     expect(after.body).toContain("R\u00a0850 to R\u00a01\u00a0400");
-    expect((await owner.send("/provider/enquiries")).body).not.toContain(id);
+    expect((await owner.send("/my-business/enquiries")).body).not.toContain(id);
     expect(
-      (await owner.send("/provider/enquiries?tab=replied")).body,
+      (await owner.send("/my-business/enquiries?tab=replied")).body,
     ).toContain(id);
 
     // "We can't help" closes it, and nothing can be added after that.
@@ -461,9 +462,9 @@ describe("provider enquiries inbox", () => {
     const closed = await owner.send(path);
     expect(closed.body).toContain("This enquiry is closed.");
     expect(closed.body).not.toContain('name="body"');
-    expect((await owner.send("/provider/enquiries?tab=closed")).body).toContain(
-      id,
-    );
+    expect(
+      (await owner.send("/my-business/enquiries?tab=closed")).body,
+    ).toContain(id);
     const late = await owner.send(path, {
       form: { intent: "reply", kind: "message", body: "Too late" },
     });
@@ -484,7 +485,10 @@ describe("provider enquiries inbox", () => {
       `update public.enquiries set sender_name = sender_email where id = '${id}'`,
     );
     const owner = await signIn(mine.owner.email);
-    for (const path of ["/provider/enquiries", `/provider/enquiries/${id}`]) {
+    for (const path of [
+      "/my-business/enquiries",
+      `/my-business/enquiries/${id}`,
+    ]) {
       const page = await owner.send(path);
       expect(page.body).toContain("CarworX customer");
       expect(page.body).not.toContain(`sender-${TAG}`);
@@ -504,7 +508,7 @@ describe("provider enquiries inbox", () => {
       sender.id,
       "Synthetic manager question",
     );
-    const path = `/provider/enquiries/${id}`;
+    const path = `/my-business/enquiries/${id}`;
     const b = await signIn(boss.email);
     expect((await b.send(path)).status).toBe(200);
     // 1,000 characters as the browser counts them, 1,001 as it sends them.
@@ -516,13 +520,13 @@ describe("provider enquiries inbox", () => {
     sql(
       `update public.organisations set team_mfa_policy = 'managers' where id = '${mine.org}'`,
     );
-    const inbox = await b.send("/provider/enquiries?tab=replied");
+    const inbox = await b.send("/my-business/enquiries?tab=replied");
     expect(inbox.body).toContain("Finish two-step sign-in");
     expect(inbox.body).not.toContain(id);
     const step = await b.send(path);
     expect(step.status).toBe(302);
     expect(step.location).toBe(
-      `/auth/mfa?returnTo=${encodeURIComponent(path)}`,
+      `/sign-in/security-code?returnTo=${encodeURIComponent(path)}`,
     );
     const late = await b.send(path, { form });
     expect(late.location).toBe(step.location);
@@ -541,7 +545,7 @@ describe("provider enquiries inbox", () => {
         `select id from public.enquiries where listing_public_id = '${mine.listing}'`,
       )[0] ?? "";
     const owner = await signIn(mine.owner.email);
-    const path = `/provider/enquiries/${id}`;
+    const path = `/my-business/enquiries/${id}`;
     await owner.send(path);
     const refused = await owner.send(path, {
       form: { intent: "reply", kind: "message", body: "Synthetic question" },
@@ -560,7 +564,7 @@ describe("admin demand and support (A13: aal2 only)", () => {
       expect((await stranger.send(path)).status).toBe(404);
       const step = await adminAal1.send(path);
       expect(step.status).toBe(302);
-      expect(step.location).toMatch(/^\/auth\/mfa\?returnTo=/);
+      expect(step.location).toMatch(/^\/sign-in\/security-code\?returnTo=/);
     }
     expect((await new Browser().send("/admin/demand")).status).toBe(302);
   });
@@ -600,7 +604,11 @@ describe("admin demand and support (A13: aal2 only)", () => {
     demandFixture(address);
     const mine = await provider("demand-hidden");
     const owner = await signIn(mine.owner.email);
-    for (const path of ["/provider", `/p/${mine.listing}`, "/"])
+    for (const path of [
+      "/my-business",
+      `/business/${pageAddress(mine.listing)}`,
+      "/",
+    ])
       expect((await owner.send(path)).body).not.toContain(address);
   });
 
@@ -646,13 +654,13 @@ describe("A14: no ID-number field anywhere; fines copy", () => {
       [anon, "/"],
       [anon, "/fines"],
       [anon, "/support"],
-      [anon, "/demand"],
-      [anon, "/p/ca7c1000-0000-4000-8000-000000000001"],
-      [anon, "/c/wash-and-detailing"],
-      [anon, "/auth/sign-up"],
-      [anon, "/auth/sign-in"],
-      [owner, "/provider"],
-      [owner, "/provider/apply"],
+      [anon, "/notify-me"],
+      [anon, "/business/ca7c1000-0000-4000-8000-000000000001"],
+      [anon, "/services/wash-and-detailing"],
+      [anon, "/sign-up"],
+      [anon, "/sign-in"],
+      [owner, "/my-business"],
+      [owner, "/list-your-business"],
       [owner, "/account"],
     ] as const;
     for (const [browser, path] of pages) {

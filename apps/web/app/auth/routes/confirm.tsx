@@ -60,7 +60,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     return data({ failed: true, type }, { status: 400, headers: auth.headers });
   }
   if (type === "recovery")
-    return redirect("/auth/reset-password", { headers: auth.headers });
+    return redirect("/sign-in/new-password", { headers: auth.headers });
   // PR 6: an email change needs both links (current and new address). After
   // the first, Auth accepts the link but returns no user; after the second
   // it returns the user with no pending new address.
@@ -101,11 +101,13 @@ function LinkFailed({ type }: { type: LinkType }) {
       </Notice>
       <p>
         {type === "recovery" ? (
-          <Link to="/auth/forgot-password">Send a new password reset link</Link>
+          <Link to="/sign-in/forgot-password">
+            Send a new password reset link
+          </Link>
         ) : type === "email_change" ? (
           <Link to="/account/profile">Start the email change again</Link>
         ) : (
-          <Link to="/auth/check-email?resend=signup">
+          <Link to="/sign-in/check-email?resend=signup">
             Send a new confirmation link
           </Link>
         )}

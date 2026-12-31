@@ -107,7 +107,7 @@ export default function CategoryPage({ loaderData }: Route.ComponentProps) {
           <a
             key={c.slug}
             className={c.slug === category.slug ? "chip active" : "chip"}
-            href={`/c/${c.slug}`}
+            href={`/services/${c.slug}`}
             aria-current={c.slug === category.slug ? "page" : undefined}
           >
             {c.label}
@@ -180,7 +180,7 @@ export default function CategoryPage({ loaderData }: Route.ComponentProps) {
       {next ? (
         <a
           className="cx-btn secondary"
-          href={`/c/${category.slug}?after=${encodeURIComponent(next)}`}
+          href={`/services/${category.slug}?after=${encodeURIComponent(next)}`}
         >
           Show more businesses
         </a>

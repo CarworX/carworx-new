@@ -429,3 +429,10 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 - The page sends back the amount it showed. The server works out the price itself and only compares; if they differ (a discount ended while the page was open), it stops before making a payment and says so. The browser's amount is never charged.
 - The staging sample gained a third made-up fine, R600 with a R300 discount until the end of 2027, so the discount can be checked there. No migration.
 - **Before real payments:** `private.start_fines_payment` hands back an existing unfinished checkout for the same fines at its original amount, even if the price has changed since. The payment page shows that original amount. Decide with the payment partner when an unfinished checkout should expire; it needs a migration.
+
+## 2026-12-31 — Claude, page addresses (D-105)
+
+- PR #224 added the stored business addresses (`listings.slug`, `former_slugs`, `private.listing_slugs`). Its first version had a foreign key that broke the backup restore check; the approved one keeps an address reserved without it.
+- The pages follow in the next PR. **Order on staging: migration `listing_addresses` first, then the Worker**, because the new code reads `slug`.
+- Checked in Chromium on the production build: old links, category to business page, sign-in with a return address, terms, `/my-business` and recently viewed.
+- Earlier merges not recorded here before: PR #219 (`5c18cb3`, migration `enquiry_private_sender`, Worker `0840d89b`), PR #220 (`ac88e37`, Worker `6d5e41ac`), PR #221 (`b10137e`, Worker `d54b52ed`, 01:37 SAST).

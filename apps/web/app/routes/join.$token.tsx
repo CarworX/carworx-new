@@ -83,7 +83,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   };
   if (params.token !== undefined) return fail("invite_invalid");
   if (signedIn === null)
-    return throwRedirect("/auth/sign-in?returnTo=%2Fjoin", headers);
+    return throwRedirect("/sign-in?returnTo=%2Fjoin", headers);
   const token = pendingInvite(request);
   if (token === null || field(await request.formData(), "intent") !== "accept")
     return fail("invite_invalid");
@@ -105,7 +105,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     typeof result.data === "string" && UUID.test(result.data)
       ? `#business-${result.data}`
       : "";
-  return throwRedirect(`/provider?done=1${business}`, headers);
+  return throwRedirect(`/my-business?done=1${business}`, headers);
 }
 
 export default function Join({ loaderData, actionData }: Route.ComponentProps) {
@@ -146,13 +146,10 @@ export default function Join({ loaderData, actionData }: Route.ComponentProps) {
                 sign in.
               </StatusNote>
               <div className="cx-invite-options">
-                <ButtonLink href="/auth/sign-in?returnTo=%2Fjoin" arrow>
+                <ButtonLink href="/sign-in?returnTo=%2Fjoin" arrow>
                   Sign in to join
                 </ButtonLink>
-                <ButtonLink
-                  href="/auth/sign-up?returnTo=%2Fjoin"
-                  variant="outline"
-                >
+                <ButtonLink href="/sign-up?returnTo=%2Fjoin" variant="outline">
                   Create your account
                 </ButtonLink>
               </div>
@@ -163,7 +160,7 @@ export default function Join({ loaderData, actionData }: Route.ComponentProps) {
               </p>
             </>
           )}
-          <a className="cx-tlink" href="/provider">
+          <a className="cx-tlink" href="/my-business">
             Your business home
           </a>
         </section>

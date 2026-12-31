@@ -412,7 +412,7 @@ function BusinessBoxes({
           <ButtonLink
             variant="primary"
             size="sm"
-            href="/auth/mfa?returnTo=%2Faccount%2Fbusiness"
+            href="/sign-in/security-code?returnTo=%2Faccount%2Fbusiness"
           >
             Two-step sign-in
           </ButtonLink>
@@ -451,7 +451,7 @@ function BusinessBoxes({
           title="Listing details"
           hint="Name, services, hours, location, photo"
         >
-          <a className="cx-account-link" href={`/provider#business-${b.id}`}>
+          <a className="cx-account-link" href={`/my-business#business-${b.id}`}>
             Edit
           </a>
         </Line>
@@ -556,8 +556,8 @@ function BusinessBoxes({
                 data-closed={l.public_id}
               >
                 <strong>{l.display_name}</strong> is closed.{" "}
-                <a href={`/provider#business-${b.id}`}>Send it for review</a> to
-                bring it back.
+                <a href={`/my-business#business-${b.id}`}>Send it for review</a>{" "}
+                to bring it back.
               </p>
             ))}
           </div>

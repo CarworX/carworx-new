@@ -78,7 +78,7 @@ export function SetupHub({
                   ? "Saved"
                   : "Set hours",
             ready: configuredHours === true,
-            href: `/provider/hours/${hoursListing}`,
+            href: `/my-business/hours/${hoursListing}`,
           },
         ]
       : []),

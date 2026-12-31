@@ -1,5 +1,5 @@
 /**
- * /auth/terms: the consent page a signed-in person sees before any other
+ * /sign-up/accept-terms: the consent page a signed-in person sees before any other
  * signed-in page or action while their account terms are pending (B-10 part 2b).
  * Accept records the terms (accept_account_terms). Decline closes the account
  * through the existing closure flow (decline_terms_and_close), then signs out.

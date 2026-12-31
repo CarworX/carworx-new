@@ -79,7 +79,7 @@ export default function SearchPage({ loaderData: m }: Route.ComponentProps) {
       : CATEGORIES.map((c) => ({
           slug: c.slug,
           label: c.label,
-          href: `/c/${c.slug}`,
+          href: `/services/${c.slug}`,
           current: false,
         }));
   return (
@@ -303,7 +303,7 @@ function Browse({
           <div className="bar">
             <a
               className="btn"
-              href={`/demand?category=${encodeURIComponent(m.category)}`}
+              href={`/notify-me?category=${encodeURIComponent(m.category)}`}
             >
               Tell me when one joins →
             </a>
@@ -370,7 +370,7 @@ function Results({
           <div className="bar">
             <a
               className="btn"
-              href={`/demand?category=${encodeURIComponent(m.category)}`}
+              href={`/notify-me?category=${encodeURIComponent(m.category)}`}
             >
               Tell me when one joins →
             </a>
@@ -442,7 +442,7 @@ function Results({
       ) : null}
       <Notice tone="blue">
         Can't find what you're looking for? Search another suburb, or{" "}
-        <a href={`/demand?category=${encodeURIComponent(m.category)}`}>
+        <a href={`/notify-me?category=${encodeURIComponent(m.category)}`}>
           tell us what you need →
         </a>
       </Notice>

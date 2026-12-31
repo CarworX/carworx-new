@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
 
 import {
+  address,
   attr,
   Browser,
   createConfirmedUser,
@@ -46,7 +47,7 @@ async function fixture(label = "cover") {
       delete from public.memberships where organisation_id='${org}';
       delete from public.organisations where id='${org}'`);
   });
-  const path = `/provider/setup/cover/start?org=${org}`;
+  const path = `/my-business/setup/cover/start?org=${org}`;
   return { org, owner, staff, listing, path };
 }
 
@@ -64,15 +65,15 @@ const coverKey = (listing: string) =>
   )[0];
 
 async function stepUp(browser: Browser): Promise<void> {
-  await browser.send("/auth/mfa?returnTo=%2Fadmin");
-  const enrolled = await browser.send("/auth/mfa", {
+  await browser.send("/sign-in/security-code?returnTo=%2Fadmin");
+  const enrolled = await browser.send("/sign-in/security-code", {
     form: { intent: "enrol", returnTo: "/admin" },
   });
   const secret = attr(enrolled.body, "data-totp-secret");
   const factorId = /name="factorId" value="([^"]+)"/.exec(enrolled.body)?.[1];
   if (secret === undefined || factorId === undefined)
     throw new Error("no enrolment details");
-  const verified = await browser.send("/auth/mfa", {
+  const verified = await browser.send("/sign-in/security-code", {
     form: {
       intent: "verify",
       factorId,
@@ -100,7 +101,7 @@ describe("cover photos through the Worker", () => {
     expect(stored?.type).toBe("image/jpeg");
     expect(text(stored?.bytes ?? new Uint8Array())).not.toContain("SECRET");
 
-    const listing = await new Browser().send(`/p/${f.listing}`);
+    const listing = await new Browser().send(`/business/${address(f.listing)}`);
     expect(listing.body).toContain(`src="/media/${key}"`);
     const image = await new Browser().send(`/media/${key}`);
     expect(image.status).toBe(200);
@@ -190,7 +191,7 @@ describe("cover photos through the Worker", () => {
     expect((await staff.send(f.path)).status).toBe(404);
     const anonymous = await new Browser().send(f.path);
     expect(anonymous.status).toBe(302);
-    expect(anonymous.location).toContain("/auth/sign-in");
+    expect(anonymous.location).toContain("/sign-in");
     const owner = await signIn(f.owner.email);
     await owner.send(f.path);
     const noCsrf = await owner.send(f.path, {
@@ -220,9 +221,9 @@ describe("cover photos through the Worker", () => {
     expect(removed.status).toBe(302);
     expect(coverKey(f.listing)).toBeUndefined();
     expect((await new Browser().send(`/media/${key}`)).status).toBe(404);
-    expect((await new Browser().send(`/p/${f.listing}`)).body).not.toContain(
-      key,
-    );
+    expect(
+      (await new Browser().send(`/business/${address(f.listing)}`)).body,
+    ).not.toContain(key);
     expect(
       sqlRows(`select details->>'state' || ':' || (details->>'by_admin') from public.audit_log
         where target_table='listing_covers' and action='delete' and organisation_id='${f.org}'`),

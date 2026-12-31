@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { apply } from "./onboarding";
 
 import {
+  address,
   asUser,
   attr,
   Browser,
@@ -16,7 +17,7 @@ import {
 // P2-7 (Claude 21): admin review, suspension, claims, disputes, revocation
 // and the audit view, through the built Worker with a real TOTP step-up.
 // Every admin route is 404 to non-admins and redirects aal1 admins to
-// /auth/mfa; the database refuses aal1 too. SYNTHETIC DATA ONLY.
+// /sign-in/security-code; the database refuses aal1 too. SYNTHETIC DATA ONLY.
 
 const ADMIN_PATHS = [
   "/admin/today",
@@ -40,15 +41,15 @@ const fixed = {
 };
 
 async function stepUp(browser: Browser): Promise<void> {
-  await browser.send("/auth/mfa?returnTo=%2Fadmin");
-  const enrolled = await browser.send("/auth/mfa", {
+  await browser.send("/sign-in/security-code?returnTo=%2Fadmin");
+  const enrolled = await browser.send("/sign-in/security-code", {
     form: { intent: "enrol", returnTo: "/admin" },
   });
   const secret = attr(enrolled.body, "data-totp-secret");
   const factorId = /name="factorId" value="([^"]+)"/.exec(enrolled.body)?.[1];
   if (secret === undefined || factorId === undefined)
     throw new Error("no enrolment details");
-  const verified = await browser.send("/auth/mfa", {
+  const verified = await browser.send("/sign-in/security-code", {
     form: {
       intent: "verify",
       factorId,
@@ -64,7 +65,7 @@ async function applyAs(label: string, form: Record<string, string>) {
   const browser = await signIn(user.email);
   const sent = await apply(browser, form);
   expect(sent.status).toBe(302);
-  const page = await browser.send("/provider");
+  const page = await browser.send("/my-business");
   const publicId = /data-listing="([0-9a-f-]{36})"/.exec(page.body)?.[1] ?? "";
   return { user, browser, publicId };
 }
@@ -96,11 +97,13 @@ describe("every admin route needs a listed admin at aal2", () => {
     expect(post.status).toBe(404);
   });
 
-  it("sends an aal1 admin to /auth/mfa before reading anything", async () => {
+  it("sends an aal1 admin to /sign-in/security-code before reading anything", async () => {
     for (const path of ADMIN_PATHS) {
       const reply = await adminAal1.send(path);
       expect(reply.status).toBe(302);
-      expect(reply.location).toMatch(/^\/auth\/mfa\?returnTo=%2Fadmin/);
+      expect(reply.location).toMatch(
+        /^\/sign-in\/security-code\?returnTo=%2Fadmin/,
+      );
     }
     const post = await adminAal1.send(
       "/admin/listings/ca7c1000-0000-4000-8000-000000000001",
@@ -154,7 +157,7 @@ describe("review queue", () => {
       },
     });
     expect(approved.status).toBe(302);
-    const listing = await new Browser().send(`/p/${publicId}`);
+    const listing = await new Browser().send(`/business/${address(publicId)}`);
     expect(listing.status).toBe(200);
     expect(listing.body).toContain("Identity checked");
     expect(listing.body).toContain("Premises visited");
@@ -211,7 +214,9 @@ describe("review queue", () => {
       form: { intent: "suspend", reason: "Synthetic: complaint under review" },
     });
     expect(suspended.status).toBe(302);
-    expect((await new Browser().send(`/p/${publicId}`)).status).toBe(404);
+    expect(
+      (await new Browser().send(`/business/${address(publicId)}`)).status,
+    ).toBe(404);
     expect((await admin.send(`/admin/listings/${publicId}`)).body).toContain(
       'data-listing-status="suspended"',
     );
@@ -219,7 +224,9 @@ describe("review queue", () => {
       form: { intent: "reinstate", reason: "Synthetic: complaint resolved" },
     });
     expect(back.status).toBe(302);
-    expect((await new Browser().send(`/p/${publicId}`)).status).toBe(200);
+    expect(
+      (await new Browser().send(`/business/${address(publicId)}`)).status,
+    ).toBe(200);
   });
 });
 
@@ -264,16 +271,16 @@ describe("claims", () => {
     // Claim 1, disputed by the owner, upheld by the admin.
     const c1 = await createConfirmedUser("p27-claimant-1");
     const c1b = await signIn(c1.email);
-    await c1b.send(`/provider/claim/${owner.publicId}`);
-    await c1b.send(`/provider/claim/${owner.publicId}`, {
+    await c1b.send(`/list-your-business/claim/${address(owner.publicId)}`);
+    await c1b.send(`/list-your-business/claim/${address(owner.publicId)}`, {
       form: {
         evidence: "document",
         documentReference: "Synthetic lease ref 1",
       },
     });
-    const ownerPage = await owner.browser.send("/provider");
+    const ownerPage = await owner.browser.send("/my-business");
     const claim1 = attr(ownerPage.body, "data-claim") ?? "";
-    await owner.browser.send("/provider", {
+    await owner.browser.send("/my-business", {
       form: {
         intent: "dispute",
         claim: claim1,
@@ -303,8 +310,8 @@ describe("claims", () => {
     // Claim 2: approved, so control transfers; the old owner loses access.
     const c2 = await createConfirmedUser("p27-claimant-2");
     const c2b = await signIn(c2.email);
-    await c2b.send(`/provider/claim/${owner.publicId}`);
-    await c2b.send(`/provider/claim/${owner.publicId}`, {
+    await c2b.send(`/list-your-business/claim/${address(owner.publicId)}`);
+    await c2b.send(`/list-your-business/claim/${address(owner.publicId)}`, {
       form: { evidence: "business_email" },
     });
     const claim2 =
@@ -318,13 +325,13 @@ describe("claims", () => {
         })
       ).status,
     ).toBe(302);
-    expect((await c2b.send("/provider")).body).toContain(owner.publicId);
-    const displaced = await owner.browser.send("/provider");
+    expect((await c2b.send("/my-business")).body).toContain(owner.publicId);
+    const displaced = await owner.browser.send("/my-business");
     expect(displaced.body).not.toContain(`data-listing="${owner.publicId}"`);
     expect(displaced.body).toContain(`data-claim="${claim2}"`);
 
     // The displaced owner disputes; upholding reverses the transfer.
-    await owner.browser.send("/provider", {
+    await owner.browser.send("/my-business", {
       form: {
         intent: "dispute",
         claim: claim2,
@@ -346,10 +353,10 @@ describe("claims", () => {
     expect((await admin.send(`/admin/claims/${claim2}`)).body).toContain(
       'data-claim-status="reversed"',
     );
-    expect((await owner.browser.send("/provider")).body).toContain(
+    expect((await owner.browser.send("/my-business")).body).toContain(
       `data-listing="${owner.publicId}"`,
     );
-    expect((await c2b.send("/provider")).body).not.toContain(
+    expect((await c2b.send("/my-business")).body).not.toContain(
       `data-listing="${owner.publicId}"`,
     );
   });

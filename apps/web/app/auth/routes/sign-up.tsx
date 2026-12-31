@@ -128,7 +128,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (decision === "unavailable") return fail("email_failed", { status: 503 });
   if (decision === "acknowledge") {
     await observeEmailProbe(request, context, email, "signup", "app_terminal");
-    return redirect("/auth/check-email?sent=signup");
+    return redirect("/sign-in/check-email?sent=signup");
   }
   await observeEmailProbe(request, context, email, "signup", "auth_attempt");
   const { error } = await auth.supabase.auth.signUp({
@@ -151,7 +151,9 @@ export async function action({ request, context }: Route.ActionArgs) {
   }
   // Same answer whether or not the email already has an account.
   rememberReturn(auth.headers, returnTo);
-  return redirect("/auth/check-email?sent=signup", { headers: auth.headers });
+  return redirect("/sign-in/check-email?sent=signup", {
+    headers: auth.headers,
+  });
 }
 
 // Off until the page has loaded in the browser, so no-JS users still reach the
@@ -206,8 +208,8 @@ export default function SignUp({
         <Link
           to={
             loaderData.returnTo
-              ? `/auth/sign-in?returnTo=${encodeURIComponent(loaderData.returnTo)}`
-              : "/auth/sign-in"
+              ? `/sign-in?returnTo=${encodeURIComponent(loaderData.returnTo)}`
+              : "/sign-in"
           }
         >
           Sign in

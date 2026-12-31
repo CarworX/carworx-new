@@ -4,7 +4,7 @@ import { useHydrated } from "../ui/useHydrated";
 import { frameEvent, frameUrl } from "./didit-frame";
 
 /**
- * Didit's check, shown inside /fines/verify. Sizes follow Didit's guide: a
+ * Didit's check, shown inside /fines/confirm-id. Sizes follow Didit's guide: a
  * fixed card on a computer, the content's height on a tablet, the full screen
  * on a phone. Only the camera is lent to it; no microphone or location.
  */

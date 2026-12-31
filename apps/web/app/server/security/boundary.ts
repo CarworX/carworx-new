@@ -37,10 +37,13 @@ export const MAX_FORM_BYTES = 64 * 1024;
  * and CSRF checks are unchanged.
  */
 export const MAX_UPLOAD_BYTES = MAX_UPLOAD_REQUEST;
-const UPLOAD_PATHS = /^\/(?:provider\/setup\/cover\/start|account\/profile)$/;
+const UPLOAD_PATHS =
+  /^\/(?:my-business\/setup\/cover\/start|account\/profile)$/;
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
-const PERSONAL_PATHS = /^\/(?:auth|account|admin|org|provider|join)(?:[/.]|$)/;
+/** The last three are old addresses, which only forward. */
+const PERSONAL_PATHS =
+  /^\/(?:sign-in|sign-up|sign-out|my-business|list-your-business|account|admin|join|auth|org|provider)(?:[/.]|$)/;
 /** Personal URLs that carry a secret in the path: never sent as a referrer. */
 const TOKEN_PATHS = /^\/(?:join|account\/data)\/[^/]+/;
 

@@ -86,7 +86,8 @@ async function sent(row: EnquiryMailDue) {
 describe("enquiry emails (D-103)", () => {
   it.each(ENQUIRY_MAIL_EVENTS)("links %s to the right side", async (event) => {
     const mail = await sent(due({ event }));
-    const side = event === "sent" || event === "reply" ? "account" : "provider";
+    const side =
+      event === "sent" || event === "reply" ? "account" : "my-business";
     expect(mail.to).toEqual(["synthetic@example.test"]);
     expect(mail.subject).toContain("Form test Wash A");
     expect(mail.text).toContain(

@@ -235,7 +235,7 @@ export async function createConfirmedUser(
   });
   if (error !== null) throw new Error(`createUser failed: ${error.message}`);
   // Synthetic users start with account terms accepted, as sign-up records them
-  // (K1). Without this, a pending account is sent to /auth/terms (B-10 2b).
+  // (K1). Without this, a pending account is sent to /sign-up/accept-terms (B-10 2b).
   // The version must match ACCOUNT_TERMS_VERSION in app/auth/account-terms.server.ts.
   // (Not imported: that module pulls server code into the node project.)
   // Opt out (terms: false) for a test that starts with no consent row.
@@ -423,11 +423,20 @@ export async function signIn(
   returnTo = "",
 ): Promise<Browser> {
   const browser = new Browser();
-  await browser.send("/auth/sign-in");
-  const reply = await browser.send("/auth/sign-in", {
+  await browser.send("/sign-in");
+  const reply = await browser.send("/sign-in", {
     form: { intent: "password", email, password, returnTo },
   });
   if (reply.status !== 302)
     throw new Error(`sign-in failed with ${String(reply.status)}`);
   return browser;
+}
+
+/** A business's page address while it is live, otherwise its public ID. */
+export function address(publicId: string): string {
+  return (
+    sqlRows(
+      `select slug from public.listings where status = 'live' and public_id = '${publicId}'`,
+    )[0] ?? publicId
+  );
 }

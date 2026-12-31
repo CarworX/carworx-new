@@ -14,13 +14,13 @@ export const SITE_NAV = [
   { href: "/#business", label: "For businesses" },
 ] as const;
 
-export const GET_LISTED = "/provider/get-listed/business";
+export const GET_LISTED = "/list-your-business/details";
 
 function SignedOutActions() {
   return (
     <>
-      <QuietLink href="/auth/sign-in">Sign in</QuietLink>
-      <ButtonLink href="/auth/sign-up" size="sm" arrow>
+      <QuietLink href="/sign-in">Sign in</QuietLink>
+      <ButtonLink href="/sign-up" size="sm" arrow>
         Sign up
       </ButtonLink>
     </>
@@ -31,10 +31,10 @@ function SignedOutSheet() {
   return (
     <>
       <div className="cx-sheet-acct">
-        <ButtonLink href="/auth/sign-in" variant="secondary" block>
+        <ButtonLink href="/sign-in" variant="secondary" block>
           Sign in
         </ButtonLink>
-        <ButtonLink href="/auth/sign-up" block>
+        <ButtonLink href="/sign-up" block>
           Sign up
         </ButtonLink>
       </div>
@@ -67,7 +67,7 @@ export function SiteHeader() {
       { href: "/account/enquiries", label: "My enquiries" },
       { href: "/fines/mine", label: "My fines" },
       { href: "/account", label: "Account" },
-      { href: "/provider", label: "My business" },
+      { href: "/my-business", label: "My business" },
     ],
   };
   // The account section (links and sign-out) comes from NavBar itself, in the

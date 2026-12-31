@@ -33,7 +33,7 @@ function post(init: {
   if (init.origin !== null) headers.set("Origin", init.origin ?? APP);
   if (init.cookie !== undefined) headers.set("Cookie", init.cookie);
   if (init.site !== undefined) headers.set("Sec-Fetch-Site", init.site);
-  return new Request(`${APP}/auth/sign-in`, {
+  return new Request(`${APP}/sign-in`, {
     method: "POST",
     headers,
     body: init.body ?? `csrf=${TOKEN}&email=a%40example.test`,
@@ -122,13 +122,13 @@ describe("mutation checks", () => {
     if (stated !== null) headers.set("Content-Length", stated);
     return new Request(`${APP}${path}`, { method: "POST", headers, body });
   };
-  const cover = "/provider/setup/cover/start";
+  const cover = "/my-business/setup/cover/start";
 
   it("allows a larger multipart body on the cover upload path only (D-098)", async () => {
     const ok = await run(await upload(cover, 4 * 1024 * 1024));
     expect(ok.called).toBe(true);
     for (const request of [
-      await upload("/provider/setup/team/start", 4 * 1024 * 1024),
+      await upload("/my-business/setup/team/start", 4 * 1024 * 1024),
       await upload(cover, MAX_UPLOAD_BYTES),
       await upload(cover, 2 * MAX_FORM_BYTES, "urlencoded"),
     ]) {
@@ -195,8 +195,8 @@ describe("response finalisation", () => {
   it.each([
     ["/join", "same-origin"],
     ["/join/opaque-invite", "no-referrer"],
-    ["/provider", "same-origin"],
-    ["/provider/setup/team/role", "same-origin"],
+    ["/my-business", "same-origin"],
+    ["/my-business/setup/team/role", "same-origin"],
   ])(
     "never caches personal path %s or sends its URL to another site",
     (path, policy) => {
@@ -296,7 +296,7 @@ describe("response finalisation", () => {
     });
     expect(
       finalizeResponse(
-        new Request(`${APP}/fines/verify`, { method: "POST" }),
+        new Request(`${APP}/fines/confirm-id`, { method: "POST" }),
         response,
         staging,
       ).status,
@@ -305,7 +305,7 @@ describe("response finalisation", () => {
 
   it("adds the baseline security headers", () => {
     const headers = finalizeResponse(
-      new Request(`${APP}/auth/sign-in`),
+      new Request(`${APP}/sign-in`),
       new Response("x"),
       config,
     ).headers;
@@ -317,7 +317,13 @@ describe("response finalisation", () => {
     );
   });
 
-  it.each(["/auth/sign-in", "/account", "/admin/support", "/org", "/org/team"])(
+  it.each([
+    "/sign-in",
+    "/account",
+    "/admin/support",
+    "/org",
+    "/my-business/organisation/team",
+  ])(
     "%s keeps referrers same-origin, so native form posts carry a real Origin",
     (path) => {
       const policy = finalizeResponse(
@@ -330,7 +336,7 @@ describe("response finalisation", () => {
     },
   );
 
-  it.each(["/", "/search", "/p/abc", "/fines"])(
+  it.each(["/", "/search", "/business/abc", "/fines"])(
     "%s keeps the public default referrer policy",
     (path) => {
       expect(
@@ -345,7 +351,7 @@ describe("response finalisation", () => {
 
   it("sets the CSRF cookie only on HTML responses", async () => {
     const html = await withSecurityBoundary(
-      new Request(`${APP}/auth/sign-in`),
+      new Request(`${APP}/sign-in`),
       env,
       () =>
         Promise.resolve(
@@ -387,7 +393,7 @@ describe("mutation body handling (regressions)", () => {
       `--${boundary}--`,
       "",
     ].join("\r\n");
-    const request = new Request(`${APP}/auth/sign-in`, {
+    const request = new Request(`${APP}/sign-in`, {
       method: "POST",
       headers: {
         Origin: APP,
@@ -413,7 +419,7 @@ describe("mutation body handling (regressions)", () => {
         controller.enqueue(chunk);
       },
     });
-    const request = new Request(`${APP}/provider/setup/cover/start`, {
+    const request = new Request(`${APP}/my-business/setup/cover/start`, {
       method: "POST",
       headers: {
         Origin: APP,
@@ -445,7 +451,7 @@ describe("mutation body handling (regressions)", () => {
         controller.enqueue(chunk);
       },
     });
-    const request = new Request(`${APP}/auth/sign-in`, {
+    const request = new Request(`${APP}/sign-in`, {
       method: "POST",
       headers: {
         Origin: APP,

@@ -1,8 +1,8 @@
 export const ROUTES = [
   "/",
-  "/auth/sign-in",
-  "/auth/sign-up",
-  "/auth/forgot-password",
+  "/sign-in",
+  "/sign-up",
+  "/sign-in/forgot-password",
   "/_dev/components",
   // P2-5 + P2-6 (Claude 22, A15). Forms render closed without Turnstile keys.
   // /fines redirects to the landing's fines band (A2); measure where it lands.

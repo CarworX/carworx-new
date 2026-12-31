@@ -1,5 +1,5 @@
 /**
- * /p/:publicId/enquiry: ask one business for a price (approved screen 1,
+ * /business/:name/enquiry: ask one business for a price (approved screen 1,
  * D-103). Anyone can fill it in; sending needs an account (D-097), so a
  * signed-out visitor gets the sign-in step with everything they wrote kept.
  */
@@ -11,7 +11,12 @@ import { CsrfField } from "../auth/ui";
 import { draftFromForm, type EnquiryDraft } from "../enquiries/draft";
 import { useEnquiryDraft } from "../enquiries/useEnquiryDraft";
 import { TIMING } from "../enquiries/view";
-import { CatalogueUnavailable, listingById } from "../server/catalogue/public";
+import { businessHref } from "../addresses";
+import { toRealAddress } from "../server/catalogue/address";
+import {
+  CatalogueUnavailable,
+  listingByAddress,
+} from "../server/catalogue/public";
 import { forgetDraft, keepDraft, readDraft } from "../server/forms/draft";
 import { NOTICE_VERSION, parseEnquiry } from "../server/forms/parse";
 import { formAction, formHeaders } from "../server/forms/route.server";
@@ -31,14 +36,16 @@ import { HumanCheck } from "../ui/public/HumanCheck";
 import { PublicShell } from "../ui/public/PublicShell";
 import type { Route } from "./+types/p.$publicId.enquiry";
 
-export async function loader({ request, params, context }: Route.LoaderArgs) {
-  const config = context.security.config;
+async function liveListing(
+  config: Parameters<typeof listingByAddress>[0] | undefined,
+  address: string,
+) {
   const closed = { status: 503, headers: { "Cache-Control": "no-store" } };
   // eslint-disable-next-line @typescript-eslint/only-throw-error -- React Router control flow
   if (!config) throw data(null, closed);
   let listing;
   try {
-    listing = await listingById(config, params.publicId);
+    listing = await listingByAddress(config, address);
   } catch (error) {
     // eslint-disable-next-line @typescript-eslint/only-throw-error -- React Router control flow
     if (error instanceof CatalogueUnavailable) throw data(null, closed);
@@ -46,6 +53,13 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   }
   // eslint-disable-next-line @typescript-eslint/only-throw-error -- React Router control flow
   if (!listing) throw data(null, { status: 404 });
+  return listing;
+}
+
+export async function loader({ request, params, context }: Route.LoaderArgs) {
+  const config = context.security.config;
+  const listing = await liveListing(config, params.name);
+  toRealAddress(request, context, params.name, listing);
   const signedIn = hasSessionCookie(request)
     ? await getSignedIn(request, context.security)
     : null;
@@ -54,10 +68,13 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   return data(
     {
       id: listing.public_id,
+      href: businessHref(listing),
       business: listing.display_name,
       service: { slug: listing.service_slug, name: listing.service_name },
       csrf: context.security.csrfToken,
-      siteKey: siteKeyFor(context.cloudflare.env as FormsEnv, config),
+      siteKey: config
+        ? siteKeyFor(context.cloudflare.env as FormsEnv, config)
+        : null,
       signedIn: signedIn !== null,
       // Kept through sign-in without JavaScript (server/forms/draft).
       draft: readDraft(request, listing.public_id),
@@ -73,12 +90,13 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
  * is written and the page shows the sign-in step.
  */
 export async function action({ request, params, context }: Route.ActionArgs) {
+  const listing = await liveListing(context.security.config, params.name);
   const signedIn = await getSignedIn(request, context.security);
   const values = draftFromForm(await request.clone().formData());
   if (signedIn === null) {
     const problem: Problem = "account_required";
     const headers = new Headers({ "Cache-Control": "private, no-store" });
-    const kept = keepDraft(params.publicId, values);
+    const kept = keepDraft(listing.public_id, values);
     if (kept) headers.append("Set-Cookie", kept);
     return data({ problem, values }, { status: 401, headers });
   }
@@ -91,7 +109,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     parseEnquiry,
     async (db, enquiry) => {
       const saved = await db.enquiry(
-        params.publicId,
+        listing.public_id,
         userId,
         enquiry,
         NOTICE_VERSION,
@@ -192,8 +210,8 @@ export default function AskPage({
           What do you need?
         </h1>
         <p className="cx-sub">
-          Free to ask. <a href={`/p/${e.id}`}>{e.business}</a> replies here with
-          a price range or a question.
+          Free to ask. <a href={e.href}>{e.business}</a> replies here with a
+          price range or a question.
         </p>
         {e.siteKey === null ? (
           <StatusNote title="Enquiries aren't available right now.">
@@ -294,7 +312,7 @@ export default function AskPage({
               setGate(false);
             }}
             provider={e.business}
-            returnTo={`/p/${e.id}/enquiry`}
+            returnTo={`${e.href}/enquiry`}
           />
         )}
       </section>

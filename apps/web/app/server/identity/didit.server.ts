@@ -71,7 +71,7 @@ export async function createIdentitySession(
       body: JSON.stringify({
         workflow_id: config.DIDIT_WORKFLOW_ID,
         vendor_data: userId,
-        // No callback: the check runs in a frame on /fines/verify, and a
+        // No callback: the check runs in a frame on /fines/confirm-id, and a
         // redirect inside it would load a CarworX page that refuses framing.
         metadata: {},
       }),

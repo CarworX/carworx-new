@@ -20,8 +20,8 @@ import {
 describe("FIXTURE Google sign-in: the redirect the app starts", () => {
   it("sends the browser to Supabase's authorize endpoint with PKCE and basic scopes only", async () => {
     const browser = new Browser();
-    await browser.send("/auth/sign-in");
-    const reply = await browser.send("/auth/sign-in", {
+    await browser.send("/sign-in");
+    const reply = await browser.send("/sign-in", {
       form: { intent: "google", consent: "on", returnTo: "/account" },
     });
     expect(reply.status).toBe(302);
@@ -53,23 +53,23 @@ describe("FIXTURE Google sign-in: the redirect the app starts", () => {
 describe("FIXTURE Google sign-in: callback outcomes", () => {
   it("requires signup consent and keeps the application destination on cancellation", async () => {
     const browser = new Browser();
-    await browser.send("/auth/sign-up");
-    const rejected = await browser.send("/auth/sign-up", {
-      form: { intent: "google", returnTo: "/provider/get-listed/business" },
+    await browser.send("/sign-up");
+    const rejected = await browser.send("/sign-up", {
+      form: { intent: "google", returnTo: "/list-your-business/details" },
     });
     expect(rejected.status).toBe(400);
     expect(rejected.body).toContain('data-problem="consent_required"');
-    const started = await browser.send("/auth/sign-up", {
+    const started = await browser.send("/sign-up", {
       form: {
         intent: "google",
         consent: "on",
-        returnTo: "/provider/get-listed/business",
+        returnTo: "/list-your-business/details",
       },
     });
     expect(started.status).toBe(302);
     const cancelled = await browser.send("/auth/callback?error=access_denied");
     expect(cancelled.location).toBe(
-      "/auth/sign-up?error=oauth_denied&returnTo=%2Fprovider%2Fget-listed%2Fbusiness",
+      "/sign-up?error=oauth_denied&returnTo=%2Flist-your-business%2Fdetails",
     );
   });
 
@@ -79,7 +79,7 @@ describe("FIXTURE Google sign-in: callback outcomes", () => {
       "/auth/callback?error=access_denied&error_description=The+user+denied",
     );
     expect(reply.status).toBe(302);
-    expect(reply.location).toBe("/auth/sign-in?error=oauth_denied");
+    expect(reply.location).toBe("/sign-in?error=oauth_denied");
     const page = await browser.send(reply.location ?? "");
     expect(page.status).toBe(200);
     expect(page.body).toContain('data-problem="oauth_denied"');
@@ -101,7 +101,7 @@ describe("FIXTURE Google sign-in: callback outcomes", () => {
       const browser = new Browser();
       const reply = await browser.send(path);
       expect(reply.status).toBe(302);
-      expect(reply.location).toBe("/auth/sign-in?error=oauth_failed");
+      expect(reply.location).toBe("/sign-in?error=oauth_failed");
       expect(browser.sessionCookieNames()).toEqual([]);
       expect((await browser.send(reply.location ?? "")).body).toContain(
         'data-problem="oauth_failed"',
@@ -111,22 +111,22 @@ describe("FIXTURE Google sign-in: callback outcomes", () => {
 
   it("refuses a code from a browser that didn't start the flow (no PKCE verifier)", async () => {
     const starter = new Browser();
-    await starter.send("/auth/sign-in");
-    await starter.send("/auth/sign-in", {
+    await starter.send("/sign-in");
+    await starter.send("/sign-in", {
       form: { intent: "google", consent: "on", returnTo: "" },
     });
     const victim = new Browser(); // has no verifier cookie
     const reply = await victim.send(
       "/auth/callback?code=00000000-0000-4000-8000-000000000001",
     );
-    expect(reply.location).toBe("/auth/sign-in?error=oauth_failed");
+    expect(reply.location).toBe("/sign-in?error=oauth_failed");
     expect(victim.sessionCookieNames()).toEqual([]);
   });
 
   it("refuses Google sign-in until the terms box is ticked (B-10)", async () => {
     const browser = new Browser();
-    await browser.send("/auth/sign-in");
-    const refused = await browser.send("/auth/sign-in", {
+    await browser.send("/sign-in");
+    const refused = await browser.send("/sign-in", {
       form: { intent: "google", returnTo: "/account" },
     });
     expect(refused.status).toBe(400);
@@ -134,7 +134,7 @@ describe("FIXTURE Google sign-in: callback outcomes", () => {
   });
 
   it("only offers a CSRF-protected POST to start Google sign-in", async () => {
-    const page = await new Browser().send("/auth/sign-in");
+    const page = await new Browser().send("/sign-in");
     // Attribute order is not part of the contract: match method="post" anywhere in the tag.
     const googleForm =
       /<form\b[^>]*\bmethod="post"[^>]*>[\s\S]*?<\/form>/.exec(
@@ -145,8 +145,8 @@ describe("FIXTURE Google sign-in: callback outcomes", () => {
     );
     expect(googleForm).toContain('name="csrf"');
     const forged = new Browser();
-    await forged.send("/auth/sign-in");
-    const reply = await forged.send("/auth/sign-in", {
+    await forged.send("/sign-in");
+    const reply = await forged.send("/sign-in", {
       form: { intent: "google" },
       origin: "https://evil.example",
     });
@@ -208,9 +208,9 @@ describe("Google account terms", () => {
           return realFetch(input, init);
         });
       try {
-        await browser.send("/auth/sign-in");
+        await browser.send("/sign-in");
         if (grant === "pkce") {
-          const start = await browser.send("/auth/sign-in", {
+          const start = await browser.send("/sign-in", {
             form: { intent: "google", consent: "on", returnTo: "/account" },
           });
           expect(start.status).toBe(302);
@@ -221,7 +221,7 @@ describe("Google account terms", () => {
           expect(callback.status).toBe(302);
           expect(callback.location).toBe("/account");
         } else {
-          const reply = await browser.send("/auth/sign-in", {
+          const reply = await browser.send("/sign-in", {
             form: {
               intent: "google-id",
               googleCredential: "synthetic.token.signature",

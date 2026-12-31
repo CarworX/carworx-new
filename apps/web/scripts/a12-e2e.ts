@@ -186,7 +186,7 @@ async function page(browser: Browser): Promise<Page> {
 }
 
 async function signIn(p: Page, email: string) {
-  await p.goto(`${ORIGIN}/auth/sign-in`);
+  await p.goto(`${ORIGIN}/sign-in`);
   await p.getByLabel("Email").fill(email);
   await p.getByLabel("Password").fill(PASSWORD);
   await p.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -216,8 +216,8 @@ try {
     await provider.getByRole("button", { name: "Save and continue" }).click();
     await provider.waitForLoadState("networkidle");
   };
-  await provider.goto(`${ORIGIN}/provider/apply`);
-  await provider.waitForURL(/\/provider\/get-listed\/business/);
+  await provider.goto(`${ORIGIN}/list-your-business`);
+  await provider.waitForURL(/\/list-your-business\/details/);
   await provider.getByLabel("Business name").fill("A12 Motors (synthetic)");
   await shot(provider, "01-provider-apply");
   await next();
@@ -245,7 +245,7 @@ try {
   await provider.getByText("I am 18 or older").click();
   await provider.getByRole("button", { name: "Send for review" }).click();
   await provider.waitForURL(/\/get-listed\/submitted/);
-  await provider.goto(`${ORIGIN}/provider`);
+  await provider.goto(`${ORIGIN}/my-business`);
   const publicId =
     (await provider
       .locator("[data-listing]")
@@ -264,7 +264,10 @@ try {
   const admin = await page(browser);
   await signIn(admin, adminUser.email);
   await admin.goto(`${ORIGIN}/admin/listings`);
-  check("aal1 admin is sent to TOTP", admin.url().includes("/auth/mfa"));
+  check(
+    "aal1 admin is sent to TOTP",
+    admin.url().includes("/sign-in/security-code"),
+  );
   await admin
     .getByRole("button", { name: "Set up an authenticator app" })
     .click();
@@ -299,7 +302,7 @@ try {
   await admin.getByRole("button", { name: "Approve and publish" }).click();
   await admin.waitForURL(/done=1/);
   const visitor = await page(browser);
-  const live = await visitor.goto(`${ORIGIN}/p/${publicId}`);
+  const live = await visitor.goto(`${ORIGIN}/business/${publicId}`);
   check("approved listing is live", live?.status() === 200);
   check(
     "labels are shown",
@@ -311,7 +314,7 @@ try {
   const claimant = await user("claimant");
   const claimer = await page(browser);
   await signIn(claimer, claimant.email);
-  await claimer.goto(`${ORIGIN}/provider/claim/${publicId}`);
+  await claimer.goto(`${ORIGIN}/list-your-business/claim/${publicId}`);
   // Zero-typed claim (O3): Business → Proof (picks only) → Check → Send.
   await claimer.getByRole("link", { name: "Continue to proof" }).click();
   await claimer.getByLabel(/Business document/).check();
@@ -323,7 +326,7 @@ try {
   await claimer.getByRole("button", { name: "Review claim" }).click();
   await claimer.getByRole("button", { name: "Send claim" }).click();
   await claimer.waitForURL(/claimed=1/);
-  await provider.goto(`${ORIGIN}/provider`);
+  await provider.goto(`${ORIGIN}/my-business`);
   await provider
     .getByLabel("Why this claim is wrong")
     .fill("Synthetic: I run this workshop");
@@ -371,9 +374,9 @@ try {
   await admin.waitForURL(/done=1/);
   check(
     "suspended listing is gone",
-    (await visitor.goto(`${ORIGIN}/p/${publicId}`))?.status() === 404,
+    (await visitor.goto(`${ORIGIN}/business/${publicId}`))?.status() === 404,
   );
-  await provider.goto(`${ORIGIN}/provider`);
+  await provider.goto(`${ORIGIN}/my-business`);
   check(
     "provider sees the suspension",
     (await provider.locator('[data-status="suspended"]').count()) === 1,

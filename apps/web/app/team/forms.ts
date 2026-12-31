@@ -118,7 +118,7 @@ export function teamProblem(error: {
 }
 
 export function setupHref(org: string, task: string, step = "start") {
-  return `/provider/setup/${task}/${step}?org=${encodeURIComponent(org)}`;
+  return `/my-business/setup/${task}/${step}?org=${encodeURIComponent(org)}`;
 }
 
 /** Initials for the round avatar, from a display name. */

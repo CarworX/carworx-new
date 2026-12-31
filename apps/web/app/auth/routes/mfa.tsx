@@ -13,7 +13,7 @@ export const meta: Route.MetaFunction = () => [
 ];
 
 /**
- * /auth/mfa: TOTP enrolment and challenge (D-042). Verifying a code raises
+ * /sign-in/security-code: TOTP enrolment and challenge (D-042). Verifying a code raises
  * the session to aal2, which admin pages and admin RLS policies require.
  */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
