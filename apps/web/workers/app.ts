@@ -15,6 +15,7 @@ import { finalEmailSender } from "../app/server/retention/final-email.server";
 import {
   pgClient,
   purgeAccounts,
+  purgeBookingAddresses,
   purgeMedia,
   runRetention,
 } from "../app/server/retention/run";
@@ -119,5 +120,7 @@ export default {
       makeDiditEraser(env),
     );
     console.log(JSON.stringify({ event: "retention_didit", ...didit }));
+    const addresses = await purgeBookingAddresses(binding, pgClient);
+    console.log(JSON.stringify({ event: "retention_addresses", ...addresses }));
   },
 } satisfies ExportedHandler<Env>;

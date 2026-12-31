@@ -6,6 +6,7 @@ import {
   RetentionError,
   parseCounts,
   purgeAccounts,
+  purgeBookingAddresses,
   purgeMedia,
   runRetention,
   type RetentionClient,
@@ -232,5 +233,22 @@ describe("closed accounts after 14 days (D-098)", () => {
     );
     expect(f.calls).toHaveLength(1);
     expect(f.ended()).toBe(1);
+  });
+});
+
+describe("home addresses of finished jobs", () => {
+  it("returns the count, and refuses anything else", async () => {
+    const good = fake(() => Promise.resolve({ rows: [{ n: 3 }] }));
+    await expect(
+      purgeBookingAddresses({ connectionString: "postgres://s" }, good.make),
+    ).resolves.toEqual({ erased: 3 });
+    expect(good.ended()).toBe(1);
+    const bad = fake(() => Promise.resolve({ rows: [{ n: "3" }] }));
+    await expect(
+      purgeBookingAddresses({ connectionString: "postgres://s" }, bad.make),
+    ).rejects.toThrow("bad_result");
+    await expect(purgeBookingAddresses({}, good.make)).rejects.toThrow(
+      "binding_missing",
+    );
   });
 });

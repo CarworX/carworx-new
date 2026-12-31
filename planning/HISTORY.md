@@ -476,3 +476,11 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 - **The place travels only in the page address and is stored nowhere**, as the privacy notice says. Pages with a place are never cached; pages without one still are.
 - Premises come first, nearest first. Mobile teams follow without a distance, so nobody can work out their private base (K6).
 - "Open now" filters the businesses already loaded on the page. The widest search is 50 km; the mockup's 100 km isn't allowed by the search function.
+
+## 2026-12-31 — Claude, bookings database on today's code (plan step B1)
+
+- The seven bookings migrations from `phase-3` (PR 102) are re-dated to `20261231055000` to `055600` with no other change; `20261231055700_bookings_on_current_main.sql` fits them to main. The payment tables follow in B2.
+- **Fixed from the PR 102 review:** a late extra-work payment is refund-only and can never take a slot; home addresses are erased 90 days after the job by the daily run; account closing keeps main's newer steps and adds the bookings part.
+- **Also added:** at most 10 unanswered booking requests and 10 unanswered quote requests per person, and no booking more than about two months ahead. Slots offered after a late payment fit the job's real length.
+- No screens yet, so nothing changes for people using staging.
+- **After review:** the team's two-step sign-in rule now covers every bookings table and function; moving a booking has the same 62-day limit as making one; a mobile-only service can't be booked as a workshop visit; an account being closed can't start a booking or quote.
