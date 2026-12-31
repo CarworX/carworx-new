@@ -71,6 +71,7 @@ export function SiteHeader() {
       ...(bookingsOpen
         ? [{ href: "/account/bookings", label: "My bookings" }]
         : []),
+      { href: "/account/saved", label: "Saved businesses" },
       ...(finesOpen ? [{ href: "/fines/mine", label: "My fines" }] : []),
       { href: "/account", label: "Account" },
       { href: "/my-business", label: "My business" },

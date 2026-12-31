@@ -32,6 +32,8 @@ select is_empty($$
   select r.rolname, f.sig from (values ('anon'),('authenticated'),('service_role'),('forms_server'),('catalogue_server')) r(rolname),
     (values ('public.run_retention()'),('private.run_retention()'),('private.purge_expired_provider_records()'),('private.purge_expired_forms()'),
      ('public.claim_didit_deletions(integer)'),('private.claim_didit_deletions(integer)'),
+     ('public.claim_didit_user_deletions(integer)'),('private.claim_didit_user_deletions(integer)'),
+     ('public.complete_didit_user_deletion(uuid,uuid,boolean)'),('private.complete_didit_user_deletion(uuid,uuid,boolean)'),
      ('public.complete_didit_deletion(uuid,uuid)'),('private.complete_didit_deletion(uuid,uuid)')) f(sig)
   where has_function_privilege(r.rolname, f.sig, 'execute')$$,
   'no API, forms or catalogue role can run any retention function');
@@ -60,6 +62,9 @@ select is_empty($$select p.oid::regprocedure from pg_proc p join pg_namespace n 
     -- K4: acknowledge only Didit erasure work held by the retention job.
     'public.claim_didit_deletions(integer)'::regprocedure, 'private.claim_didit_deletions(integer)'::regprocedure,
     'public.complete_didit_deletion(uuid,uuid)'::regprocedure, 'private.complete_didit_deletion(uuid,uuid)'::regprocedure,
+    -- A5: and the person at Didit.
+    'public.claim_didit_user_deletions(integer)'::regprocedure, 'private.claim_didit_user_deletions(integer)'::regprocedure,
+    'public.complete_didit_user_deletion(uuid,uuid,boolean)'::regprocedure, 'private.complete_didit_user_deletion(uuid,uuid,boolean)'::regprocedure,
     -- B1: home addresses 90 days after the job.
     'public.purge_booking_addresses()'::regprocedure, 'private.purge_booking_addresses()'::regprocedure)$$,
   'retention_server can execute nothing else in public, private or api');

@@ -30,6 +30,7 @@ import { bookingsOpen } from "../server/bookings/open";
 import { UUID } from "../server/providers/forms";
 import coverCss from "../sites/cover.css?url";
 import { SITES_LINKS, SitesShell } from "../sites/SitesShell";
+import { SaveButton } from "../sites/saved";
 import { RatingLine, reviewRatingText } from "../ui/public/ListingResult";
 import { rememberView } from "../home/recent";
 import type { Route } from "./+types/p.$publicId";
@@ -230,6 +231,7 @@ export default function ListingPage({ loaderData }: Route.ComponentProps) {
         ))}
         <span className="tag gray">{mode}</span>
         {now ? <span className="tag gray">{now}</span> : null}
+        <SaveButton id={listing.public_id} name={listing.display_name} words />
       </div>
       <div className="layout">
         <div className="stack">

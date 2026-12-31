@@ -96,6 +96,32 @@ export async function listingsInCategories(
   };
 }
 
+/** The live listings among these public IDs, in the order asked. */
+export async function listingsByIds(
+  config: CatalogueConfig,
+  ids: readonly string[],
+  send: typeof fetch = fetch,
+): Promise<PublicListing[]> {
+  const wanted = ids.filter((id) => UUID.test(id));
+  if (wanted.length === 0) return [];
+  // In parts, so the address stays short.
+  const parts = [];
+  for (let i = 0; i < wanted.length; i += 50)
+    parts.push(
+      read(
+        config,
+        new URLSearchParams({
+          select: COLUMNS,
+          public_id: `in.(${wanted.slice(i, i + 50).join(",")})`,
+        }),
+        send,
+      ),
+    );
+  const rows = (await Promise.all(parts)).flat();
+  const found = new Map(rows.map((row) => [row.public_id, row]));
+  return wanted.flatMap((id) => found.get(id) ?? []);
+}
+
 const ADDRESS = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /**

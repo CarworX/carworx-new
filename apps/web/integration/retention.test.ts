@@ -62,12 +62,18 @@ describe("R-2 retention cron (built Worker)", () => {
       );
       // Each stage logs only its event name and aggregate results.
 
-      expect(log).toHaveBeenCalledTimes(5);
-      expect(JSON.parse(String(log.mock.calls[4]?.[0]))).toEqual({
+      expect(log).toHaveBeenCalledTimes(6);
+      expect(JSON.parse(String(log.mock.calls[5]?.[0]))).toEqual({
         event: "retention_addresses",
         erased: 0,
       });
-      const diditLine = String(log.mock.calls[3]?.[0]);
+      expect(JSON.parse(String(log.mock.calls[3]?.[0]))).toEqual({
+        event: "retention_didit_people",
+        erased: 0,
+        retry: 0,
+        configured: false,
+      });
+      const diditLine = String(log.mock.calls[4]?.[0]);
       expect(JSON.parse(diditLine)).toEqual({
         event: "retention_didit",
         erased: 0,

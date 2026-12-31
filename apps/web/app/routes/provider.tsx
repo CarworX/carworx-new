@@ -405,6 +405,17 @@ export default function Provider({
                     View your public listing
                   </a>
                 ) : null}
+                {(l.status === "live" || l.status === "draft") &&
+                org.role !== "staff" ? (
+                  <a
+                    className="cx-tlink"
+                    href={`/my-business/listing/${l.slug ?? l.public_id}`}
+                  >
+                    {l.status === "live"
+                      ? "Edit your listing"
+                      : "Edit services and place"}
+                  </a>
+                ) : null}
                 <a
                   className="cx-tlink"
                   href={`/my-business/hours/${l.slug ?? l.public_id}`}

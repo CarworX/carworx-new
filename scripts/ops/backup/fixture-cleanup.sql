@@ -2,6 +2,8 @@
 -- proven they were restored. The RLS suite then runs on the same data as
 -- before BK-1 (its matrix tests count whole tables). The drill runs this
 -- with app triggers paused, so no audit rows are written.
+delete from public.saved_listings where user_id = '5eed0000-0000-4000-8000-000000000003';
+delete from public.listing_edits where listing_public_id = 'ca7c1000-0000-4000-8000-000000000001';
 -- Payments (B2), children first.
 delete from private.payment_reconcile_cursor where job='settlements';
 delete from private.payment_settlement_lines where settlement_id='9900000004';
@@ -68,4 +70,5 @@ delete from private.fines_mail where subject_id = 'b1900000-0000-4000-8000-00000
 delete from private.identity_checks where provider_session_id = 'b1900000-0000-4000-8000-000000000001';
 delete from public.fines_payments where id = 'b2000000-0000-4000-8000-000000000001';
 delete from public.reviews where id = 'b2100000-0000-4000-8000-000000000001';
+delete from private.didit_user_deletions where id = 'b2200000-0000-4000-8000-000000000002';
 delete from private.didit_session_deletions where id = 'b2200000-0000-4000-8000-000000000001';

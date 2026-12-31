@@ -14,7 +14,7 @@ import {
   type Draft,
   type Step,
 } from "../onboarding/draft";
-import { lookupPlace, pickerImage } from "../onboarding/geo.server";
+import { mapEnabled, mapReply } from "../onboarding/map-reply.server";
 import {
   copyMonday,
   HOUR_TIMES,
@@ -23,14 +23,8 @@ import {
   shortHours,
   type DayRow,
 } from "../onboarding/hours";
-import { inSouthAfrica } from "../onboarding/map";
 import { PinPicker, type GeoReply } from "../onboarding/PinPicker";
 import { PROBLEM_TEXT, SERVICE_OPTIONS } from "../server/providers/forms";
-import {
-  checkQuota,
-  checkSearchLimits,
-  type LimiterNamespace,
-} from "../server/search/limiter";
 import { hoursSummary } from "../ui/OpeningHours";
 import { StatusNote } from "../ui/Note";
 import {
@@ -79,11 +73,6 @@ const RAIL: readonly RailItem[] = [
   },
   { key: "check", title: "Check", body: "Everything on one page", icon: "eye" },
 ];
-interface MapEnv {
-  MAPBOX_SERVER_TOKEN?: string;
-  SEARCH_LIMITER?: LimiterNamespace;
-  SEARCH_LIMITER_SALT?: string;
-}
 /** The first step's address: "/list-your-business/business" said it twice. */
 const FIRST_STEP = "details";
 const stepFrom = (param: string) =>
@@ -194,7 +183,6 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
     )
       return throwRedirect(path(missing), signedIn.headers);
   }
-  const env = context.cloudflare.env as unknown as MapEnv;
   signedIn.headers.set("Cache-Control", "private, no-store");
   return data(
     {
@@ -204,9 +192,7 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
       status,
       listingId,
       sentAt,
-      mapEnabled:
-        typeof env.MAPBOX_SERVER_TOKEN === "string" &&
-        env.MAPBOX_SERVER_TOKEN.length >= 20,
+      mapEnabled: mapEnabled(context.cloudflare.env),
     },
     { headers: signedIn.headers },
   );
@@ -223,62 +209,15 @@ export async function action({ request, context, params }: Route.ActionArgs) {
   const intent = field(form, "intent");
   if (intent === "locate" || intent === "map") {
     if (step !== "location") return reply(MESSAGES.invalid);
-    const env = context.cloudflare.env as unknown as MapEnv;
-    const token = env.MAPBOX_SERVER_TOKEN;
-    if (typeof token !== "string" || token.length < 20)
-      return reply(
-        "Map search is temporarily unavailable. Use your device location or try again later.",
-        503,
-      );
-    const limit = await checkSearchLimits(
-      env.SEARCH_LIMITER,
-      env.SEARCH_LIMITER_SALT,
-      request.headers.get("CF-Connecting-IP") ?? "unknown",
+    const found = await mapReply(
+      request,
+      context.cloudflare.env,
       signedIn.user.id,
+      form,
     );
-    if (limit.kind !== "allowed")
-      return reply(
-        "Map search is temporarily unavailable. Try again shortly.",
-        limit.kind === "limited" ? 429 : 503,
-      );
-    if (
-      (
-        await checkQuota(
-          env.SEARCH_LIMITER,
-          intent === "locate" ? "geocode" : "map",
-        )
-      ).kind !== "allowed"
-    )
-      return reply(
-        "Map search is temporarily unavailable. Try again later.",
-        503,
-      );
-    if (intent === "locate") {
-      const candidates = await lookupPlace(field(form, "place"), token);
-      if (!candidates)
-        return reply(
-          "We couldn't find that place just now. Try again or use your device location.",
-          503,
-        );
-      return data(
-        { ...EMPTY_REPLY, candidates },
-        { headers: signedIn.headers },
-      );
-    }
-    const lat = field(form, "lat"),
-      lng = field(form, "lng");
-    if (!lat.trim() || !lng.trim()) return reply(MESSAGES.invalid);
-    const centre = { lat: Number(lat), lng: Number(lng) };
-    if (!inSouthAfrica(centre)) return reply(MESSAGES.invalid);
-    const image = await pickerImage(centre, token);
-    if (!image)
-      return reply(
-        "The map couldn't load. Try again or use your device location.",
-        503,
-      );
     return data(
-      { ...EMPTY_REPLY, map: { image, centre } },
-      { headers: signedIn.headers },
+      { ...EMPTY_REPLY, ...found.reply },
+      { status: found.status, headers: signedIn.headers },
     );
   }
   if (intent !== "save" && intent !== "submit") return reply(MESSAGES.invalid);

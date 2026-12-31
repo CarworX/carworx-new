@@ -143,8 +143,10 @@ function StartForm({ csrf, label }: { csrf: string; label: string }) {
           setTicked(checked);
         }}
       >
-        I agree that Didit may check my ID and selfie for CarworX, and that
-        CarworX may use the result to look up my traffic fines.
+        I agree that Didit, in the European Union (Ireland), may use my ID
+        photo, my selfie and measurements of my face to check who I am for
+        CarworX. I also agree that CarworX may use the result to look up my
+        traffic fines, which are about alleged offences.
       </ConsentCheckbox>
       <Button
         type="submit"
@@ -295,13 +297,22 @@ export default function VerifyFines({
               <div className="cx-privacy">
                 <StatusNote title="Your photos stay with our verification partner.">
                   Both steps happen on the secure screen of Didit, our
-                  verification partner. Didit checks the document, that
-                  you&apos;re really there, and that your face matches. CarworX
-                  never receives or stores your ID photo or selfie. We keep only
+                  verification partner in Ireland. Didit measures your face to
+                  check that it matches your ID, and compares it with other
+                  people who did a CarworX ID check. CarworX doesn&apos;t keep
+                  your ID photo or selfie. If Didit isn&apos;t sure, one of our
+                  admins may look at them in Didit&apos;s system. We keep only
                   the result and the last 4 digits of your ID number, and use
                   them only to find and pay your fines. They are never shown to
                   businesses.
                 </StatusNote>
+                <p className="cx-small">
+                  You don&apos;t have to agree: everything except My fines works
+                  without it. When you close your account, we also tell Didit to
+                  delete you there. More in our{" "}
+                  <Link to="/privacy">privacy notice</Link>. This wording is a
+                  draft, not yet approved.
+                </p>
               </div>
               <StartForm csrf={csrf} label="Start verification" />
               <p className="cx-small">

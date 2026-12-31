@@ -109,6 +109,10 @@ insert into public.review_reports(review_id,reporter_id,reason)
 -- K4: a queued synthetic request survives restore until Didit has confirmed erasure.
 insert into private.didit_session_deletions(id,provider_session_id)
   values ('b2200000-0000-4000-8000-000000000001','b2210000-0000-4000-8000-000000000001');
+-- A5: and the synthetic person that request belongs to.
+insert into private.didit_user_deletions(id,provider_user_id,provider_session_ids)
+  values ('b2200000-0000-4000-8000-000000000002','b2210000-0000-4000-8000-000000000002',
+    array['b2210000-0000-4000-8000-000000000001']);
 
 -- Phase 3 bookings (#99): one synthetic row per bookings table.
 insert into public.resources(id, organisation_id, kind, name) values
@@ -136,6 +140,11 @@ insert into public.quote_versions(quote_id, organisation_id, version, lines, tot
 insert into public.travel_bands(organisation_id, listing_public_id, up_to_km, travel_minutes) values
   ('5eed0000-0000-4000-8000-0000000000a1','ca7c1000-0000-4000-8000-000000000001',10,15);
 
+-- Saved businesses (C3) and a new wording waiting for a check (C2).
+insert into public.saved_listings(user_id, listing_public_id) values
+  ('5eed0000-0000-4000-8000-000000000003','ca7c1000-0000-4000-8000-000000000001');
+insert into public.listing_edits(listing_public_id, organisation_id, display_name, description) values
+  ('ca7c1000-0000-4000-8000-000000000001','5eed0000-0000-4000-8000-0000000000a1','Synthetic Wash Edited','Synthetic new description');
 -- Payments (B2): one synthetic row per money table.
 insert into private.payment_accounts(organisation_id,subaccount) values('5eed0000-0000-4000-8000-0000000000a1','ACCT_BK1synthetic');
 insert into private.payment_attempts(id,hold_id,booking_id,customer_id,organisation_id,amount_minor,subaccount,hold_expires_at,state,provider_id,reference)

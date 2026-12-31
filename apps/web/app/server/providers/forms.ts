@@ -44,6 +44,9 @@ export type Problem =
   | "not_draft"
   | "owner_required"
   | "not_live"
+  | "not_editable"
+  | "edit_changed"
+  | "mfa_required"
   | "not_suspended"
   | "already_member"
   | "email_unconfirmed"
@@ -67,6 +70,11 @@ export const PROBLEM_TEXT: Record<Problem, string> = {
   owner_required:
     "This business has no owner. Ask CarworX to help before you send it for review.",
   not_live: "Only a live listing can be suspended.",
+  not_editable: "This listing can't be changed right now.",
+  edit_changed:
+    "The business changed these words since you opened the page. Read them again.",
+  mfa_required:
+    "This business asks for two-step sign-in. Turn it on in your account's security settings first.",
   not_suspended: "This listing isn't suspended.",
   already_member: "You already help run this business.",
   email_unconfirmed: "Confirm your email address first.",

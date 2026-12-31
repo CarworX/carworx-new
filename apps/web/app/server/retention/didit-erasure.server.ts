@@ -109,3 +109,100 @@ export async function purgeDiditSessions(
     await client.end().catch(() => undefined);
   }
 }
+
+/** "erased": Didit deleted the person now. "not_there": Didit has no such person. */
+type DiditUserEraser = (
+  userId: string,
+) => Promise<"erased" | "not_there" | null>;
+
+export function makeDiditUserEraser(
+  env: unknown,
+  send: typeof fetch = fetch,
+): DiditUserEraser | null {
+  const key = (env as { DIDIT_API_KEY?: string }).DIDIT_API_KEY;
+  if (!key) return null;
+  const ask = (path: string, init: RequestInit) =>
+    send("https://verification.didit.me/v3/users/" + path, {
+      ...init,
+      redirect: "manual",
+      signal: AbortSignal.timeout(10_000),
+      headers: { "x-api-key": key, "content-type": "application/json" },
+    });
+  return async (userId) => {
+    // This endpoint can also empty the whole account, so it only ever gets
+    // one id in the shape of ours.
+    if (!UUID.test(userId)) return null;
+    try {
+      const response = await ask("delete/", {
+        method: "POST",
+        body: JSON.stringify({ vendor_data_list: [userId] }),
+      });
+      if (!response.ok) {
+        await response.body?.cancel();
+        return null;
+      }
+      const { deleted } = await response.json<{ deleted?: unknown }>();
+      if (deleted === 1) return "erased";
+      if (deleted !== 0) return null;
+      // Nobody deleted: never there, gone already, or kept under a legal hold.
+      const person = await ask(encodeURIComponent(userId) + "/", {
+        method: "GET",
+      });
+      await person.body?.cancel();
+      return person.status === 404 ? "not_there" : null;
+    } catch {
+      return null;
+    }
+  };
+}
+
+export async function purgeDiditUsers(
+  binding: { connectionString?: unknown } | undefined,
+  makeClient: (connectionString: string) => Promise<RetentionClient>,
+  erase: DiditUserEraser | null,
+) {
+  const counts = { erased: 0, retry: 0 };
+  if (erase === null) return { ...counts, configured: false };
+  const connectionString = binding?.connectionString;
+  if (typeof connectionString !== "string" || connectionString === "")
+    throw new RetentionError("binding_missing");
+  const client = await makeClient(connectionString);
+  try {
+    await client.connect();
+    const { rows } = await client.query(
+      "select id, provider_user_id, claim_id from public.claim_didit_user_deletions($1)",
+      [BATCH],
+    );
+    // One at a time: Didit refuses a deletion while another one is running.
+    for (const row of rows) {
+      const { id, provider_user_id, claim_id } = (row ?? {}) as Record<
+        string,
+        unknown
+      >;
+      if (
+        typeof id !== "string" ||
+        typeof provider_user_id !== "string" ||
+        typeof claim_id !== "string" ||
+        ![id, provider_user_id, claim_id].every((value) => UUID.test(value))
+      )
+        throw new RetentionError("bad_result");
+      const outcome = await erase(provider_user_id);
+      if (outcome === null) {
+        counts.retry++;
+        continue;
+      }
+      const done = await client.query(
+        "select public.complete_didit_user_deletion($1, $2, $3) as done",
+        [id, claim_id, outcome === "erased"],
+      );
+      if ((done.rows[0] as { done?: unknown } | undefined)?.done === true)
+        counts.erased++;
+    }
+    return { ...counts, configured: true };
+  } catch (error) {
+    if (error instanceof RetentionError) throw error;
+    throw new RetentionError("query_failed");
+  } finally {
+    await client.end().catch(() => undefined);
+  }
+}

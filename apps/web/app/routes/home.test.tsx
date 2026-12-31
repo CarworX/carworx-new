@@ -194,7 +194,7 @@ describe("/ home: browse first (D-097)", () => {
     const hrefs = [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1] ?? "");
     for (const href of hrefs)
       expect(href).toMatch(
-        /^(https:\/\/(rtmc\.co\.za|www\.rtia\.co\.za)\/|\/|#[a-z0-9-]+|\/(search(\/location|\?category=[a-z-]+)?|fines|fines\/mine|account|my-business|support|privacy|terms|sign-in(\?returnTo=%2Ffines%2Fmine)?|sign-up|list-your-business\/details|services\/[a-z-]+|business\/[a-z0-9-]+)|\/#(services|fines|business))$/,
+        /^(https:\/\/(rtmc\.co\.za|www\.rtia\.co\.za)\/|\/|#[a-z0-9-]+|\/(search(\/location|\?category=[a-z-]+)?|fines|fines\/mine|account|account\/saved\?add=[0-9a-f-]+|my-business|support|privacy|terms|sign-in(\?returnTo=%2Ffines%2Fmine)?|sign-up|list-your-business\/details|services\/[a-z-]+|business\/[a-z0-9-]+)|\/#(services|fines|business))$/,
       );
   });
 
