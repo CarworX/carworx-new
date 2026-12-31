@@ -90,7 +90,7 @@ begin execute 'select count(*) from (' || stmt || ') s' into n; return n;
 exception when insufficient_privilege then return -1; end $$;
 grant execute on all functions in schema tests to anon, authenticated, booking_contract;
 
-select plan(87);
+select plan(88);
 
 -- ===== A30 mobile: straight-line bands, provider-confirmed buffer, manual timing. Team capacity 1, day 0 =====
 select tests.act('c0000000-0000-4000-8000-000000000006'); set local role authenticated;
@@ -320,8 +320,14 @@ do $$ begin set local role retention_server; perform set_config('b1.erased', pub
 select is(current_setting('b1.erased'), '0', 'erasure: nothing goes before 90 days');
 update public.bookings set completed_at = now() - interval '91 days' where id = tests.id('m1');
 update public.bookings set state = 'cancelled', updated_at = now() - interval '91 days' where id = tests.id('m2');
+insert into private.payment_attempts(id, hold_id, booking_id, organisation_id, amount_minor, subaccount, hold_expires_at, state)
+  values ('c9000000-0000-4000-8000-0000000000d1', tests.id('hm1'), tests.id('m1'), 'c1000000-0000-4000-8000-00000000000a', 36000, 'ACCT_synthetic1', now(), 'paid');
+insert into private.payment_disputes(provider_id, attempt_id, amount_minor, state)
+  values ('990001', 'c9000000-0000-4000-8000-0000000000d1', 36000, 'open');
+select is(private.purge_booking_addresses(), 1, 'erasure: an open dispute keeps the address; the cancelled job loses it');
+update private.payment_disputes set state = 'resolved' where provider_id = '990001';
 do $$ begin set local role retention_server; perform set_config('b1.erased', public.purge_booking_addresses()::text, true); reset role; end $$;
-select is(current_setting('b1.erased'), '2', 'erasure: a job done 91 days ago and one cancelled 91 days ago lose their address');
+select is(current_setting('b1.erased'), '1', 'erasure: once the dispute is resolved, the job done 91 days ago loses its address');
 select is((select array_agg(booking_id) from private.booking_addresses where booking_id in (tests.id('m1'), tests.id('m2'), tests.id('m3'))),
   array[tests.id('m3')], 'erasure: a coming job keeps its address');
 select is((select suburb from public.bookings where id = tests.id('m1')), 'Rosebank', 'erasure: the booking itself stays');

@@ -26,3 +26,6 @@ One row per closed sub-session, so the owner can see what the model rules (D-101
 | 2026-12-31 | Review PR 224 (two rounds) | Opus medium | – | – | – | – |
 | 2026-12-31 | Review PR 227 (two rounds) | Opus medium | – | – | – | – |
 | 2026-12-31 | Review PR 228 | Opus medium | – | – | – | – |
+| 2026-12-31 | Review PR 229 | Opus medium | – | – | – | – |
+| 2026-12-31 | Bookings database, PR 230 (plan step B1) | Opus low | – | – | – | – |
+| 2026-12-31 | Review PR 230 (several rounds) | Opus medium | – | – | – | – |
