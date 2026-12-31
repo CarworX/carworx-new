@@ -75,6 +75,7 @@ export async function listingsInCategories(
   config: CatalogueConfig,
   slugs: readonly string[],
   after: string | null,
+  comesToYou = false,
   send: typeof fetch = fetch,
 ): Promise<{ items: PublicListing[]; next: string | null }> {
   if (slugs.length === 0 || !slugs.every((s) => SLUG.test(s)))
@@ -85,6 +86,7 @@ export async function listingsInCategories(
     order: "public_id.asc",
     limit: String(PAGE_SIZE + 1),
   });
+  if (comesToYou) query.set("mode", "in.(mobile,both)");
   if (after !== null && UUID.test(after)) query.set("public_id", `gt.${after}`);
   const rows = await read(config, query, send);
   const items = rows.slice(0, PAGE_SIZE);

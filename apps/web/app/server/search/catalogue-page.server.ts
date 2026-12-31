@@ -4,6 +4,7 @@ import {
   checkSearchLimits,
   type LimiterNamespace,
 } from "./limiter";
+import type { SearchDeps } from "./handler";
 import { buildSearchPage } from "./page";
 
 interface SearchEnv {
@@ -14,21 +15,17 @@ interface SearchEnv {
   MAPBOX_SERVER_TOKEN?: string;
 }
 
-/** `withHours` reads opening hours too, for pages that show listing cards. */
-export async function cataloguePage(
-  request: Request,
+/**
+ * The rate limit, cursor key and database read every search uses. `withHours`
+ * reads opening hours too, for pages that show listing cards.
+ */
+export async function catalogueSearchDeps(
   bindings: unknown,
   { withHours = false }: { withHours?: boolean } = {},
-) {
+): Promise<SearchDeps> {
   const env = bindings as SearchEnv;
   const connection = env.CATALOGUE_DB?.connectionString;
-  const search =
-    typeof connection === "string" && connection.length > 0
-      ? (await import("./db")).createCatalogueSearch(connection, {
-          withHours,
-        })
-      : undefined;
-  return buildSearchPage(request, {
+  return {
     cursorKey: env.SEARCH_CURSOR_KEY,
     limits: (ip, session) =>
       checkSearchLimits(
@@ -37,7 +34,23 @@ export async function cataloguePage(
         ip,
         session,
       ),
-    search,
+    search:
+      typeof connection === "string" && connection.length > 0
+        ? (await import("./db")).createCatalogueSearch(connection, {
+            withHours,
+          })
+        : undefined,
+  };
+}
+
+export async function cataloguePage(
+  request: Request,
+  bindings: unknown,
+  options: { withHours?: boolean } = {},
+) {
+  const env = bindings as SearchEnv;
+  return buildSearchPage(request, {
+    ...(await catalogueSearchDeps(bindings, options)),
     quota: () => checkQuota(env.SEARCH_LIMITER, "geocode"),
     geocode: (area) => geocodeArea(area, env.MAPBOX_SERVER_TOKEN),
     mapEnabled:
