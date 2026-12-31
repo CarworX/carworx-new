@@ -423,6 +423,13 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 - Display only: no database or server change, and no legal wording changed. The draft notice on the privacy and terms pages moved, word for word, into the announcement bar. The Contact support form no longer runs off a phone screen.
 - Checked with made-up accounts on a local copy, not yet on staging.
 
+## 2026-12-31 — Claude, design system matches the clean headings (D-104)
+
+- Updated the live CarworX design system from `1798654949-95c9` to `1798676277-05ee`: new *PageHeading* and *AnnouncementBar* pieces, *CategoryHero* without a trail and in the page heading style, and the brand book's type and page-top rules.
+- *Breadcrumbs* is marked "No longer used" and kept, because the approved 2026-11 mockups still show it. Nothing was deleted, sharing and tokens are unchanged, and the mockups were not touched.
+- The repo copy of the changed files now equals the live ones. That also brings in two parts the repo copy lacked: the Emails section of the brand book and the fines, receipt and breadcrumb styles from 30 December.
+- Pieces changed were rendered at 1080 and 390 px: one heading style (54 and 36 px, weight 600), nothing off the side. After review, the company name in the Emails section was corrected to CarworX Technologies (Pty) Ltd and `.cx-sub` lost its top margin, to match the app.
+
 ## 2026-12-31 — Claude, the fine price shown is the price charged
 
 - Closes the point noted with PR #213: sandbox checkout charged `fine.cents` while the pages showed the discounted price. Both now use one function, `priceOf` in `apps/web/app/fines/fine-view.ts`.

@@ -87,7 +87,8 @@ The hero animation is an 8-second sequence in eight beats, all driven by one tim
 
 ## Type
 
-- **Geist** (`sans`) for everything you read: `display-xl` for the one hero line, `display-lg` for section headlines (second line in `quiet`), `heading`, `title`, `lede`, `body`, `body-sm`, `label`, `caption`. Headlines are weight 500 with tight tracking; dashboard numbers use `kpi` (weight 200).
+- **Geist** (`sans`) for everything you read: `display-xl` for the one hero line, `display-lg` for section headlines (second line in `quiet`), `heading`, `title`, `lede`, `body`, `body-sm`, `label`, `caption`. Headlines inside a page are weight 500 with tight tracking; dashboard numbers use `kpi` (weight 200).
+- **Page heading** (`.cx-h1`, see *PageHeading*): every page opens with its heading alone, weight 600, 64 px on computers and 36 px on phones. No trail, small label or back link above it (D-104). Headings inside a card keep the card's size, in weight 600.
 - **Geist Mono** (`mono`) for data: `eyebrow` (uppercase, tracked), `price`, references like `CX-2048` and the `timer`.
 - **Caveat** (`hand`) only on sticky notes (`note`). Never for UI text.
 - Nothing below 12 px. Headings `text-wrap: balance`; paragraphs `text-wrap: pretty`; keep "&" with the word before it.
@@ -120,11 +121,25 @@ The hero animation is an 8-second sequence in eight beats, all driven by one tim
 - Touch targets at least 44 px. Mockup buttons in decks are pictures, not controls.
 - Five shortcuts: equal, in order, all visible on a 360 × 640 phone without scrolling.
 
+# Emails
+
+**Status:** the owner chose a mix (2026-11-13): A's ink band header, B's paper letter body and mono ticket, and C's signal chip for deadlines only. The full set is on the *Emails*, *EmailsBooking*, *EmailsReceipt* and *EmailsWelcome* cards, generated from the production renderers, with the A4 receipt and invoice on *DocumentsPdf*. Awaiting the owner's review.
+
+- **Sender:** every email comes from `CarworX <no-reply@carworx.app>`, with replies going to `support@carworx.app`. The footer says so, names CarworX Technologies (Pty) Ltd with its registration and address (OQ-L2) and links Privacy.
+- **The set:** sign-up verification, password reset, team invite, enquiry received, booking request, booking confirmed, reschedule, cancellation and refund, payment receipt, and a welcome per kind of user (customer, business on applying and on approval, team member, admin). Verify and reset go out through Supabase Auth; the rest through the app's mail outbox. Receipts carry a Download PDF link.
+- **One primary action** per email: the ink pill button, at least 44 px tall, with the raw link written out under it. Never signal or blue on a button.
+- **Colour carries the same meaning as in the product:** `signal` only for a countdown (a link that expires, a request to accept by 11:40); `blue` / `sky` only for confirmed; status words always beside the colour.
+- **Type:** Geist for text; Geist Mono for money (`R2 430`), references (`CX-2048`) and eyebrows. Times in SAST as `14:32` and `Sat 31 Oct, 09:00`. Where a client blocks web fonts, the system sans takes over.
+- **Built for email clients:** 600 px wide; table layout and inline styles in production; logos as hosted 2x PNG, never SVG; dark mode checked; a plain-text part with the same facts; no tracking pixels and no click tracking.
+- **No marketing unsubscribe:** these are messages about an account or booking the person asked for. Marketing, if it ever exists, is a separate stream with its own consent.
+- Synthetic data in every preview; demo businesses carry DEMO. The plan is `planning/claude/25-email-design-plan.md` in the repo.
+
 # Site shell and journeys (2026-11)
 
 The owner approved the redesign mockups A1–A8 on 25 Nov 2026 (repo: `planning/design/redesign-2026-11/`, one folder per journey with PNGs at 1280 and 390). These components came out of it and follow every Studio rule above:
 
 - **Shell:** *SiteHeader* (the landing pill on every public page, aware of sign-in, account menu with My fines · Account · My business · Sign out, pinned state, phone sheet) and *SiteFooter* (one footer everywhere).
+- **Page top:** *AnnouncementBar* (a slim bar above the header, only when there is news) and *PageHeading* (the heading and one line under it). *Breadcrumbs* is no longer used (D-104).
 - **Discovery:** *LocationChip*, *CategoryHero* (key-cap object, title, filter bar), *ListingCard* (tinted cover, Verified, distance, rating or New), *HomeRow* (service keys and sideways rails for the signed-in home).
 - **Fines:** *FinesCard* (count, total, nearest deadline) and *IdCheckStatus* (the Didit ID check: checking, verified, declined with the 3-try meter, no tries left, in review).
 - **Admin:** *AdminReview* (queue rows, Didit check bars, a decision that always needs a reason).
@@ -133,6 +148,7 @@ The owner approved the redesign mockups A1–A8 on 25 Nov 2026 (repo: `planning/
 
 Rules these add:
 - **One shell.** Every public page uses SiteHeader and SiteFooter; nobody signed in is ever offered Sign in or Sign up.
+- **One clean heading.** Nothing sits above the page heading. A deep page keeps one link back in the line under it. The only exception is the 404 page's "Error 404 · page not found". The A1–A8 mockups still show trails; D-104 replaces that part of them.
 - **Status labels** (`.cx-badge`) use the existing `ok`, `warn`, `err` pairs and `sky`/`blue-ink` for information; always a word, never colour alone.
 - **Ratings** use one new colour, `rating` (#f5a524), **proposed** and not yet in tokens.json (the bundle declares it until the frontend change adds it). It is decorative: the number is always beside it in ink. A business with no reviews shows *New*, never empty stars.
 - **People's data:** first name and initial in reviews; ID numbers only as the last 4 digits; ID photos and selfies never appear in CarworX (they stay with Didit).
