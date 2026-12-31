@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
-select plan(14);
+select plan(15);
 
 select ok((select 'pgrst.db_pre_request=public.two_step_gate' = any(rolconfig) from pg_roles where rolname = 'authenticator'), 'the API runs the check first');
 
@@ -66,6 +66,14 @@ select ok(private.issue_email_stepup('d7600000-0000-4000-8000-000000000001', 'd7
   gen_random_uuid(), decode(repeat('ab', 32), 'hex'),
   encode(extensions.digest(convert_to('app@example.test', 'UTF8'), 'sha256'), 'hex'),
   'v1.abcdefghijklmnop.abcdefghijklmnopqrstuvwxyz0123456789', now() + interval '5 minutes'), 'a code is issued');
+-- The same person after setting a password: the Google proof still counts.
+update private.mfa_email_challenges set created_at = now() - interval '5 minutes', expires_at = now() + interval '4 minutes';
+update auth.users set encrypted_password = 'x', updated_at = now() - interval '1 hour' where id = 'd7600000-0000-4000-8000-000000000001';
+do $$ begin perform private.record_primary_auth_receipt('d7600000-0000-4000-8000-000000000001', 'd7600000-0000-4000-8000-0000000000aa', 'oauth'); end $$;
+select ok(private.issue_email_stepup('d7600000-0000-4000-8000-000000000001', 'd7600000-0000-4000-8000-0000000000aa',
+  gen_random_uuid(), decode(repeat('cd', 32), 'hex'),
+  encode(extensions.digest(convert_to('app@example.test', 'UTF8'), 'sha256'), 'hex'),
+  'v1.abcdefghijklmnop.abcdefghijklmnopqrstuvwxyz0123456789', now() + interval '5 minutes'), 'also with a password added later');
 set local role anon;
 do $$ begin perform set_config('request.jwt.claims', '{"role":"anon"}', true); end $$;
 select lives_ok($$select public.two_step_gate()$$, 'visitors pass');

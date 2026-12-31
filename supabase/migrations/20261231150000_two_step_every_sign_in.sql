@@ -57,7 +57,9 @@ grant execute on function public.two_step_gate() to anon, authenticated, service
 -- Everyone can ask for the emailed code, admins and Google-only accounts too.
 -- Admin pages still need the app: they ask for aal2, and a team rule below
 -- still never counts an admin's email. A Google-only account proves itself
--- with a fresh Google sign-in where others re-enter their password.
+-- with a fresh Google sign-in where others re-enter their password. Either
+-- proof is accepted: recording it already checked it fits the account, and a
+-- Google user who later set a password still only has a Google sign-in.
 create or replace function private.issue_email_stepup(
   p_user uuid, p_session uuid, p_challenge uuid, p_code_hash bytea,
   p_recipient_hash text, p_envelope text, p_expires timestamptz
@@ -87,7 +89,7 @@ begin
   end if;
   select * into v_receipt from private.primary_auth_receipts
     where user_id = p_user and session_id = p_session for update;
-  if not found or v_receipt.method <> (case when coalesce(v_user.encrypted_password,'') = '' then 'oauth' else 'password' end) or v_receipt.expires_at <= v_now
+  if not found or v_receipt.expires_at <= v_now
     or v_receipt.used_at is not null or v_receipt.issued_at > v_now
     or v_user.updated_at > v_receipt.issued_at then return false; end if;
   if exists (select from private.mfa_email_challenges where user_id = p_user
