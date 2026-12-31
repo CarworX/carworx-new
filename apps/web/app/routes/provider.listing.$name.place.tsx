@@ -46,7 +46,7 @@ export const headers: Route.HeadersFunction = () => ({
 
 export async function loader({ request, params, context }: Route.LoaderArgs) {
   const signedIn = await requireSignedIn(request, context.security);
-  const listing = await loadEditable(signedIn, params.name);
+  const listing = await loadEditable(request, signedIn, params.name);
   if (listing.status !== "live" && listing.status !== "draft")
     return throwRedirect(editHref(listing), signedIn.headers);
   const db = signedIn.supabase;
@@ -87,7 +87,7 @@ const NONE: GeoReply = { problem: null, candidates: null, map: null };
 
 export async function action({ request, params, context }: Route.ActionArgs) {
   const signedIn = await requireSignedIn(request, context.security);
-  const listing = await loadEditable(signedIn, params.name);
+  const listing = await loadEditable(request, signedIn, params.name);
   const form = await request.formData();
   const intent = field(form, "intent");
   if (intent === "locate" || intent === "map") {

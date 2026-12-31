@@ -9,12 +9,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 export async function signedInDestination(
   supabase: SupabaseClient,
 ): Promise<string> {
-  const { data, error } = await supabase
-    .from("memberships")
-    .select("id")
-    .eq("status", "active")
-    .limit(1)
-    .overrideTypes<{ id: string }[], { merge: false }>();
-  if (error !== null) return "/";
-  return data.length > 0 ? "/my-business" : "/";
+  // Not the memberships table: a business's two-step rule hides that row
+  // until the person has used their app (plan step C4).
+  const mine: { data: unknown; error: unknown } =
+    await supabase.rpc("my_org_memberships");
+  return mine.error === null && Array.isArray(mine.data) && mine.data.length > 0
+    ? "/my-business"
+    : "/";
 }

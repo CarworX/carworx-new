@@ -8,13 +8,9 @@ function clientReturning(result: {
   data: { id: string }[] | null;
   error: unknown;
 }) {
-  const chain = {
-    select: () => chain,
-    eq: () => chain,
-    limit: () => chain,
-    overrideTypes: () => Promise.resolve(result),
-  };
-  return { from: () => chain } as unknown as SupabaseClient;
+  return {
+    rpc: () => Promise.resolve(result),
+  } as unknown as SupabaseClient;
 }
 
 describe("signed-in destination (B-14)", () => {

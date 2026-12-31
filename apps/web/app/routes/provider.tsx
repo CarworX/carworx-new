@@ -1,5 +1,6 @@
 import { SetupHub } from "../team/Hub";
 import { teamMembers } from "../team/server";
+import { teamNeedsTwoStep } from "../team/two-step.server";
 import { data } from "react-router";
 
 import { businessHref } from "../addresses";
@@ -171,9 +172,12 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   ))
     for (const r of rows) names.set(r.user_id, r.display_name);
 
+  const needsTwoStep = await teamNeedsTwoStep(db);
+
   return data(
     {
       csrf: context.security.csrfToken,
+      needsTwoStep,
       uid,
       notice:
         (["applied", "done"] as const).find((k) => url.searchParams.has(k)) ??
@@ -274,7 +278,7 @@ export default function Provider({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { orgs, csrf, uid, notice } = loaderData;
+  const { orgs, csrf, uid, notice, needsTwoStep } = loaderData;
   return (
     <PublicShell signedIn>
       <h1 className="cx-h1">
@@ -297,7 +301,25 @@ export default function Provider({
         </div>
       ) : null}
 
-      {orgs.length === 0 ? (
+      {needsTwoStep ? (
+        <div className="mt-6 grid max-w-[65ch] gap-3" data-needs-two-step>
+          <StatusNote
+            tone="warn"
+            title="Use your authenticator app to open your business."
+          >
+            One of your businesses asks its team for two-step sign-in.
+          </StatusNote>
+          <div>
+            <ButtonLink
+              href="/sign-in/security-code?returnTo=%2Fmy-business"
+              variant="primary"
+            >
+              Two-step sign-in
+            </ButtonLink>
+          </div>
+        </div>
+      ) : null}
+      {orgs.length === 0 && !needsTwoStep ? (
         <div className="mt-6 max-w-[65ch]">
           <StatusNote title="No business yet.">
             List your business for free. An admin checks it first.

@@ -44,7 +44,7 @@ begin
   insert into private.security_notices(user_id, event) values (p_user, p_event);
 end $$;
 
--- Ten new codes, shown once. Needs a session that has just used the app, so a
+-- Eight new codes, shown once. Needs a session that has just used the app, so a
 -- stolen password alone can't make codes. The old ones stop working.
 create function private.create_recovery_codes() returns text[]
 language plpgsql volatile security definer set search_path = '' as $$
@@ -60,7 +60,7 @@ begin
     raise exception 'not_allowed' using errcode = '42501';
   end if;
   delete from private.recovery_codes where user_id = v_uid;
-  for i in 1..10 loop
+  for i in 1..8 loop
     v_bytes := extensions.gen_random_bytes(16);
     select string_agg(substr(v_letters, (get_byte(v_bytes, n) & 31) + 1, 1)
         || case when n in (3,7,11) then '-' else '' end, '' order by n)

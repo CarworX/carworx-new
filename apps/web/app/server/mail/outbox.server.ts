@@ -33,6 +33,13 @@ export const DECISION_MAIL_EVENTS = [
   "review_restored",
 ] as const;
 export type DecisionMailEvent = (typeof DECISION_MAIL_EVENTS)[number];
+/** Changes to somebody's two-step sign-in (plan step C4). */
+export const SECURITY_NOTICE_EVENTS = [
+  "codes_created",
+  "code_used",
+  "two_step_reset",
+] as const;
+export type SecurityNoticeEvent = (typeof SECURITY_NOTICE_EVENTS)[number];
 export type MailMessage =
   | { kind: "fines"; to: string; event: FinesMailEvent; expiresAt: string }
   /** Never a review's text: only the decision and the admin's reason. */
@@ -55,7 +62,13 @@ export type MailMessage =
       business: string;
       expiresAt: string;
     }
-  | { kind: "security_alert"; to: string; expiresAt: string }
+  | {
+      kind: "security_alert";
+      to: string;
+      /** Absent: an email code was used for team access. */
+      event?: SecurityNoticeEvent;
+      expiresAt: string;
+    }
   /** D-098: the last email to a deleted account (copied at deletion time). */
   | { kind: "account_deleted"; to: string; expiresAt: string }
   | { kind: "invite"; to: string; token: string; expiresAt: string }
@@ -239,6 +252,12 @@ function message(
             : 600_000)
   )
     return null;
+  if (kind === "security_alert" && m["event"] !== undefined) {
+    const event = SECURITY_NOTICE_EVENTS.find((e) => e === m["event"]);
+    return event === undefined
+      ? null
+      : { kind, to, event, expiresAt: expiresAt as string };
+  }
   if (kind === "security_alert" || kind === "account_deleted")
     return { kind, to, expiresAt: expiresAt as string };
   if (kind === "fines") {
@@ -461,6 +480,20 @@ const FINES_WORDS: Record<
     foot: "We never ask for card details or a password by email. If you didn't make this payment, tell us at",
   },
 };
+const SECURITY_WORDS: Record<SecurityNoticeEvent, [string, string]> = {
+  codes_created: [
+    "New backup codes for your CarworX account",
+    "New backup codes were just made for your CarworX account. Any older ones stopped working.",
+  ],
+  code_used: [
+    "A backup code was used on your CarworX account",
+    "A backup code was just used on your CarworX account. Two-step sign-in is off and your other devices are signed out. Set up your authenticator app again from Security in your account.",
+  ],
+  two_step_reset: [
+    "Two-step sign-in was reset on your CarworX account",
+    "A CarworX admin just reset two-step sign-in on your account. It is off, and all your devices are signed out. Sign in and set up your authenticator app again.",
+  ],
+};
 function rendered(config: MailConfig, m: MailMessage) {
   if (m.kind === "fines") {
     const {
@@ -506,6 +539,15 @@ function rendered(config: MailConfig, m: MailMessage) {
       to: [m.to],
       subject: "Your CarworX account has been deleted",
       text: "Your CarworX account has now been deleted, as you asked 14 days ago. Your profile, sign-in details and settings are gone. Messages you sent to businesses stay with them without your name or email, and records the law requires us to keep are kept without your name.\n\nThis is the last email we will send to this address. To use CarworX again, create a new account.",
+    };
+  }
+  if (m.kind === "security_alert" && m.event !== undefined) {
+    const [subject, text] = SECURITY_WORDS[m.event];
+    return {
+      from: config.from,
+      to: [m.to],
+      subject,
+      text: `${text}\n\nIf this wasn't you, reset your password now at ${config.origin}/sign-in/forgot-password and tell us at ${config.origin}/support. Nobody reads replies to this email.`,
     };
   }
   if (m.kind === "security_alert") {

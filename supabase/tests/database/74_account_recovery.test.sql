@@ -60,15 +60,15 @@ select pg_temp.act('d7400000-0000-4000-8000-000000000003','d7410000-0000-4000-80
 select throws_ok('select public.create_recovery_codes()','42501',null,'nor does an account with no app');
 select pg_temp.act('d7400000-0000-4000-8000-000000000002','d7410000-0000-4000-8000-000000000002','aal2');
 insert into codes select n, c from unnest(public.create_recovery_codes()) with ordinality t(c, n);
-select is((select count(distinct code)::int from codes where code ~ '^([A-Z0-9]{4}-){3}[A-Z0-9]{4}$'), 10, 'ten different codes');
-select is(public.recovery_codes_left(), 10, 'counted for their owner');
+select is((select count(distinct code)::int from codes where code ~ '^([A-Z0-9]{4}-){3}[A-Z0-9]{4}$'), 8, 'eight different codes');
+select is(public.recovery_codes_left(), 8, 'counted for their owner');
 reset role;
 select is_empty($$select 1 from private.recovery_codes r join codes c on r.code_hash = convert_to(c.code,'UTF8')$$, 'only hashes are kept');
 create temp table old as select code from codes; grant select on old to authenticated;
 set local role authenticated;
 delete from codes;
 insert into codes select n, c from unnest(public.create_recovery_codes()) with ordinality t(c, n);
-select is(public.recovery_codes_left(), 10, 'a new set replaces the old one');
+select is(public.recovery_codes_left(), 8, 'a new set replaces the old one');
 
 -- ===== Using one ============================================================
 select pg_temp.act('d7400000-0000-4000-8000-000000000002','d7410000-0000-4000-8000-000000000002','aal1');

@@ -14,6 +14,7 @@ import {
   pendingExport,
   tokenHash,
 } from "../account/export.server";
+import { twoStepRules } from "../team/two-step.server";
 import { mediaBucket } from "../server/media/cover.server";
 import { newAvatarKey } from "../server/media/avatar.server";
 import { cleanImage, MAX_BYTES } from "../server/media/image";
@@ -130,6 +131,17 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
       addedOn: addedOn(f.created_at),
     }));
   }
+  // Plan step C4: backup codes left, and whose two-step rule applies here.
+  let backupCodes: number | null = null;
+  let requiredBy: string[] = [];
+  if (tab === "security") {
+    const left: { data: unknown; error: unknown } = await signedIn.supabase.rpc(
+      "recovery_codes_left",
+    );
+    if (left.error === null && typeof left.data === "number")
+      backupCodes = left.data;
+    requiredBy = await twoStepRules(signedIn.supabase);
+  }
   let work: WorkMembership[] = [];
   if (tab === "work") {
     const memberships = await signedIn.supabase
@@ -192,6 +204,8 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
       aal: signedIn.aal,
       enrolled: signedIn.nextAal === "aal2",
       factors,
+      backupCodes,
+      requiredBy,
       work,
     },
     { headers: signedIn.headers },
@@ -536,6 +550,15 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       return reply(false, "We couldn't check your authenticators.", 503);
     if (!listed.data.all.some((f) => f.id === factorId))
       return reply(false, "That authenticator isn't on your account.", 404);
+    if (listed.data.totp.length === 1) {
+      const rules = await twoStepRules(signedIn.supabase);
+      if (rules.length > 0)
+        return reply(
+          false,
+          `${rules.join(" and ")} asks its team for two-step sign-in, so it stays on.`,
+          403,
+        );
+    }
     const removed = await signedIn.supabase.auth.mfa.unenroll({ factorId });
     if (removed.error !== null)
       return reply(
@@ -733,11 +756,19 @@ export default function Settings({
             <>
               <h2 className="type-heading">Keep your account secure</h2>
               <h3 className="type-title">Two-step sign-in</h3>
+              {loaderData.requiredBy.length > 0 ? (
+                <StatusNote
+                  title={`Required by ${loaderData.requiredBy.join(" and ")}.`}
+                >
+                  You need it to open this business, so it can't be turned off.
+                </StatusNote>
+              ) : null}
               {loaderData.factors.length === 0 ? (
                 <p>
                   Add an authenticator app, such as Google Authenticator or
-                  Microsoft Authenticator. You'll enter a 6-digit code from it
-                  when you sign in.
+                  Microsoft Authenticator. We'll ask for a 6-digit code from it
+                  before you change your security settings, or open a business
+                  that asks its team for one.
                 </p>
               ) : (
                 <ul className="grid gap-3" aria-label="Your authenticator apps">
@@ -754,7 +785,9 @@ export default function Settings({
                           </span>
                         ) : null}
                       </span>
-                      {loaderData.aal === "aal2" ? (
+                      {loaderData.aal === "aal2" &&
+                      (loaderData.requiredBy.length === 0 ||
+                        loaderData.factors.length > 1) ? (
                         <form method="post">
                           <CsrfField token={csrf} />
                           <input
@@ -787,6 +820,22 @@ export default function Settings({
                     ? "Verify with your authenticator"
                     : "Set up two-step sign-in"}
                 </ButtonLink>
+              ) : null}
+              {loaderData.factors.length > 0 &&
+              loaderData.backupCodes !== null ? (
+                <>
+                  <h3 className="type-title">Backup codes</h3>
+                  <p data-backup-codes={loaderData.backupCodes}>
+                    {loaderData.backupCodes === 0
+                      ? "You have none. Make some now, so a lost phone doesn't lock you out."
+                      : `You have ${String(loaderData.backupCodes)} unused codes for when you can't reach your app.`}
+                  </p>
+                  <ButtonLink href="/account/backup-codes">
+                    {loaderData.backupCodes === 0
+                      ? "Make backup codes"
+                      : "Replace your backup codes"}
+                  </ButtonLink>
+                </>
               ) : null}
               <h3 className="type-title">Password and devices</h3>
               <a className="cx-tlink" href="/sign-in/forgot-password">
