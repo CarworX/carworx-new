@@ -5,7 +5,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 grant execute on all functions in schema extensions to authenticated;
-select plan(28);
+select plan(29);
 
 insert into auth.users(id, email, email_confirmed_at) values
   ('d7100000-0000-4000-8000-000000000001','olga71@example.test',now()),
@@ -45,6 +45,14 @@ select set_eq('select event, side, business, reason, email from due',
   $$values ('application_returned','business','Listing 71','Add your trading hours','olga71@example.test'),
     ('application_returned','business','Listing 71','Add your trading hours','mo71@example.test')$$,
   'sent back: the owner and manager hear why; staff do not');
+-- Sent in and back again before the mail job runs: only the last reason is news.
+update public.listings set status = 'submitted' where public_id = 'd7120000-0000-4000-8000-000000000001';
+set local role authenticated;
+select public.admin_decide_application('d7120000-0000-4000-8000-000000000001','reject',null,null,null,'Add a photo of your sign');
+reset role;
+select is((select string_agg(distinct event||': '||reason, '; ') || ' x' || count(*) from private.decision_mail
+    where listing_public_id = 'd7120000-0000-4000-8000-000000000001'),
+  'application_returned: Add a photo of your sign x2', 'a newer reason replaces the unsent older one');
 update public.listings set status = 'submitted' where public_id = 'd7120000-0000-4000-8000-000000000001';
 select is_empty('select 1 from due', 'not once it was sent in again');
 select is((select count(*) from private.decision_mail where listing_public_id = 'd7120000-0000-4000-8000-000000000001'), 0::bigint, 'and the old news is gone');
