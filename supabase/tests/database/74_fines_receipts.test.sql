@@ -6,7 +6,7 @@ set local search_path = public, extensions;
 grant usage on schema extensions to authenticated, mail_server;
 grant execute on all functions in schema extensions to authenticated, mail_server;
 grant mail_server to postgres with set true, inherit false;
-select plan(29);
+select plan(34);
 
 insert into auth.users(id,email,email_confirmed_at) values
  ('d7400000-0000-4000-8000-000000000001','receipt-one@example.test',now()),
@@ -72,9 +72,33 @@ reset role;
 select is((select pending from private.fines_mail where subject_id = :'pay'), false, 'and nothing is queued');
 select pg_temp.ask(1);
 set local role authenticated;
-select is(public.email_fines_receipt(:'pay'), true, 'the payer can ask again later');
+select is(public.email_fines_receipt(:'pay'), false, 'one email a day for each payment');
+reset role;
+update private.fines_mail set wanted_at = now() - interval '25 hours' where subject_id = :'pay';
+select pg_temp.ask(1);
+set local role authenticated;
+select is(public.email_fines_receipt(:'pay'), true, 'the payer can ask again the next day');
 reset role;
 select ok((select pending and id::text <> :'first_mail' from private.fines_mail where subject_id = :'pay'), 'which queues a new email');
+
+-- Three a day for each person, confirmations included.
+create temp table more as select gen_random_uuid() as id from generate_series(1,4);
+insert into public.fines_payments(id,user_id,notice_ids,cents,status,provider_ref)
+  select id, 'd7400000-0000-4000-8000-000000000001', array['M' || row_number() over ()], 100, 'pending_issuer', 'more-' || id from more;
+update public.fines_payments set status = 'paid', receipt_number = 'T' || left(id::text, 8), settled_at = now()
+  where id in (select id from more);
+select is((select count(*)::int from private.fines_mail where user_id = 'd7400000-0000-4000-8000-000000000001' and event = 'fine_paid'), 3, 'paying many fines queues three emails');
+select id as unsent from more where id not in (select subject_id from private.fines_mail) limit 1 \gset
+select pg_temp.ask(1);
+set local role authenticated;
+select is(public.email_fines_receipt(:'unsent'), false, 'a fourth is refused');
+reset role;
+select is((select count(*)::int from private.fines_mail where subject_id = :'unsent'), 0, 'and not queued');
+update private.fines_mail set wanted_at = now() - interval '25 hours' where user_id = 'd7400000-0000-4000-8000-000000000001';
+set local role authenticated;
+select is(public.email_fines_receipt(:'unsent'), true, 'until a day has passed');
+reset role;
+delete from public.fines_payments where id in (select id from more);
 
 -- The export has it, without the admin's internal notes.
 select is(private.personal_data('d7400000-0000-4000-8000-000000000001')->'fines_payments'->0->'fines'->0->>'offence', 'Speeding', 'the export says what was paid');

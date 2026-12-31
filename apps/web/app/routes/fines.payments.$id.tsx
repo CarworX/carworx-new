@@ -24,12 +24,15 @@ import { Icon } from "../ui/Icon";
 import { StatusNote } from "../ui/Note";
 import { PublicShell } from "../ui/public/PublicShell";
 import { dispatchFinesCallback } from "./api.fines.callback";
+import "../fines/payment.css";
 import type { Route } from "./+types/fines.payments.$id";
 
 export const meta: Route.MetaFunction = () => [
   { title: "Your payment · CarworX" },
   { name: "robots", content: "noindex" },
 ];
+
+type Emailed = "yes" | "limit" | "failed";
 
 export async function loader({ request, context, params }: Route.LoaderArgs) {
   const env = context.cloudflare.env;
@@ -58,10 +61,14 @@ export async function action({ request, context, params }: Route.ActionArgs) {
       "email_fines_receipt",
       { p_payment: payment.id },
     );
-    const emailed = asked.error === null && asked.data === true;
+    const emailed: Emailed =
+      asked.error !== null ? "failed" : asked.data === true ? "yes" : "limit";
     return data(
       { emailed },
-      { status: emailed ? 200 : 503, headers: auth.headers },
+      {
+        status: { yes: 200, limit: 429, failed: 503 }[emailed],
+        headers: auth.headers,
+      },
     );
   }
   // Staging only: the issuer's answer, over the same signed callback.
@@ -281,7 +288,7 @@ function Receipt({
   payment: Payment;
   payer: string | null;
   csrf: string;
-  emailed: boolean | undefined;
+  emailed: Emailed | undefined;
 }) {
   const single = payment.lines.length === 1;
   const facts: [string, string][] = [
@@ -337,10 +344,15 @@ function Receipt({
           </div>
         </dl>
       </div>
-      {emailed === undefined ? null : emailed ? (
+      {emailed === undefined ? null : emailed === "yes" ? (
         <StatusNote tone="ok" title="On its way.">
           We&apos;re sending a link to this receipt to your account&apos;s email
           address.
+        </StatusNote>
+      ) : emailed === "limit" ? (
+        <StatusNote tone="info" title="No new email this time.">
+          We send each receipt once a day, and at most three a day. Look in your
+          inbox, or download the PDF.
         </StatusNote>
       ) : (
         <StatusNote tone="err" title="We couldn't send it.">
@@ -350,7 +362,7 @@ function Receipt({
       <div className="cx-actions">
         {/* A file, not a page: the browser fetches it itself. */}
         <a
-          className="cx-btn secondary"
+          className="cx-btn primary"
           href={`${paymentHref(payment.id)}/receipt.pdf`}
         >
           Download PDF

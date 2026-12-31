@@ -129,20 +129,34 @@ alter table private.fines_mail add constraint fines_mail_event_check
 comment on table private.fines_mail is
   'Who should get an email about their ID check or a confirmed payment. No address, reason, fine or ID detail.';
 
+-- One email a day for each payment and three a day for each person. All fines
+-- emails share one daily allowance, so nobody can use up other people's.
+-- A replaced row is always older than a day, so counting rows is exact.
+create function private.queue_receipt_mail(p_user uuid, p_payment uuid) returns boolean
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('fine_paid/' || p_user::text, 0));
+  if exists (select from private.fines_mail where subject_id = p_payment and event = 'fine_paid'
+      and wanted_at > now() - interval '24 hours')
+    or (select count(*) >= 3 from private.fines_mail where user_id = p_user and event = 'fine_paid'
+      and wanted_at > now() - interval '24 hours') then return false; end if;
+  delete from private.fines_mail where subject_id = p_payment and event = 'fine_paid';
+  insert into private.fines_mail (user_id, event, subject_id) values (p_user, 'fine_paid', p_payment);
+  return true;
+end $$;
+
 create function private.note_fine_paid_mail() returns trigger
 language plpgsql volatile security definer set search_path = '' as $$
 begin
-  insert into private.fines_mail (user_id, event, subject_id)
-    values (new.user_id, 'fine_paid', new.id)
-    on conflict (subject_id, event) do nothing;
+  perform private.queue_receipt_mail(new.user_id, new.id);
   return null;
 end $$;
 create trigger fines_payments_mail after update of status on public.fines_payments
   for each row when (new.status = 'paid' and old.status is distinct from 'paid' and new.user_id is not null)
   execute function private.note_fine_paid_mail();
 
--- "Email it to me" on the receipt. Once an hour for each payment: true when an
--- email is waiting or was asked for. A new row, so the outbox sees a new email.
+-- "Email it to me" on the receipt: true when an email is waiting to go, false
+-- when today's was already sent or the day's limit is reached.
 create function private.email_fines_receipt(p_payment uuid) returns boolean
 language plpgsql volatile security definer set search_path = '' as $$
 declare v_user uuid := (select auth.uid());
@@ -151,11 +165,9 @@ begin
   perform from public.fines_payments
     where id = p_payment and user_id = v_user and status = 'paid' for update;
   if not found then return false; end if;
-  if exists (select from private.fines_mail where subject_id = p_payment and event = 'fine_paid'
-    and (pending or wanted_at > now() - interval '1 hour')) then return true; end if;
-  delete from private.fines_mail where subject_id = p_payment and event = 'fine_paid';
-  insert into private.fines_mail (user_id, event, subject_id) values (v_user, 'fine_paid', p_payment);
-  return true;
+  return exists (select from private.fines_mail where subject_id = p_payment and event = 'fine_paid'
+      and pending and wanted_at > now() - interval '24 hours')
+    or private.queue_receipt_mail(v_user, p_payment);
 end $$;
 create function public.email_fines_receipt(p_payment uuid) returns boolean
 language sql volatile security invoker set search_path = '' as $$
@@ -319,7 +331,7 @@ $$;
 
 revoke all on function private.forget_fines_lines(), private.fines_lines_match(jsonb,text[],integer),
   private.start_fines_payment(uuid,text[],integer,jsonb), private.note_fine_paid_mail(),
-  private.email_fines_receipt(uuid), public.email_fines_receipt(uuid)
+  private.queue_receipt_mail(uuid,uuid), private.email_fines_receipt(uuid), public.email_fines_receipt(uuid)
   from public, anon, authenticated, service_role, forms_server, mail_server, mail_producer;
 grant execute on function private.start_fines_payment(uuid,text[],integer,jsonb) to forms_server;
 grant execute on function private.email_fines_receipt(uuid), public.email_fines_receipt(uuid) to authenticated;
