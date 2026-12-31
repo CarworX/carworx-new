@@ -67,13 +67,14 @@ async function paid(starts: string) {
   return booking;
 }
 
+let org = "";
 beforeAll(async () => {
   [owner, customer, other] = await Promise.all([
     createConfirmedUser("bc-owner"),
     createConfirmedUser("bc-customer"),
     createConfirmedUser("bc-other"),
   ]);
-  const org = await createOrganisation("Customer booking");
+  org = await createOrganisation("Customer booking");
   const [source, branch, bay] = [randomUUID(), randomUUID(), randomUUID()];
   sql(`insert into public.memberships(organisation_id, user_id, role, status) values ('${org}', '${owner.id}', 'owner', 'active');
     insert into public.coordinate_sources(id, organisation_id, source_kind, licence_note) values ('${source}', '${org}', 'provider_supplied', 'Synthetic');
@@ -102,6 +103,10 @@ beforeAll(async () => {
 });
 afterAll(() => {
   sql("alter role catalogue_server password null");
+  // Other files count the live listings on the public pages.
+  sql(
+    `update public.listings set status = 'suspended' where organisation_id = '${org}'`,
+  );
 });
 
 describe("B4 customer booking screens", () => {

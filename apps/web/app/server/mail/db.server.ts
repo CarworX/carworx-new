@@ -1,5 +1,6 @@
 import { Client } from "pg";
 
+import type { BookingMailDatabase, BookingMailDue } from "./bookings.server";
 import type { DecisionMailDatabase, DecisionMailDue } from "./decisions.server";
 import type { EnquiryMailDatabase, EnquiryMailDue } from "./enquiries.server";
 import type { FinesMailDatabase, FinesMailDue } from "./fines.server";
@@ -18,6 +19,7 @@ export function createMailDatabase(
   EnquiryMailDatabase &
   DecisionMailDatabase &
   FinesMailDatabase &
+  BookingMailDatabase &
   SecurityNoticeDatabase {
   async function query<T>(sql: string, params: unknown[]): Promise<T[]> {
     const client = new Client({
@@ -107,6 +109,24 @@ export function createMailDatabase(
     async queueFinesMail(id, ready) {
       const [row] = await query<{ queued: boolean }>(
         "select private.queue_fines_mail($1,$2,$3,$4) as queued",
+        [
+          id,
+          ready?.recipientHash ?? null,
+          ready?.envelope ?? null,
+          ready?.expiresAt ?? null,
+        ],
+      );
+      return row?.queued === true;
+    },
+    async bookingMailDue(limit) {
+      return query<BookingMailDue>(
+        "select id, event, side, subject_id, business, starts_at, expires_at, email from private.booking_mail_due($1)",
+        [limit],
+      );
+    },
+    async queueBookingMail(id, ready) {
+      const [row] = await query<{ queued: boolean }>(
+        "select private.queue_booking_mail($1,$2,$3,$4) as queued",
         [
           id,
           ready?.recipientHash ?? null,

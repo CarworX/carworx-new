@@ -16,10 +16,12 @@ import {
   BUSINESS_STATE,
   expireDue,
   parseRange,
+  rpc,
   when,
   type BookingState,
 } from "../server/bookings/shared";
 import { randText } from "../enquiries/view";
+import { parseInvoiceList } from "../server/receipts/invoice-list";
 import { ButtonLink } from "../ui/Button";
 import { StatusLabel, type Tone } from "../ui/Chip";
 import { StatusNote } from "../ui/Note";
@@ -96,7 +98,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const tab = TABS.find((t) => t.tab === wanted) ?? TABS[0];
   const { orgs, needsMfa } = await managedBusinesses(signedIn);
 
-  const [counts, names, offers] = await Promise.all([
+  const [counts, names, offers, invoices] = await Promise.all([
     Promise.all(
       TABS.map((t) =>
         db
@@ -112,6 +114,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       .select("id", { count: "exact", head: true })
       .in("organisation_id", orgs)
       .eq("active", true),
+    rpc(db, "provider_invoices"),
   ]);
 
   let rows: Row[];
@@ -183,6 +186,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       manages: orgs.length > 0,
       setUp: (offers.count ?? 0) > 0,
       counts: counts.map((c) => (c.error === null ? c.count : null)),
+      invoices: parseInvoiceList(invoices.data) !== null,
       rows,
       full: rows.length === LIMIT,
     },
@@ -255,6 +259,15 @@ export default function ProviderBookings({ loaderData }: Route.ComponentProps) {
               <ButtonLink href="/my-business/jobs" variant="outline" size="sm">
                 Your jobs
               </ButtonLink>
+              {loaderData.invoices ? (
+                <ButtonLink
+                  href="/my-business/invoices"
+                  variant="outline"
+                  size="sm"
+                >
+                  Invoices
+                </ButtonLink>
+              ) : null}
             </div>
             <nav aria-label="Bookings tabs" className="cx-tabs reviews">
               {TABS.map((t, i) => (
