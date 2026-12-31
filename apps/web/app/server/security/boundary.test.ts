@@ -468,3 +468,23 @@ describe("mutation body handling (regressions)", () => {
     expect(pulled).toBeLessThan(total / 4);
   });
 });
+
+describe("the Google sign-in pop-up", () => {
+  const opener = (path: string, csp: string) =>
+    finalizeResponse(
+      new Request(`${APP}${path}`),
+      new Response("ok", { headers: { "Content-Security-Policy": csp } }),
+      undefined,
+    ).headers.get("Cross-Origin-Opener-Policy");
+  const google = "script-src https://accounts.google.com/gsi/client";
+
+  it.each(["/sign-in", "/sign-up"])("may open from %s", (path) => {
+    expect(opener(path, google)).toBe("same-origin-allow-popups");
+    expect(opener(path, "script-src 'self'")).toBe("same-origin");
+  });
+
+  it("may not open from any other page", () => {
+    expect(opener("/account", google)).toBe("same-origin");
+    expect(opener("/sign-in/forgot-password", google)).toBe("same-origin");
+  });
+});

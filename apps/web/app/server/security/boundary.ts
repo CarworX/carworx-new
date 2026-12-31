@@ -234,7 +234,7 @@ export function finalizeResponse(
         : "strict-origin-when-cross-origin",
   );
   const googlePage =
-    /^\/auth\/sign-(?:in|up)$/.test(path) &&
+    /^\/sign-(?:in|up)$/.test(path) &&
     headers
       .get("Content-Security-Policy")
       ?.includes("https://accounts.google.com/gsi/client");

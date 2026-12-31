@@ -11,7 +11,7 @@ vi.mock("../session.server", () => ({
 const { action } = await import("./sign-out");
 const signOut = async (cookie: string) => {
   const response = await action({
-    request: new Request("https://test.example/auth/sign-out", {
+    request: new Request("https://test.example/sign-out", {
       method: "POST",
       headers: { Cookie: cookie },
     }),

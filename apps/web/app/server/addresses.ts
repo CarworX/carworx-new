@@ -76,7 +76,11 @@ export async function forwardTo(
   return path === url.pathname ? null : `${path}${url.search}`;
 }
 
-/** 308 keeps the method and body, so a form open during the change still sends. */
+/**
+ * 308 keeps the method and body, so a plain form post to an old address still
+ * sends. A tab opened before the change has old links for in-app moves
+ * (".data" requests); those aren't forwarded and need one refresh.
+ */
 export function forward(location: string): Response {
   return new Response(null, {
     status: 308,

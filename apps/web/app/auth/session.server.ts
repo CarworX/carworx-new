@@ -125,7 +125,7 @@ export async function getSignedInClosing(
 }
 
 /** Pages a closing account may still open: its closing page and sign-out. */
-const CLOSING_PATHS = /^\/(?:account\/closing|auth\/sign-out)$/;
+const CLOSING_PATHS = /^\/(?:account\/closing|sign-out)$/;
 
 /** Whether the request carries a session cookie at all (no network call). */
 export function hasSessionCookie(request: Request): boolean {
