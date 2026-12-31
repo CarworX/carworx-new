@@ -241,7 +241,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       resources: bays,
       bands: bands.data.map((b) => ({
         id: b.id,
-        text: `Up to ${String(b.up_to_km)} km: ${lengthText(b.travel_minutes)} each way, ${b.charge_minor === 0 ? "no charge" : randText(b.charge_minor)}`,
+        text: `Up to ${String(b.up_to_km)} km: ${lengthText(b.travel_minutes)} there and back, ${b.charge_minor === 0 ? "no charge" : randText(b.charge_minor)}`,
         listing:
           listings.data.length > 1
             ? (listings.data.find((l) => l.public_id === b.listing_public_id)

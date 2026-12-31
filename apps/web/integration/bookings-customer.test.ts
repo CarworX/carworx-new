@@ -276,6 +276,27 @@ describe("B4 customer booking screens", () => {
     expect((await me.send(`/account/bookings/${booking}`)).body).toContain(
       idIn(added.location),
     );
+
+    // Its own page promises what the main booking's terms give.
+    const extraWork = idIn(added.location);
+    pay(extraWork);
+    const terms = async (late: boolean, byBusiness: boolean) => {
+      sql(
+        `update public.bookings set moved_late = ${String(late)}, moved_by_business = ${String(byBusiness)} where id = '${booking}'`,
+      );
+      return (await me.send(`/account/bookings/${extraWork}`)).body;
+    };
+    const all = "You get all your money back";
+    const none = "so there is no refund";
+    const late = await terms(true, false);
+    expect(late).toContain(none);
+    expect(late).not.toContain(all);
+    const byBusiness = await terms(false, true);
+    expect(byBusiness).toContain(all);
+    expect(byBusiness).not.toContain(none);
+    sql(
+      `update public.bookings set moved_by_business = false where id = '${booking}'`,
+    );
   });
 
   it("offers a new time or a refund after a late payment", async () => {

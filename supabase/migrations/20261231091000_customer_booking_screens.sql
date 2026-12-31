@@ -144,9 +144,11 @@ language sql stable security definer set search_path = '' as $$
     (extract(epoch from upper(b.during) - lower(b.during)) / 60)::integer - so.buffer_minutes - b.travel_minutes,
     so.name, l.display_name, case when l.status = 'live' then l.slug end,
     b.amount_minor, b.mobile, b.suburb, b.travel_charge_minor, b.accept_by,
-    b.hold_id, h.expires_at, b.moved_late, b.moved_by_business, b.cancelled_by, b.customer_note,
+    b.hold_id, h.expires_at, m.moved_late, m.moved_by_business, b.cancelled_by, b.customer_note,
     b.parent_booking_id, qv.quote_id, coalesce(f.total, 0)::bigint, coalesce(f.done, false), b.created_at
   from public.bookings b
+  -- Extra work is refunded on the main booking's terms (cancel_booking).
+  join public.bookings m on m.id = coalesce(b.parent_booking_id, b.id)
   join public.service_offers so on so.id = b.offer_id
   join public.listings l on l.public_id = so.listing_public_id
   left join public.reservations h on h.id = b.hold_id and h.state = 'active' and h.kind = 'hold'
