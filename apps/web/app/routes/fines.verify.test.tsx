@@ -73,20 +73,27 @@ describe("/fines/confirm-id", () => {
   it("a decided check never shows the frame", () => {
     expect(
       render(
-        { kind: "approved" },
+        { kind: "approved", last4: "0823" },
         { sessionUrl: "https://verify.didit.me/session/abc" },
       ),
     ).not.toContain("<iframe");
   });
 
   it("approved: says so and links to the fines", () => {
-    const html = render({ kind: "approved" });
+    const html = render({ kind: "approved", last4: "0823" });
     expect(html).toContain("You&#x27;re verified.");
+    expect(html).toContain("Your ID ending 0823 is confirmed.");
     expect(html).toContain('href="/fines/mine"');
   });
 
   it("in review: says a person is checking it", () => {
-    expect(render({ kind: "in_review" })).toContain("A person is checking it.");
+    const html = render({
+      kind: "in_review",
+      startedAt: "2026-11-25T12:32:00Z",
+    });
+    expect(html).toContain("A person is checking it.");
+    expect(html).toContain("25 Nov 2026, 14:32 SAST");
+    expect(html).toContain("We&#x27;ll email you either way.");
   });
 
   it("declined with tries left: the reason, the tries meter, and try again", () => {
@@ -108,7 +115,10 @@ describe("/fines/confirm-id", () => {
     const html = render({
       kind: "locked",
       reason: "The ID photo was too blurry or dark to read.",
+      reference: "VR-2611-DE3C1000",
     });
+    expect(html).toContain("Last reason");
+    expect(html).toContain("VR-2611-DE3C1000");
     expect(html).toContain("after 3 tries.");
     expect(html).toContain("3 of 3 tries used");
     expect(html).toContain('href="/support"');
@@ -124,9 +134,9 @@ describe("/fines/confirm-id", () => {
     for (const view of [
       { kind: "intro" },
       { kind: "checking" },
-      { kind: "approved" },
-      { kind: "in_review" },
-      { kind: "locked", reason: "x" },
+      { kind: "approved", last4: "0823" },
+      { kind: "in_review", startedAt: "2026-11-25T12:32:00Z" },
+      { kind: "locked", reason: "x", reference: null },
     ] as IdentityView[]) {
       const text = render(view).toLowerCase();
       for (const word of ["fictional", "demo", "mock", "sandbox", "pilot"])
