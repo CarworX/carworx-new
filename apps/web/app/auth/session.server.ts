@@ -12,6 +12,7 @@ import {
   TERMS_PATH,
   termsGateAllows,
 } from "./terms-gate.server";
+import { secondStepPath } from "./after-sign-in.server";
 import { createRequestSupabase } from "./supabase.server";
 
 const SESSION_CHUNK = new RegExp(`^${SESSION_COOKIE}(?:\\.\\d+)?$`);
@@ -74,6 +75,8 @@ export async function getSignedInIgnoringTerms(
   const signedIn = await getSignedInClosing(request, security);
   // A closing account (D-098) is signed out everywhere but its own closing
   // page: it cannot send enquiries, join teams or see private covers.
+  // The second step comes first: until then this is not a sign-in.
+  if (signedIn !== null && (await needsSecondStep(signedIn))) return null;
   return signedIn?.closingUntil ? null : signedIn;
 }
 
@@ -88,6 +91,7 @@ export async function signedInWithPendingTerms(
 ): Promise<SignedIn | null> {
   const signedIn = await getSignedInClosing(request, security);
   if (signedIn === null || signedIn.closingUntil) return null;
+  if (await needsSecondStep(signedIn)) return null;
   return (await readTermsState(signedIn.supabase)) === "pending"
     ? signedIn
     : null;
@@ -123,6 +127,22 @@ export async function getSignedInClosing(
     closingUntil,
   };
 }
+
+/**
+ * A password or link alone, for someone who has an authenticator app and no
+ * emailed code for this sign-in. Anything but a clear "no" counts as missing.
+ */
+export async function needsSecondStep(signedIn: SignedIn): Promise<boolean> {
+  if (signedIn.aal !== "aal1" || signedIn.nextAal !== "aal2") return false;
+  const result: { data: unknown; error: unknown } = await signedIn.supabase.rpc(
+    "second_step_missing",
+  );
+  return result.error !== null || result.data !== false;
+}
+
+/** The only pages such a session may open: the code, the ways back, leaving. */
+const SECOND_STEP_PATHS =
+  /^\/(?:sign-in\/(?:security-code|backup-code|email-code)|sign-out)$/;
 
 /** Pages a closing account may still open: its closing page and sign-out. */
 const CLOSING_PATHS = /^\/(?:account\/closing|sign-out)$/;
@@ -167,6 +187,12 @@ export async function requireSignedIn(
   security: SecurityContext,
 ): Promise<SignedIn> {
   const signedIn = await getSignedInClosing(request, security);
+  if (signedIn !== null && (await needsSecondStep(signedIn))) {
+    const url = new URL(request.url);
+    if (SECOND_STEP_PATHS.test(url.pathname)) return signedIn;
+    const back = request.method === "GET" ? `${url.pathname}${url.search}` : "";
+    return throwRedirect(secondStepPath(back), signedIn.headers);
+  }
   if (signedIn !== null && signedIn.closingUntil === null) {
     const path = new URL(request.url).pathname;
     const state = await readTermsState(signedIn.supabase);

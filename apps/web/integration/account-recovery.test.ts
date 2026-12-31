@@ -75,7 +75,7 @@ describe("backup codes", () => {
     // Only the password so far: no new codes, on the page or the API.
     expect((await lost.send("/account/backup-codes")).status).toBe(302);
     const api = asUser(lost.session().access_token);
-    expect((await api.rpc("create_recovery_codes")).error?.code).toBe("42501");
+    expect((await api.rpc("create_recovery_codes")).error?.code).toBe("PT403");
     expect((await lost.send(STEP)).body).toContain("/sign-in/backup-code");
     expect((await lost.send("/sign-in/backup-code")).status).toBe(200);
     const use = (password: string, code: string) =>
@@ -111,6 +111,47 @@ describe("backup codes", () => {
       ),
     ).toEqual(["codes_created", "code_used"]);
     await enrol(lost);
+  });
+});
+
+describe("every sign-in for someone with an authenticator app", () => {
+  it("asks for the code before any page or API read, then goes where they were heading", async () => {
+    const user = await createConfirmedUser("everytime");
+    const first = await signIn(user.email);
+    const { secret, factorId } = await enrol(first);
+
+    const next = new Browser();
+    await next.send("/sign-in");
+    const signedIn = await next.send("/sign-in", {
+      form: { intent: "password", email: user.email, password: PASSWORD },
+    });
+    expect(signedIn.location).toBe(`${STEP}?returnTo=`);
+    for (const path of ["/account", "/account/saved", "/my-business"]) {
+      expect((await next.send(path)).location).toBe(
+        `${STEP}?returnTo=${encodeURIComponent(path)}`,
+      );
+    }
+    // The sign-in page sends them on to the code, not round in a circle.
+    expect((await next.send("/sign-in")).location).toBe(`${STEP}?returnTo=`);
+    expect((await next.send("/")).body).not.toContain('href="/account"');
+    const api = asUser(next.session().access_token);
+    const read = await api.from("profiles").select("id");
+    expect([read.status, read.error?.message]).toEqual([
+      403,
+      "two_step_required",
+    ]);
+
+    expect((await next.send(STEP)).status).toBe(200);
+    const done = await next.send(STEP, {
+      form: { intent: "verify", factorId, code: totp(secret), returnTo: "" },
+    });
+    expect(done.location).toBe("/");
+    expect((await next.send("/account")).status).toBe(200);
+    const after = asUser(next.session().access_token);
+    expect((await after.from("profiles").select("id")).error).toBeNull();
+    // Signing out from the half-way point works too.
+    const half = await signIn(user.email);
+    expect((await half.send("/sign-out", { form: {} })).status).toBe(302);
   });
 });
 
@@ -258,14 +299,15 @@ describe("a code by email", () => {
       },
     });
     expect(signedIn.status).toBe(302);
-    // No business asks for it yet, so it isn't offered.
-    expect((await browser.send(STEP)).body).not.toContain("Email me a code");
-    expect((await browser.send("/sign-in/email-code")).status).toBe(302);
-    sql(
-      `update public.organisations set team_mfa_policy = 'everyone' where id = '${org}'`,
+    // In a business, so their emailed code is a way past the app (D-089).
+    expect((await browser.send("/my-business")).location).toBe(
+      `${STEP}?returnTo=%2Fmy-business`,
     );
     expect((await browser.send(STEP)).body).toContain("Email me a code");
     expect((await browser.send("/sign-in/email-code")).status).toBe(200);
+    sql(
+      `update public.organisations set team_mfa_policy = 'everyone' where id = '${org}'`,
+    );
     const send = (form: Record<string, string>) =>
       browser.send("/sign-in/email-code", { form });
     expect(

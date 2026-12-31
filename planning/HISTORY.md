@@ -548,3 +548,7 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 - D1 merged as PR 241.
 - A read-only exporter for a hosted project is built and ran on a local stack. It still needs a read-only hosted login, a Storage key decision, encryption and a full staging restore before it counts as a backup.
 - D3 checks on a local copy passed; open items are listed in section H of the G-PROD checklist, each with an owner.
+
+## 31 December 2026 — authenticator code at every sign-in (D-109)
+
+- Not on staging yet. Migration 20261231150000 goes on staging before or with the Worker: until then the app still asks for the code, but the API does not refuse a password-only session, and an emailed code would not count.
