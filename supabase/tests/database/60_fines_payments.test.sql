@@ -31,9 +31,9 @@ set local role forms_server;
 select private.start_fines_payment('d6000000-0000-4000-8000-000000000001',array['GP-2026-118452'],45000) as payment \gset
 select is(private.start_fines_payment('d6000000-0000-4000-8000-000000000001',array['GP-2026-118452','GP-2026-118452'],45000)::text,
  :'payment', 'repeated checkout reuses the same payment');
-select throws_ok($$select private.start_fines_payment('d6000000-0000-4000-8000-000000000001',array['GP-2026-123817','GP-2026-118452'],46000)$$,
- 'P0001','fines_checkout_exists','overlapping checkout cannot double-pay a notice');
 select private.apply_fines_callback(:'payment','pending_issuer');
+select throws_ok($$select private.start_fines_payment('d6000000-0000-4000-8000-000000000001',array['GP-2026-123817','GP-2026-118452'],46000)$$,
+ 'P0001','fines_checkout_exists','overlapping checkout cannot double-pay a notice once money is sent');
 select private.apply_fines_callback(:'payment','paid');
 select private.apply_fines_callback(:'payment','paid');
 select private.apply_fines_callback(:'payment','failed');

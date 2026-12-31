@@ -436,3 +436,16 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 - The pages follow in the next PR. **Order on staging: migration `listing_addresses` first, then the Worker**, because the new code reads `slug`.
 - Checked in Chromium on the production build: old links, category to business page, sign-in with a return address, terms, `/my-business` and recently viewed.
 - Earlier merges not recorded here before: PR #219 (`5c18cb3`, migration `enquiry_private_sender`, Worker `0840d89b`), PR #220 (`ac88e37`, Worker `6d5e41ac`), PR #221 (`b10137e`, Worker `d54b52ed`, 01:37 SAST).
+
+## 2026-12-31 — Claude, fine price fix on staging
+
+- Main `99bd4f7` (PR #222) deployed directly to `carworx-web-staging` at 01:59 SAST. Worker version `c84a14df-c9e0-42fc-b27d-f84f57f43ac1`; previous `d54b52ed-7269-4306-88d1-20a13889b985`. No migration. 3 new asset files, uploaded through a temporary R2 folder that was removed.
+- Checked: `/healthz` and production 200; signed in as the synthetic customer, the R600 sample fine shows R300 and the payment was recorded at R300.
+- Correction to the PR #222 entry above: the amount of a reused checkout could also differ from the button, in both directions. The next entry closes that.
+
+## 2026-12-31 — Claude, unfinished fine payments no longer keep an old price
+
+- Owner's yes: 31 Dec, 01:57 SAST. Migration `20261231030000_fines_checkout_price.sql`.
+- **Rule:** an unpaid checkout is reused only for the same fines, at the same amount, within 24 hours. Otherwise it is cancelled and a new one opens at today's price. An abandoned checkout no longer blocks paying that fine with another. A payment that has been sent or settled is never replaced.
+- **Late money:** if a payment still arrives on a checkout we replaced, it is recorded and any other open checkout for the fine is closed. If both were paid, both are recorded, so one can be refunded.
+- **Left for the payment partner:** the adapter must close the replaced checkout on their side too, and a double payment needs a refund step. 24 hours is our choice; match it to how long the partner's page stays open.
