@@ -469,3 +469,4 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 - **Fixed from the PR 102 review:** a late extra-work payment is refund-only and can never take a slot; home addresses are erased 90 days after the job by the daily run; account closing keeps main's newer steps and adds the bookings part.
 - **Also added:** at most 10 unanswered booking requests and 10 unanswered quote requests per person, and no booking more than about two months ahead. Slots offered after a late payment fit the job's real length.
 - No screens yet, so nothing changes for people using staging.
+- **After review:** the team's two-step sign-in rule now covers every bookings table and function; moving a booking has the same 62-day limit as making one; a mobile-only service can't be booked as a workshop visit; an account being closed can't start a booking or quote.

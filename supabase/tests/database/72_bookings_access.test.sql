@@ -90,7 +90,7 @@ begin execute 'select count(*) from (' || stmt || ') s' into n; return n;
 exception when insufficient_privilege then return -1; end $$;
 grant execute on all functions in schema tests to anon, authenticated, booking_contract;
 
-select plan(75);
+select plan(87);
 
 -- ===== A30 mobile: straight-line bands, provider-confirmed buffer, manual timing. Team capacity 1, day 0 =====
 select tests.act('c0000000-0000-4000-8000-000000000006'); set local role authenticated;
@@ -144,6 +144,32 @@ select is((select count(*)::int from private.booking_event where booking_id = te
   and data ->> 'reader_id' = 'c0000000-0000-4000-8000-000000000003'), 1, 'A31: that read is logged with the reader');
 select ok(not exists(select 1 from information_schema.columns where table_schema = 'public' and table_name = 'bookings' and column_name ilike '%address%'),
   'A31: the bookings table carries no address column');
+-- ===== The team's two-step sign-in rule (O7) covers bookings =====
+select is((select count(*)::int from pg_policies where schemaname = 'public' and policyname = 'org_mfa_member_guard' and permissive = 'RESTRICTIVE'
+  and tablename in ('resources','resource_hours','resource_closures','service_offers','reservations','bookings','quotes','quote_versions','travel_bands','booking_assignments')),
+  10, 'two-step: every bookings table has the guard');
+update public.organisations set team_mfa_policy = 'everyone' where id = 'c1000000-0000-4000-8000-00000000000a';
+select tests.act('c0000000-0000-4000-8000-000000000002'); set local role authenticated;
+select is(tests.rows('select 1 from public.bookings') + tests.rows('select 1 from public.reservations') + tests.rows('select 1 from public.resources')
+  + tests.rows('select 1 from public.resource_hours') + tests.rows('select 1 from public.service_offers') + tests.rows('select 1 from public.travel_bands')
+  + tests.rows('select 1 from public.booking_assignments'), 0, 'two-step: a manager on a password only sees no booking data');
+select throws_ok($$select public.set_travel_buffer(tests.id('m2'), 20)$$, 'P0001', 'mfa_required', 'two-step: nor can they set travel');
+select throws_ok($$select public.accept_booking(tests.id('m2'))$$, 'P0001', 'mfa_required', 'two-step: nor accept');
+select throws_ok($$select public.assign_staff(tests.id('m1'), 'c2000000-0000-4000-8000-000000000004')$$, 'P0001', 'mfa_required', 'two-step: nor assign staff');
+select throws_ok($$select public.cancel_booking(tests.id('m1'))$$, 'P0001', 'mfa_required', 'two-step: nor cancel');
+select throws_ok($$select public.save_resource('c1000000-0000-4000-8000-00000000000a', null, 'bay', 'Bay', 1::smallint, false, true)$$, 'P0001', 'mfa_required',
+  'two-step: nor add a bay');
+reset role; select tests.act('c0000000-0000-4000-8000-000000000003'); set local role authenticated;
+select throws_ok($$select * from public.job_address(tests.id('m1'))$$, 'P0001', 'mfa_required', 'two-step: assigned staff on a password only get no address');
+select is((select count(*)::int from public.my_jobs()), 0, 'two-step: nor their job list');
+reset role; select tests.act('c0000000-0000-4000-8000-000000000003', 'aal2'); set local role authenticated;
+select is((select count(*)::int from public.my_jobs()), 1, 'two-step: with the second step, the job list is back');
+reset role; select tests.act('c0000000-0000-4000-8000-000000000002', 'aal2'); set local role authenticated;
+select ok(tests.rows('select 1 from public.bookings') > 0, 'two-step: and a manager sees the bookings');
+reset role; select tests.act('c0000000-0000-4000-8000-000000000006'); set local role authenticated;
+select ok(tests.rows('select 1 from public.bookings') > 0, 'two-step: the rule never hides a customer''s own booking');
+reset role;
+update public.organisations set team_mfa_policy = 'optional' where id = 'c1000000-0000-4000-8000-00000000000a';
 select tests.act('c0000000-0000-4000-8000-000000000004'); set local role authenticated;
 select throws_ok($$select * from public.job_address(tests.id('m1'))$$, '42501', null, 'A31: unassigned staff are refused');
 reset role; select tests.act('c0000000-0000-4000-8000-000000000001'); set local role authenticated;

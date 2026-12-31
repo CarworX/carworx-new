@@ -103,7 +103,7 @@ create function tests.hold(p_k text) returns uuid language sql stable security d
   select hold_id from public.bookings where id = tests.id(p_k) $$;
 grant execute on all functions in schema tests to anon, authenticated, booking_contract;
 
-select plan(114);
+select plan(118);
 
 -- ===== A18 capacity N, staggered case (plan §5 C1). Bay capacity 2, day 0 =====
 select tests.put('r1', private.reserve('c6000000-0000-4000-8000-000000000001', tests.span('09:00','10:00'), 'booking'));
@@ -247,6 +247,8 @@ insert into public.service_offers(id, organisation_id, listing_public_id, name, 
 select tests.act('c0000000-0000-4000-8000-000000000006'); set local role authenticated;
 select throws_ok($$select public.request_quote('c7000000-0000-4000-8000-000000000099', 'Synthetic mobile quote')$$,
   'P0001', 'mobile_quote_unavailable', 'A27: mobile-only quote requests are blocked');
+select throws_ok($$select public.request_booking('c7000000-0000-4000-8000-000000000004', now() + interval '10 days')$$,
+  'P0001', 'offer_unavailable', 'a mobile-only service can''t be booked as a workshop visit');
 reset role;
 
 -- ===== A27 quotes. Quote offer on the bay, day 4 =====
@@ -346,6 +348,7 @@ select results_eq($$select id, state from public.reservations where booking_id =
   $$values (tests.id('rr1'), 'active'::text)$$, 'A28: the original reservation is still the only active one');
 select tests.act('c0000000-0000-4000-8000-000000000006'); set local role authenticated;
 select throws_ok($$select public.reschedule_booking(tests.id('rb1'), tests.at('19:30',5))$$, 'P0001', null, 'A28: moving past closing time fails');
+select throws_ok($$select public.reschedule_booking(tests.id('rb1'), tests.at('10:00',55))$$, 'P0001', 'too_far', 'A28: a move has the same 62-day limit as a new booking');
 reset role;
 select is(private.booking_reservation(tests.id('rb1')), tests.id('rr1'), 'A28: and still nothing was released');
 select tests.act('c0000000-0000-4000-8000-000000000007'); set local role authenticated;
@@ -465,6 +468,17 @@ select throws_ok($$select public.request_booking('c7000000-0000-4000-8000-000000
 select throws_ok($$select public.request_quote('c7000000-0000-4000-8000-000000000002', 'Synthetic')$$, 'P0001', 'too_many_requests',
   'limits: an 11th unanswered quote request is refused');
 reset role;
+
+-- A closing account can't start anything new (cleared again for the next part).
+insert into private.account_closures(user_id, requested_at, delete_after)
+  values ('c0000000-0000-4000-8000-000000000007', now(), now() + interval '14 days');
+select tests.act('c0000000-0000-4000-8000-000000000007'); set local role authenticated;
+select throws_ok($$select public.request_booking('c7000000-0000-4000-8000-000000000001', tests.at('09:00',9))$$, '42501', null,
+  'closing: an account being closed can''t request a booking');
+select throws_ok($$select public.request_quote('c7000000-0000-4000-8000-000000000002', 'Synthetic')$$, '42501', null,
+  'closing: nor a quote');
+reset role;
+delete from private.account_closures where user_id = 'c0000000-0000-4000-8000-000000000007';
 
 -- Account deletion detaches personal links and retains transactional evidence.
 insert into public.quote_versions(quote_id, organisation_id, version, lines, total_minor,

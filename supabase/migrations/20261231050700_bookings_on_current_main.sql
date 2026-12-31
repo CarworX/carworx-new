@@ -25,7 +25,8 @@ begin
   v_minutes := extract(epoch from upper(b.during) - lower(b.during))::integer / 60 - b.buffer_minutes;
   for i in 0..(p_days - 1) loop
     d := (greatest(lower(b.during), now()) at time zone 'Africa/Johannesburg')::date + i;
-    return query select s.resource_id, s.starts_at, s.ends_at from private.available_slots(b.offer_id, d, v_minutes) s;
+    return query select s.resource_id, s.starts_at, s.ends_at from private.available_slots(b.offer_id, d, v_minutes) s
+      where s.starts_at <= now() + interval '62 days';
   end loop;
 end $$;
 
@@ -142,9 +143,19 @@ end $$;
 create function private.booking_request_guard() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
+  if exists (select from private.account_closures c where c.user_id = new.customer_id) then
+    raise exception 'not_allowed' using errcode = '42501';
+  end if;
   if new.parent_booking_id is null and lower(new.during) > now() + interval '62 days' then
     raise exception 'too_far' using errcode = 'P0001';
   end if;
+  -- A mobile-only business has no workshop to visit: those bookings go through
+  -- request_mobile_booking, which checks the address, the area and the travel.
+  if not new.mobile and new.quote_version_id is null and exists (
+    select 1 from public.service_offers so
+    join public.listings l on l.public_id = so.listing_public_id
+    where so.id = new.offer_id and l.mode = 'mobile'
+  ) then raise exception 'offer_unavailable' using errcode = 'P0001'; end if;
   if new.quote_version_id is null and (
     select count(*) from public.bookings b where b.customer_id = new.customer_id and b.state = 'requested'
   ) >= 10 then raise exception 'too_many_requests' using errcode = 'P0001'; end if;
@@ -153,9 +164,25 @@ end $$;
 create trigger booking_request_guard before insert on public.bookings
   for each row when (new.state = 'requested') execute function private.booking_request_guard();
 
+-- Moving a booking has the same limit as making one.
+create function private.booking_move_guard() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if lower(new.during) > now() + interval '62 days' then
+    raise exception 'too_far' using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+create trigger booking_move_guard before update of during on public.bookings
+  for each row when (new.parent_booking_id is null and lower(new.during) > lower(old.during))
+  execute function private.booking_move_guard();
+
 create function private.quote_request_guard() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
+  if exists (select from private.account_closures c where c.user_id = new.customer_id) then
+    raise exception 'not_allowed' using errcode = '42501';
+  end if;
   if (select count(*) from public.quotes q
       where q.customer_id = new.customer_id and q.state = 'requested' and q.parent_booking_id is null) >= 10
   then raise exception 'too_many_requests' using errcode = 'P0001'; end if;
@@ -164,7 +191,7 @@ end $$;
 -- Extra work is started by the business, so it doesn't count.
 create trigger quote_request_guard before insert on public.quotes
   for each row when (new.parent_booking_id is null) execute function private.quote_request_guard();
-revoke all on function private.booking_request_guard(), private.quote_request_guard()
+revoke all on function private.booking_request_guard(), private.booking_move_guard(), private.quote_request_guard()
   from public, anon, authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
@@ -173,3 +200,70 @@ revoke all on function private.booking_request_guard(), private.quote_request_gu
 -- ---------------------------------------------------------------------------
 grant execute on function private.expire_holds() to booking_contract;
 alter role booking_server nologin;
+
+-- ---------------------------------------------------------------------------
+-- 6. The team's two-step sign-in rule (O7) covers bookings as it covers every
+--    other business table and function on main. Volatile, like the check.
+-- ---------------------------------------------------------------------------
+do $guard$ declare t text; begin
+  foreach t in array array['resources','resource_hours','resource_closures','service_offers','reservations',
+    'bookings','quotes','quote_versions','travel_bands','booking_assignments'] loop
+    execute format('create policy org_mfa_member_guard on public.%I as restrictive for all to authenticated 
+      using ((not (select private.is_org_member(organisation_id))) or (select private.org_mfa_satisfied(organisation_id)))
+      with check ((not (select private.is_org_member(organisation_id))) or (select private.org_mfa_satisfied(organisation_id)))', t);
+  end loop;
+end $guard$;
+
+create or replace function private.require_org_manager(p_org uuid) returns uuid
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if auth.uid() is null or not private.has_org_role(p_org, array['owner','manager'])
+    or exists (select from private.account_closures c where c.user_id = auth.uid()) then
+    raise exception 'not_allowed' using errcode = '42501';
+  end if;
+  perform private.require_org_mfa(p_org);
+  return auth.uid();
+end $$;
+
+create or replace function private.booking_actor(p_booking uuid) returns text
+language plpgsql volatile security definer set search_path = '' as $$
+declare b record;
+begin
+  select customer_id, organisation_id into b from public.bookings where id = p_booking;
+  if not found then raise exception 'not_found' using errcode = 'P0001'; end if;
+  if b.customer_id = auth.uid() then return 'customer'; end if;
+  perform private.require_org_manager(b.organisation_id);
+  return 'provider';
+end $$;
+
+create or replace function private.job_address(p_booking uuid)
+returns table(address text, access_notes text)
+language plpgsql volatile security definer set search_path = '' as $$
+declare b record; v_allowed boolean; v_admin boolean := private.is_platform_admin();
+begin
+  select * into b from public.bookings where id = p_booking;
+  if not found or not b.mobile then raise exception 'not_found' using errcode = 'P0001'; end if;
+  v_allowed := (b.state = 'confirmed' or (b.state = 'completed' and b.completed_at > now() - interval '7 days'))
+    and exists (
+      select 1 from public.booking_assignments ba join public.memberships m on m.id = ba.membership_id
+      where ba.booking_id = b.id and m.user_id = auth.uid() and m.status = 'active' and m.organisation_id = b.organisation_id
+    );
+  if not v_allowed and not v_admin then raise exception 'not_allowed' using errcode = '42501'; end if;
+  if v_allowed then perform private.require_org_mfa(b.organisation_id); end if;
+  perform private.booking_log(b.id, case when v_allowed then 'address_read' else 'admin_address_read' end,
+    jsonb_build_object('reader_id', auth.uid()));
+  return query select ad.address, ad.access_notes
+    from private.booking_addresses ad where ad.booking_id = b.id;
+end $$;
+
+create or replace function private.my_jobs()
+returns table(booking_id uuid, starts_at timestamptz, ends_at timestamptz, state text, suburb text, mobile boolean)
+language sql volatile security definer set search_path = '' as $$
+  select b.id, lower(b.during), upper(b.during), b.state, b.suburb, b.mobile
+  from public.bookings b
+  join public.booking_assignments ba on ba.booking_id = b.id
+  join public.memberships m on m.id = ba.membership_id
+  where m.user_id = auth.uid() and m.status = 'active' and m.organisation_id = b.organisation_id
+    and b.state in ('confirmed','completed') and private.org_mfa_satisfied(b.organisation_id)
+  order by lower(b.during)
+$$;
