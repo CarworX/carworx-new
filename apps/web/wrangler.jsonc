@@ -17,6 +17,11 @@
   "env": {
     "staging": {
       "name": "carworx-web-staging",
+      "observability": {
+        "enabled": true,
+        "redact_query_string": true,
+        "logs": { "invocation_logs": false },
+      },
       "workers_dev": false,
       "preview_urls": false,
       "version_metadata": { "binding": "STAGING_WORKER_VERSION" },
@@ -60,9 +65,20 @@
     },
     "production": {
       "name": "carworx-web-production",
+      "observability": {
+        "enabled": true,
+        "redact_query_string": true,
+        "logs": { "invocation_logs": false },
+      },
       "workers_dev": false,
       "preview_urls": false,
-      "vars": { "CARWORX_ENV": "production" },
+      "vars": {
+        "CARWORX_ENV": "production",
+        "MAIL_ENABLED": "0",
+        "MAIL_DOMAIN_VERIFIED": "0",
+        "MAIL_FROM": "OWNER_SETS_PRODUCTION_MAIL_FROM",
+        "MAIL_SENDING_DOMAIN": "OWNER_SETS_PRODUCTION_MAIL_DOMAIN",
+      },
       "durable_objects": {
         "bindings": [
           { "name": "SEARCH_LIMITER", "class_name": "SearchLimiter" },
@@ -84,8 +100,12 @@
           "binding": "RETENTION_DB",
           "id": "OWNER_SETS_PRODUCTION_RETENTION_DB_HYPERDRIVE_ID",
         },
+        {
+          "binding": "MAIL_DB",
+          "id": "OWNER_SETS_PRODUCTION_MAIL_DB_HYPERDRIVE_ID",
+        },
       ],
-      "triggers": { "crons": ["17 1 * * *"] },
+      "triggers": { "crons": ["17 1 * * *", "* * * * *"] },
     },
   },
 }
