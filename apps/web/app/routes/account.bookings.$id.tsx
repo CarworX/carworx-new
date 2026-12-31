@@ -44,6 +44,7 @@ export const meta: Route.MetaFunction = () => [
 ];
 
 const DONE = {
+  paid: "Paid. Your booking is confirmed.",
   sent: "Sent. They have two business hours to answer.",
   approve: "Approved. The time is held for you while you pay.",
   move: "Moved to the new time.",
@@ -113,6 +114,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
       note: b.customer_note,
       answerBy: when(b.accept_by),
       payBy: b.hold_expires_at === null ? null : clock(b.hold_expires_at),
+      payable: b.state === "awaiting_payment" && b.hold_expires_at !== null,
       price: b.amount_minor === null ? "" : randText(b.amount_minor),
       cancelledBy: b.cancelled_by,
       refunding,
@@ -280,9 +282,18 @@ export default function MyBookingPage({
                     : `Pay ${b.price} by ${b.payBy} to confirm it.`
                 }
               >
-                The time is held for you until then. Online payment isn&rsquo;t
-                switched on here yet.
+                The time is held for you until then.
               </StatusNote>
+            ) : null}
+            {b.payable ? (
+              <div>
+                <ButtonLink
+                  href={`/account/bookings/${b.id}/pay`}
+                  variant="primary"
+                >
+                  Pay {b.price}
+                </ButtonLink>
+              </div>
             ) : null}
             {b.state === "payment_expired" ? (
               <p className="cx-sub">

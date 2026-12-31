@@ -156,7 +156,11 @@ export async function checkMutation(
   return { ok: true };
 }
 
+/** The only pages that may send someone to the payment partner. */
+const PAY_PATHS = /^\/account\/bookings\/[0-9a-f-]{36}\/pay(?:\.data)?$/i;
+
 function isAllowedRedirect(
+  from: string,
   location: string,
   appOrigin: string,
   config: ServerConfig | undefined,
@@ -168,6 +172,13 @@ function isAllowedRedirect(
     return false;
   }
   if (url.origin === appOrigin) return true;
+  if (
+    url.origin === "https://checkout.paystack.com" &&
+    url.username === "" &&
+    url.password === "" &&
+    PAY_PATHS.test(from)
+  )
+    return true;
   return (
     config !== undefined &&
     url.origin === config.supabaseUrl &&
@@ -204,7 +215,15 @@ export function finalizeResponse(
     return plain(500, "Internal error");
   }
   const location = headers.get("Location");
-  if (location !== null && !isAllowedRedirect(location, appOrigin, config)) {
+  if (
+    location !== null &&
+    !isAllowedRedirect(
+      new URL(request.url).pathname,
+      location,
+      appOrigin,
+      config,
+    )
+  ) {
     return plain(500, "Internal error");
   }
   const outgoing = new Response(response.body, {

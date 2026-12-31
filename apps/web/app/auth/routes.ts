@@ -32,7 +32,10 @@ export const authRoutes: RouteConfigEntry[] = [
   route("account/enquiries/:id/sent", "routes/account.enquiries.$id.sent.tsx"),
   // B4: my bookings and quotes. 404 on the live site for now.
   route("account/bookings", "routes/account.bookings.tsx"),
+  // B5: Paystack's test checkout and the way back from it.
+  route("account/bookings/payment", "routes/account.bookings.payment.tsx"),
   route("account/bookings/:id", "routes/account.bookings.$id.tsx"),
+  route("account/bookings/:id/pay", "routes/account.bookings.$id.pay.tsx"),
   route("account/quotes/:id", "routes/account.quotes.$id.tsx"),
   // Plan step C3: the businesses this person saved.
   route("account/saved", "routes/account.saved.tsx"),
@@ -69,6 +72,7 @@ export const authRoutes: RouteConfigEntry[] = [
   route("join/:token?", "routes/join.$token.tsx"),
   // P2-7 (Claude 21): admin tools, listed admin at aal2 only.
   // A7 (B-21): the ID checks Didit sent for a second look.
+  route("admin/money", "routes/admin.money.tsx"),
   route("admin/id-checks", "routes/admin.id-checks.tsx"),
   route("admin/id-checks/:id", "routes/admin.id-checks.$id.tsx"),
   route("admin/reviews", "routes/admin.reviews.tsx"),

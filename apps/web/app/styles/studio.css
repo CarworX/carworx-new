@@ -368,6 +368,25 @@
     height: 14px;
   }
   /* A short list of choices that are links (book: service, place). */
+  /* Paying for a booking: the dial or the mark beside what it means. */
+  .cx-held {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+  }
+  .cx-held > .cx-dial,
+  .cx-held > .mark {
+    flex: none;
+  }
+  .cx-held > .mark {
+    width: 40px;
+    height: 40px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .cx-held > .mark.turning {
+      animation: cx-turn 1.6s linear infinite;
+    }
+  }
   .cx-booklist {
     display: grid;
     gap: var(--space-2);
