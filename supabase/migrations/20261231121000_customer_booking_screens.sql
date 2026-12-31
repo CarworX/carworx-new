@@ -220,3 +220,79 @@ grant execute on function
   private.rebook_at(uuid, timestamptz), public.rebook_at(uuid, timestamptz),
   private.my_bookings(uuid), public.my_bookings(uuid), private.my_quotes(uuid), public.my_quotes(uuid)
   to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- One refund decision for a job and its extra work. Extra work sold after a
+-- move didn't know about the move, so it could be kept back (or refunded)
+-- against what the page promises.
+-- ---------------------------------------------------------------------------
+create or replace function private.cancel_booking(p_booking uuid, p_reason text default null)
+returns text
+language plpgsql volatile security definer set search_path = '' as $$
+declare b record; c record; m record; v_actor text; v_refund bigint := 0; v_outcome text := 'cancelled';
+begin
+  if private.is_platform_admin() then v_actor := 'admin'; else v_actor := private.booking_actor(p_booking); end if;
+  -- The main booking is locked before its extra work, as everywhere else.
+  perform from public.bookings
+    where id = (select parent_booking_id from public.bookings where id = p_booking) for update;
+  select * into b from public.bookings where id = p_booking for update;
+  -- Extra work is refunded on the main booking's terms, whenever it was sold.
+  select * into m from public.bookings where id = coalesce(b.parent_booking_id, b.id);
+  if b.state in ('cancelled','completed','declined','lapsed') then raise exception 'wrong_state' using errcode = 'P0001'; end if;
+  if b.state = 'confirmed' and lower(b.during) <= now() and v_actor = 'customer' then
+    raise exception 'already_started' using errcode = 'P0001';
+  end if;
+  for c in
+    select id from public.bookings
+    where parent_booking_id = b.id and state not in ('cancelled','completed','declined','lapsed')
+    order by id for update
+  loop
+    perform private.cancel_booking(c.id, p_reason);
+  end loop;
+  update public.reservations set state = 'released', released_at = now()
+  where booking_id = b.id and state = 'active';
+  if b.state in ('confirmed','paid_after_expiry') then
+    v_refund := case
+      when v_actor in ('provider','admin') then b.amount_minor
+      when b.state = 'paid_after_expiry' then b.amount_minor
+      when m.moved_by_business then b.amount_minor
+      when m.moved_late then 0
+      when lower(m.during) - now() >= interval '24 hours' then b.amount_minor
+      else 0 end;
+  end if;
+  if v_refund > 0 and to_regprocedure('private.refundable_minor(uuid)') is not null then
+    execute 'select private.refundable_minor($1)' into v_refund using b.id;
+  end if;
+  update public.bookings set state = 'cancelled', cancelled_at = now(), cancelled_by = v_actor, updated_at = now()
+  where id = b.id;
+  perform private.booking_log(b.id, 'cancelled', jsonb_build_object('by', v_actor, 'refund_minor', v_refund));
+  if v_refund > 0 then
+    if to_regprocedure('private.request_refund(uuid,bigint,text,text)') is not null then
+      execute 'select private.request_refund($1, $2, $3, $4)'
+      using b.id, v_refund, coalesce(nullif(btrim(p_reason), ''), 'cancelled_by_' || v_actor), 'cancel:' || b.id::text;
+      v_outcome := 'cancelled_refund_requested';
+    else
+      perform private.booking_log(b.id, 'refund_pending', jsonb_build_object('amount_minor', v_refund));
+      v_outcome := 'cancelled_refund_pending';
+    end if;
+  end if;
+  return v_outcome;
+end $$;
+
+-- ---------------------------------------------------------------------------
+-- A business that has closed or paused its listing can't take a waiting
+-- request on it: the customer would be asked to pay a closed business.
+-- ---------------------------------------------------------------------------
+create function private.accept_needs_live_listing() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not exists (select from public.service_offers o join public.listings l on l.public_id = o.listing_public_id
+      where o.id = new.offer_id and l.status = 'live') then
+    raise exception 'offer_unavailable' using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+revoke all on function private.accept_needs_live_listing() from public, anon, authenticated, service_role;
+create trigger bookings_accept_live before update of state on public.bookings
+  for each row when (old.state = 'requested' and new.state = 'awaiting_payment')
+  execute function private.accept_needs_live_listing();

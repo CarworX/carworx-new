@@ -37,6 +37,11 @@ import {
   type BookingProblem,
 } from "../server/bookings/shared";
 import { geocodeArea } from "../server/geo/geocode";
+import {
+  checkQuota,
+  checkSearchLimits,
+  type LimiterNamespace,
+} from "../server/search/limiter";
 import type { SecurityContext } from "../server/security/boundary";
 import { DayForm, TimeChoice } from "../ui/booking/TimePicker";
 import { Button, ButtonLink } from "../ui/Button";
@@ -51,6 +56,11 @@ export const meta: Route.MetaFunction = () => [
   { name: "robots", content: "noindex" },
 ];
 
+interface MapEnv {
+  MAPBOX_SERVER_TOKEN?: string;
+  SEARCH_LIMITER?: LimiterNamespace;
+  SEARCH_LIMITER_SALT?: string;
+}
 interface Offer {
   offer_id: string;
   name: string;
@@ -164,11 +174,18 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   );
   const db = signedIn.supabase;
   const form = await request.formData();
-  const fail = (problem: BookingProblem | "area_unknown") =>
+  const fail = (
+    problem: BookingProblem | "area_unknown" | "too_many_lookups",
+  ) =>
     data(
       { problem },
       {
-        status: problem === "area_unknown" ? 400 : problemStatus(problem),
+        status:
+          problem === "area_unknown"
+            ? 400
+            : problem === "too_many_lookups"
+              ? 429
+              : problemStatus(problem),
         headers: signedIn.headers,
       },
     );
@@ -208,13 +225,21 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       return fail("invalid_input");
     // The suburb alone is looked up, once, for the distance; the point is
     // dropped and the street address never leaves our database (D-082).
-    const token = (
-      context.cloudflare.env as unknown as Record<string, unknown>
-    )["MAPBOX_SERVER_TOKEN"];
-    const geo = await geocodeArea(
-      suburb,
-      typeof token === "string" ? token : undefined,
+    // Each lookup counts against the same limits as search.
+    const env = context.cloudflare.env as unknown as MapEnv;
+    const limit = await checkSearchLimits(
+      env.SEARCH_LIMITER,
+      env.SEARCH_LIMITER_SALT,
+      request.headers.get("CF-Connecting-IP") ?? "unknown",
+      signedIn.user.id,
     );
+    if (limit.kind === "limited") return fail("too_many_lookups");
+    if (
+      limit.kind !== "allowed" ||
+      (await checkQuota(env.SEARCH_LIMITER, "geocode")).kind !== "allowed"
+    )
+      return fail("unavailable");
+    const geo = await geocodeArea(suburb, env.MAPBOX_SERVER_TOKEN);
     if (geo.kind === "unavailable") return fail("unavailable");
     const point = geo.kind === "ok" ? geo.candidates[0] : undefined;
     if (point === undefined) return fail("area_unknown");
@@ -268,7 +293,9 @@ export default function Book({
           <StatusNote tone="err" title="That didn't send.">
             {problem === "area_unknown"
               ? "We couldn't find that suburb. Check the spelling, or add the town."
-              : BOOKING_PROBLEM_TEXT[problem]}
+              : problem === "too_many_lookups"
+                ? "You've checked a lot of places in a short time. Wait a few minutes, then try again."
+                : BOOKING_PROBLEM_TEXT[problem]}
           </StatusNote>
         ) : null}
         {d.offers.length === 0 ? (
@@ -396,7 +423,7 @@ export default function Book({
                           minLength={5}
                           maxLength={300}
                           autoComplete="street-address"
-                          hint="Only the person doing the job sees this, once you've paid."
+                          hint="The person doing the job sees this once you've paid. CarworX support can open it for a problem, and each time is logged."
                           required
                         />
                         <TextField

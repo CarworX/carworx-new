@@ -301,6 +301,21 @@ describe("B3 business booking screens", () => {
     expect(page).toContain("R\u00a01\u00a0600");
   });
 
+  it("turns a quote request down", async () => {
+    const [quote = ""] =
+      sqlRows(`with claims as materialized (select set_config('request.jwt.claims',
+        '{"sub":"${customer.id}","role":"authenticated","aal":"aal1"}', true))
+      select private.request_quote('${quoted}', 'Squeaky door (synthetic)') from claims`);
+    const path = `/my-business/quotes/${quote}`;
+    expect((await ownerBrowser.send(path)).body).toContain(
+      "Turn this request down",
+    );
+    expect((await act(path, { intent: "decline" })).status).toBe(302);
+    expect((await ownerBrowser.send(path)).body).toContain(
+      "Your business turned this request down.",
+    );
+  });
+
   it("keeps staff, other businesses and customers out", async () => {
     const booking = request(offer, slot(6));
     const path = `/my-business/bookings/${booking}`;

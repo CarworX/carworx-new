@@ -165,6 +165,13 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       { problem },
       { status: problemStatus(problem), headers: signedIn.headers },
     );
+  if (field(form, "intent") === "decline") {
+    const { error } = await rpc(signedIn.supabase, "decline_quote", {
+      p_quote: id,
+    });
+    if (error !== null) return fail(bookingProblem(error));
+    return throwRedirect(`/my-business/quotes/${id}`, signedIn.headers);
+  }
   const lines: { label: string; amount_minor: number }[] = [];
   for (let i = 0; i < LINES; i++) {
     const n = String(i);
@@ -199,7 +206,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
 
 const CLOSED: Record<string, string> = {
   paid: "This quote is paid. You can find the job under Coming up.",
-  withdrawn: "The customer took this request back.",
+  withdrawn: "Your business turned this request down.",
   declined: "The customer said no to this quote.",
 };
 
@@ -331,6 +338,23 @@ export default function ProviderQuote({
         ) : (
           <StatusNote title={CLOSED[q.state] ?? "This quote is closed."} />
         )}
+        {q.state === "requested" || q.state === "quoted" ? (
+          <details className="cx-edit">
+            <summary>
+              {first ? "Turn this request down" : "Withdraw this quote"}
+            </summary>
+            <Form method="post" className="cx-flow">
+              <CsrfField token={q.csrf} />
+              <input type="hidden" name="intent" value="decline" />
+              <p className="cx-small">
+                {q.first} will see that you can&rsquo;t help with this one.
+              </p>
+              <Button type="submit" variant="outline" size="sm" busy={busy}>
+                Yes, close it
+              </Button>
+            </Form>
+          </details>
+        ) : null}
       </section>
     </PublicShell>
   );

@@ -833,7 +833,7 @@ export default function BookingSetup({
                   required
                 />
                 <TextField
-                  label="Travel minutes, one way"
+                  label="Travel minutes, there and back"
                   name="minutes"
                   type="number"
                   min={0}

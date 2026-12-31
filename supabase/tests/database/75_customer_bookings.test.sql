@@ -89,7 +89,7 @@ begin execute 'select count(*) from (' || stmt || ') s' into n; return n;
 exception when insufficient_privilege then return -1; end $$;
 grant execute on all functions in schema tests to anon, authenticated, booking_contract;
 
-select plan(29);
+select plan(34);
 
 create function tests.pay(p_k text) returns text language plpgsql set search_path = '' as $$
 declare v uuid := gen_random_uuid(); h uuid;
@@ -193,6 +193,47 @@ select tests.act('c0000000-0000-4000-8000-000000000006'); set local role authent
 select public.rebook_at(tests.id('m1'), tests.at('15:00'));
 select results_eq($$select state, starts_at from public.my_bookings(tests.id('m1'))$$, $$values ('confirmed'::text, tests.at('15:00'))$$,
   'late payment: the customer picks a new time');
+reset role;
+
+-- ===== One refund decision for a job and its extra work =====
+-- The business moved the job close to now, then sold extra work.
+update public.bookings set moved_by_business = true where id = tests.id('m1');
+select tests.act('c0000000-0000-4000-8000-000000000001'); set local role authenticated;
+select tests.put('x1q', public.start_change_quote(tests.id('m1')));
+select tests.put('x1v', public.issue_quote_version(tests.id('x1q'), '[{"label":"Synthetic extra","amount_minor":20000}]', 15));
+reset role; select tests.act('c0000000-0000-4000-8000-000000000006'); set local role authenticated;
+select tests.put('x1', public.approve_quote_version(tests.id('x1v')));
+reset role;
+do $$ begin perform tests.pay('x1'); end $$;
+update public.bookings set during = tstzrange(now() + interval '10 hours', now() + interval '11 hours', '[)'), moved_by_business = (id = tests.id('m1'))
+  where id in (tests.id('m1'), tests.id('x1'));
+select tests.act('c0000000-0000-4000-8000-000000000006'); set local role authenticated;
+select lives_ok($$select public.cancel_booking(tests.id('m1'))$$, 'refund: the customer cancels a job the business moved');
+reset role;
+select is((select array_agg(r.amount_minor order by r.amount_minor) from private.payment_refunds r join private.payment_attempts p on p.id = r.attempt_id
+  where p.booking_id in (tests.id('m1'), tests.id('x1'))), (select array[20000, amount_minor] from public.bookings where id = tests.id('m1')), 'refund: the extra work comes back too');
+-- The customer moved this one late: no refund, for later extra work either.
+select tests.act('c0000000-0000-4000-8000-000000000001'); set local role authenticated;
+select tests.put('x2q', public.start_change_quote(tests.id('qb')));
+select tests.put('x2v', public.issue_quote_version(tests.id('x2q'), '[{"label":"Synthetic extra","amount_minor":20000}]', 15));
+reset role; select tests.act('c0000000-0000-4000-8000-000000000006'); set local role authenticated;
+select tests.put('x2', public.approve_quote_version(tests.id('x2v')));
+reset role;
+do $$ begin perform tests.pay('x2'); end $$;
+update public.bookings set moved_by_business = false, moved_late = (id = tests.id('qb')) where id in (tests.id('qb'), tests.id('x2'));
+select tests.act('c0000000-0000-4000-8000-000000000006'); set local role authenticated;
+select is(public.cancel_booking(tests.id('qb')), 'cancelled', 'refund: none after the customer''s own late move');
+reset role;
+select is((select count(*)::int from private.payment_refunds r join private.payment_attempts p on p.id = r.attempt_id
+  where p.booking_id in (tests.id('qb'), tests.id('x2'))), 0, 'refund: nor for the extra work');
+
+-- ===== A closed listing takes no waiting requests =====
+select tests.act('c0000000-0000-4000-8000-000000000006'); set local role authenticated;
+select tests.put('w1', public.request_booking('c7000000-0000-4000-8000-000000000001', tests.at('11:00', 3)));
+reset role;
+update public.listings set status = 'suspended' where public_id = 'c5000000-0000-4000-8000-000000000001';
+select tests.act('c0000000-0000-4000-8000-000000000001'); set local role authenticated;
+select throws_ok($$select public.accept_booking(tests.id('w1'))$$, 'P0001', 'offer_unavailable', 'closed listing: its waiting request can''t be accepted');
 reset role;
 
 select * from finish();
