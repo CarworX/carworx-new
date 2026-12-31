@@ -502,3 +502,9 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 - **After review:** payment details follow the team's two-step rule and refuse an account that is closing; a refund is never sent while its payment has a dispute, because the bank may take the same money back (an admin decides, on the B5 money page).
 - Nothing calls Paystack yet; that is B5.
 - The refund job locks a payment before it looks for a dispute, so a refund can't go out while its dispute is still being recorded. A race test covers it, and fails with the earlier function.
+
+## 31 December 2026 — saved businesses and editing a live listing (C3, C2, PR 237)
+
+- A signed-in customer can save businesses and remove them, also when a business is no longer listed. Nobody can see another person's list.
+- A business can change a live listing. New text stays unpublished until an admin approves it; services, place and reach change at once.
+- Merged to main as 67d4200. Not on staging yet: its two migrations (071000, 072000) are in the SQL file the owner runs.

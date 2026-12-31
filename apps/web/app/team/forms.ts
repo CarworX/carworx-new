@@ -48,6 +48,13 @@ export function visibility(form: FormData) {
     : null;
 }
 
+export function teamSecurity(form: FormData) {
+  const value = field(form, "teamSecurity");
+  return value === "optional" || value === "managers" || value === "everyone"
+    ? { team_mfa_policy: value }
+    : null;
+}
+
 export function staffProfile(
   form: FormData,
   assignMode: "business" | "customer",
@@ -83,6 +90,7 @@ export type TeamProblem =
   | "invite_invalid"
   | "already_member"
   | "last_owner"
+  | "mfa_required"
   | "photo_invalid"
   | "photo_too_large"
   | "unavailable";
@@ -96,6 +104,8 @@ export const TEAM_PROBLEMS: Record<TeamProblem, string> = {
     "This invite cannot be used. It may have expired, been used, or belong to another email address. Ask the business for a new invite.",
   already_member:
     "You already belong to this business. Open your business home.",
+  mfa_required:
+    "This business asks its team for two-step sign-in. Finish that first.",
   photo_invalid:
     "Use a JPEG, PNG or WebP photo (not animated), at most 6000 pixels on each side.",
   photo_too_large: PHOTO_TOO_LARGE,
@@ -108,6 +118,7 @@ export function teamProblem(error: {
   code?: string;
   message?: string;
 }): TeamProblem {
+  if (error.message === "mfa_required") return "mfa_required";
   if (error.message === "invite_limit") return "invite_limit";
   if (error.message === "already_member") return "already_member";
   if (error.message === "last_owner") return "last_owner";

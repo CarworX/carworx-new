@@ -27,6 +27,7 @@ import {
 } from "../onboarding/hours";
 import { UUID } from "../server/providers/forms";
 import { privateHeaders } from "../team/server";
+import { stepUpIfHidden } from "../team/two-step.server";
 import "../team/setup.css";
 import { Button, ButtonLink } from "../ui/Button";
 import { StatusNote } from "../ui/Note";
@@ -59,7 +60,11 @@ export const headers: Route.HeadersFunction = () => ({
 });
 
 /** The listing, the caller's role in its organisation, and its saved hours. */
-async function load(signedIn: SignedIn, address: string | undefined) {
+async function load(
+  request: Request,
+  signedIn: SignedIn,
+  address: string | undefined,
+) {
   privateHeaders(signedIn.headers);
   if (address === undefined || !/^[a-z0-9-]{1,90}$/.test(address))
     throwStatus(404, signedIn.headers);
@@ -72,7 +77,10 @@ async function load(signedIn: SignedIn, address: string | undefined) {
     .maybeSingle()
     .overrideTypes<Listing | null, { merge: false }>();
   if (listing.error !== null) throwStatus(503, signedIn.headers);
-  if (listing.data === null) throwStatus(404, signedIn.headers);
+  if (listing.data === null) {
+    await stepUpIfHidden(request, signedIn);
+    throwStatus(404, signedIn.headers);
+  }
   const [membership, saved] = await Promise.all([
     db
       .from("memberships")
@@ -110,7 +118,7 @@ async function load(signedIn: SignedIn, address: string | undefined) {
 
 export async function loader({ request, params, context }: Route.LoaderArgs) {
   const signedIn = await requireSignedIn(request, context.security);
-  const { listing, role, hours } = await load(signedIn, params.name);
+  const { listing, role, hours } = await load(request, signedIn, params.name);
   const now = new Date();
   return data(
     {
@@ -128,7 +136,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
 
 export async function action({ request, params, context }: Route.ActionArgs) {
   const signedIn = await requireSignedIn(request, context.security);
-  const { listing, role } = await load(signedIn, params.name);
+  const { listing, role } = await load(request, signedIn, params.name);
   const reply = (body: Partial<Reply>, status = 200) =>
     data<Reply>(
       {

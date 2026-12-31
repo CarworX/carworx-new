@@ -16,6 +16,7 @@ export interface TeamOrganisation {
   assign_mode: "customer" | "business";
   offer_anyone: boolean;
   staff_contact_visibility: "phone" | "first_name" | "booking_only";
+  team_mfa_policy: "optional" | "managers" | "everyone";
 }
 export interface StaffProfile {
   membership_id: string;
@@ -85,7 +86,9 @@ export async function loadTeam(signedIn: SignedIn, org: string | null) {
   };
   const organisation = await signedIn.supabase
     .from("organisations")
-    .select("id, name, assign_mode, offer_anyone, staff_contact_visibility")
+    .select(
+      "id, name, assign_mode, offer_anyone, staff_contact_visibility, team_mfa_policy",
+    )
     .eq("id", org)
     .maybeSingle()
     .overrideTypes<TeamOrganisation | null, { merge: false }>();

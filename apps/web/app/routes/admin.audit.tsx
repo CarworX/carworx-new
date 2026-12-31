@@ -19,6 +19,7 @@ const TABLES = [
   "memberships",
   "organisations",
   "verifications",
+  "two_step",
 ] as const;
 const PAGE = 50;
 

@@ -25,6 +25,7 @@ import {
   staffProfile,
   TEAM_PROBLEMS,
   teamProblem,
+  teamSecurity,
   visibility,
   type TeamProblem,
 } from "../team/forms";
@@ -55,6 +56,7 @@ const STEPS: Record<string, readonly string[]> = {
   team: ["start", "role", "share"],
   assign: ["start"],
   contact: ["start"],
+  security: ["start"],
   profile: ["start"],
   cover: ["start"],
   history: ["start"],
@@ -63,6 +65,7 @@ const TITLES: Record<string, string> = {
   team: "Your team",
   assign: "Who gets the booking",
   contact: "What staff can see",
+  security: "Team sign-in security",
   profile: "Your services and days",
   cover: "Cover photo",
   history: "Team changes",
@@ -101,7 +104,8 @@ async function setup(
   );
   if (
     (team.membership.role === "staff" && params.task !== "profile") ||
-    (params.task === "contact" && team.membership.role !== "owner")
+    ((params.task === "contact" || params.task === "security") &&
+      team.membership.role !== "owner")
   )
     throwStatus(404, signedIn.headers);
   return { signedIn, ...team };
@@ -356,9 +360,17 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       { headers: signedIn.headers },
     );
   }
-  if (params.task === "assign" || params.task === "contact") {
+  if (
+    params.task === "assign" ||
+    params.task === "contact" ||
+    params.task === "security"
+  ) {
     const settings =
-      params.task === "assign" ? assignment(form) : visibility(form);
+      params.task === "assign"
+        ? assignment(form)
+        : params.task === "contact"
+          ? visibility(form)
+          : teamSecurity(form);
     if (settings === null || intent !== "save") return fail("invalid_input");
     const result = await signedIn.supabase.rpc("set_team_settings", {
       p_org: organisation.id,
@@ -656,6 +668,50 @@ export default function TeamSetup({
               <div>
                 <Button type="submit" variant="primary">
                   Save preference
+                </Button>
+              </div>
+            </form>
+          ) : null}
+          {d.task === "security" ? (
+            <form method="post" className="grid gap-5">
+              <CsrfField token={d.csrf} />
+              <input type="hidden" name="intent" value="save" />
+              <ChoiceTiles
+                legend="Who must use an authenticator app"
+                name="teamSecurity"
+                defaultValue={org.team_mfa_policy}
+                required
+                options={[
+                  {
+                    value: "optional",
+                    icon: "user",
+                    title: "Nobody has to",
+                    description: "Each person decides for themselves.",
+                  },
+                  {
+                    value: "managers",
+                    icon: "shield",
+                    title: "Managers",
+                    description:
+                      "They can change your listing and answer customers.",
+                  },
+                  {
+                    value: "everyone",
+                    icon: "lock",
+                    title: "Managers and staff",
+                    description: "Everyone on the team except owners.",
+                  },
+                ]}
+              />
+              <p className="type-caption">
+                It starts at once. People without an app can&apos;t open this
+                business until they&apos;ve set one up. For your own account,
+                turn it on under{" "}
+                <a href="/account/security">Security in your account</a>.
+              </p>
+              <div>
+                <Button type="submit" variant="primary">
+                  Save
                 </Button>
               </div>
             </form>

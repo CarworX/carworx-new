@@ -32,6 +32,10 @@ const ALLOWED = [
   /^\/fines\/(?:mine(?:\/[A-Za-z0-9-]+)?|mine\/payments\/[0-9a-f-]{36}(?:\/checkout)?|confirm-id)(?:[?#]|$)/,
   /^\/my-business\/reviews(?:[?#]|$)/,
   /^\/my-business\/enquiries(?:\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?(?:[?#]|$)/,
+  // Only for the fresh Google sign-in a backup code needs.
+  /^\/sign-in\/backup-code$/,
+  // From an email about a listing's new words.
+  /^\/my-business\/(?:listing|hours)\/[a-z0-9-]{1,90}(?:\/place)?$/,
   /^\/sign-up\/accept-terms(?:[?#]|$)/,
 ];
 

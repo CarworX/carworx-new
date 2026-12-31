@@ -50,7 +50,7 @@ interface Edit {
 
 export async function loader({ request, params, context }: Route.LoaderArgs) {
   const signedIn = await requireSignedIn(request, context.security);
-  const listing = await loadEditable(signedIn, params.name);
+  const listing = await loadEditable(request, signedIn, params.name);
   const db = signedIn.supabase;
   const [edit, services, branch] = await Promise.all([
     db
@@ -95,7 +95,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
 
 export async function action({ request, params, context }: Route.ActionArgs) {
   const signedIn = await requireSignedIn(request, context.security);
-  const listing = await loadEditable(signedIn, params.name);
+  const listing = await loadEditable(request, signedIn, params.name);
   const form = await request.formData();
   const intent = field(form, "intent");
   const typed = {

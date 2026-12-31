@@ -167,3 +167,8 @@ insert into private.payment_settlements(provider_id,gross_minor,fees_minor,net_m
 values('9900000004',10000,300,9700,'matched');
 insert into private.payment_settlement_lines(settlement_id,provider_id,reference,amount_minor,fees_minor,subaccount)
 values('9900000004','9900000001','cx_bac30000000040008000000000000001',10000,300,'ACCT_BK1synthetic');
+-- Two-step recovery (C4): one code hash and one notice waiting to be emailed.
+insert into private.recovery_codes(user_id, code_hash) values
+  ('5eed0000-0000-4000-8000-000000000003', decode(repeat('ab', 32), 'hex'));
+insert into private.security_notices(id, user_id, event) values
+  ('c4000000-0000-4000-8000-000000000001','5eed0000-0000-4000-8000-000000000003','codes_created');

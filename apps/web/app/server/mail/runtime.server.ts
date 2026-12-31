@@ -13,6 +13,10 @@ import {
   readMailConfig,
   type MailDatabase,
 } from "./outbox.server";
+import {
+  queueSecurityNotices,
+  type SecurityNoticeDatabase,
+} from "./security.server";
 import { receiveMailWebhook } from "./webhook.server";
 
 export const MAIL_WEBHOOK_PATH = "/api/mail/events";
@@ -23,7 +27,8 @@ interface MailRuntimeEnv {
 type MailRuntimeDatabase = MailDatabase &
   EnquiryMailDatabase &
   DecisionMailDatabase &
-  FinesMailDatabase;
+  FinesMailDatabase &
+  SecurityNoticeDatabase;
 export interface MailRuntimeDependencies {
   database?: (connectionString: string) => MailRuntimeDatabase;
   fetcher?: typeof fetch;
@@ -75,6 +80,9 @@ export async function drainScheduledMail(
     await db.purge();
     const config = readMailConfig(env, ready.security);
     if (config === null) return;
+    await queueSecurityNotices(config, db, dependencies.now).catch(
+      () => undefined,
+    );
     // Before the enquiry migration, or if this fails, other mail still goes.
     await queueEnquiryMails(config, db, dependencies.now).catch(
       () => undefined,
