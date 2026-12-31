@@ -28,6 +28,9 @@ revoke all on private.decision_mail from public, anon, authenticated, service_ro
 create function private.want_decision_mail(p_decision uuid, p_event text, p_listing uuid,
   p_org uuid, p_review uuid, p_author uuid, p_reason text) returns void
 language sql volatile security definer set search_path = '' as $$
+  -- A newer decision on the same thing replaces any not yet queued.
+  delete from private.decision_mail d where d.listing_public_id = p_listing
+    and d.review_id is not distinct from p_review and d.decision_id <> p_decision;
   insert into private.decision_mail(decision_id, event, listing_public_id, review_id, recipient_user_id, reason)
     select p_decision, p_event, p_listing, p_review, r.user_id, p_reason from (
       select p_author as user_id where p_author is not null

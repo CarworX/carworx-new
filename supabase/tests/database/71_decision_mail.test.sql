@@ -5,7 +5,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 grant execute on all functions in schema extensions to authenticated;
-select plan(27);
+select plan(28);
 
 insert into auth.users(id, email, email_confirmed_at) values
   ('d7100000-0000-4000-8000-000000000001','olga71@example.test',now()),
@@ -103,6 +103,18 @@ reset role;
 select set_eq('select event, side from due', $$values ('review_restored','author'),('review_restored','business')$$, 'put back up: both sides hear');
 select is((select count(*) from public.audit_log where target_table='reviews' and target_id='d7130000-0000-4000-8000-000000000001'), 5::bigint, 'every press is still in the audit log');
 select is((select status from public.reviews where id='d7130000-0000-4000-8000-000000000001'), 'visible', 'and the review shows again');
+
+-- Three decisions before the mail job runs once: only the last is news.
+insert into public.review_reports(review_id,reporter_id,reason) values
+  ('d7130000-0000-4000-8000-000000000001','d7100000-0000-4000-8000-000000000003','Synthetic second report');
+set local role authenticated;
+select public.admin_moderate_review('d7130000-0000-4000-8000-000000000001','dismiss','Still a fair account.');
+select public.admin_moderate_review('d7130000-0000-4000-8000-000000000001','hide','It names a private person.');
+select public.admin_moderate_review('d7130000-0000-4000-8000-000000000001','restore','The name is public after all.');
+reset role;
+select is((select string_agg(distinct event||': '||reason, '; ') || ' x' || count(*) from private.decision_mail
+    where review_id = 'd7130000-0000-4000-8000-000000000001'),
+  'review_restored: The name is public after all. x3', 'a newer decision replaces the unsent older ones');
 
 -- ===== Limits ===============================================================
 insert into private.mail_outbox(logical_key,template,recipient_hash,encrypted_payload,expires_at)
