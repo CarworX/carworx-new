@@ -90,7 +90,7 @@ begin execute 'select count(*) from (' || stmt || ') s' into n; return n;
 exception when insufficient_privilege then return -1; end $$;
 grant execute on all functions in schema tests to anon, authenticated, booking_contract;
 
-select plan(87);
+select plan(92);
 
 -- ===== A30 mobile: straight-line bands, provider-confirmed buffer, manual timing. Team capacity 1, day 0 =====
 select tests.act('c0000000-0000-4000-8000-000000000006'); set local role authenticated;
@@ -148,11 +148,28 @@ select ok(not exists(select 1 from information_schema.columns where table_schema
 select is((select count(*)::int from pg_policies where schemaname = 'public' and policyname = 'org_mfa_member_guard' and permissive = 'RESTRICTIVE'
   and tablename in ('resources','resource_hours','resource_closures','service_offers','reservations','bookings','quotes','quote_versions','travel_bands','booking_assignments')),
   10, 'two-step: every bookings table has the guard');
+insert into private.payment_attempts(id, hold_id, booking_id, customer_id, organisation_id, amount_minor, subaccount, hold_expires_at, state)
+  select 'c9000000-0000-4000-8000-0000000000e7', hold_id, id, customer_id, organisation_id, amount_minor, 'ACCT_synthetic1', now() + interval '10 minutes', 'paid'
+  from public.bookings where id = tests.id('m1');
+create function tests.ref() returns text language sql stable security definer set search_path = '' as $$
+  select reference from private.payment_attempts where id = 'c9000000-0000-4000-8000-0000000000e7' $$;
+create function tests.pays() returns boolean language sql set search_path = '' as $$
+  select public.payment_details(tests.ref()) is not null $$;
+grant execute on function tests.pays(), tests.ref() to authenticated;
+select tests.act('c0000000-0000-4000-8000-000000000002'); set local role authenticated;
+select ok(tests.pays(), 'payment: a manager sees it when two-step is optional');
+reset role; savepoint closing;
+alter table private.account_closures disable trigger user;
+insert into private.account_closures(user_id) values ('c0000000-0000-4000-8000-000000000002');
+set local role authenticated;
+select ok(not tests.pays(), 'payment: not once their account is closing');
+rollback to closing; reset role;
 update public.organisations set team_mfa_policy = 'everyone' where id = 'c1000000-0000-4000-8000-00000000000a';
 select tests.act('c0000000-0000-4000-8000-000000000002'); set local role authenticated;
 select is(tests.rows('select 1 from public.bookings') + tests.rows('select 1 from public.reservations') + tests.rows('select 1 from public.resources')
   + tests.rows('select 1 from public.resource_hours') + tests.rows('select 1 from public.service_offers') + tests.rows('select 1 from public.travel_bands')
   + tests.rows('select 1 from public.booking_assignments'), 0, 'two-step: a manager on a password only sees no booking data');
+select ok(not tests.pays(), 'two-step: nor the payment');
 select throws_ok($$select public.set_travel_buffer(tests.id('m2'), 20)$$, 'P0001', 'mfa_required', 'two-step: nor can they set travel');
 select throws_ok($$select public.accept_booking(tests.id('m2'))$$, 'P0001', 'mfa_required', 'two-step: nor accept');
 select throws_ok($$select public.assign_staff(tests.id('m1'), 'c2000000-0000-4000-8000-000000000004')$$, 'P0001', 'mfa_required', 'two-step: nor assign staff');
@@ -166,6 +183,8 @@ reset role; select tests.act('c0000000-0000-4000-8000-000000000003', 'aal2'); se
 select is((select count(*)::int from public.my_jobs()), 1, 'two-step: with the second step, the job list is back');
 reset role; select tests.act('c0000000-0000-4000-8000-000000000002', 'aal2'); set local role authenticated;
 select ok(tests.rows('select 1 from public.bookings') > 0, 'two-step: and a manager sees the bookings');
+select ok(tests.pays(), 'two-step: and the payment');
+reset role; delete from private.payment_attempts where id = 'c9000000-0000-4000-8000-0000000000e7';
 reset role; select tests.act('c0000000-0000-4000-8000-000000000006'); set local role authenticated;
 select ok(tests.rows('select 1 from public.bookings') > 0, 'two-step: the rule never hides a customer''s own booking');
 reset role;
@@ -320,8 +339,14 @@ do $$ begin set local role retention_server; perform set_config('b1.erased', pub
 select is(current_setting('b1.erased'), '0', 'erasure: nothing goes before 90 days');
 update public.bookings set completed_at = now() - interval '91 days' where id = tests.id('m1');
 update public.bookings set state = 'cancelled', updated_at = now() - interval '91 days' where id = tests.id('m2');
+insert into private.payment_attempts(id, hold_id, booking_id, organisation_id, amount_minor, subaccount, hold_expires_at, state)
+  values ('c9000000-0000-4000-8000-0000000000d1', tests.id('hm1'), tests.id('m1'), 'c1000000-0000-4000-8000-00000000000a', 36000, 'ACCT_synthetic1', now(), 'paid');
+insert into private.payment_disputes(provider_id, attempt_id, amount_minor, state)
+  values ('990001', 'c9000000-0000-4000-8000-0000000000d1', 36000, 'open');
+select is(private.purge_booking_addresses(), 1, 'erasure: an open dispute keeps the address; the cancelled job loses it');
+update private.payment_disputes set state = 'resolved' where provider_id = '990001';
 do $$ begin set local role retention_server; perform set_config('b1.erased', public.purge_booking_addresses()::text, true); reset role; end $$;
-select is(current_setting('b1.erased'), '2', 'erasure: a job done 91 days ago and one cancelled 91 days ago lose their address');
+select is(current_setting('b1.erased'), '1', 'erasure: once the dispute is resolved, the job done 91 days ago loses its address');
 select is((select array_agg(booking_id) from private.booking_addresses where booking_id in (tests.id('m1'), tests.id('m2'), tests.id('m3'))),
   array[tests.id('m3')], 'erasure: a coming job keeps its address');
 select is((select suburb from public.bookings where id = tests.id('m1')), 'Rosebank', 'erasure: the booking itself stays');
