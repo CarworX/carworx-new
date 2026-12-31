@@ -22,6 +22,7 @@ import { SiteHeader } from "../ui/site/SiteHeader";
 import { UseMyLocation } from "../sites/UseMyLocation";
 import { LocationPicker } from "../sites/LocationPicker";
 import { SERVICES } from "../ui/services";
+import { useFinesOpen } from "../ui/site/useSiteViewer";
 import { cardHours } from "../server/catalogue/card-hours";
 import { ListingCard } from "../sites/ListingCard";
 import coverCss from "../sites/cover.css?url";
@@ -266,6 +267,7 @@ function HeroSearch() {
 }
 
 function Categories({ catalogue }: { catalogue: HomeCatalogue | null }) {
+  const finesOpen = useFinesOpen();
   const fines = SERVICES.find((s) => s.key === "fines")?.object ?? "";
   return (
     <section className="lp-sec" id="services" aria-labelledby="h-cats">
@@ -291,14 +293,16 @@ function Categories({ catalogue }: { catalogue: HomeCatalogue | null }) {
               </a>
             </li>
           ))}
-          <li>
-            <a className="lp-cat" href="#fines">
-              <small>05</small>
-              <img src={fines} alt="" width={46} height={46} />
-              <h3>Fines &amp; Vehicle Admin</h3>
-              <p>Check and pay fines</p>
-            </a>
-          </li>
+          {finesOpen ? (
+            <li>
+              <a className="lp-cat" href="#fines">
+                <small>05</small>
+                <img src={fines} alt="" width={46} height={46} />
+                <h3>Fines &amp; Vehicle Admin</h3>
+                <p>Check and pay fines</p>
+              </a>
+            </li>
+          ) : null}
         </ul>
       </div>
     </section>
@@ -447,7 +451,16 @@ function HowItWorks() {
  * a fine count.
  */
 function FinesBand() {
+  const finesOpen = useFinesOpen();
   const fines = SERVICES.find((s) => s.key === "fines")?.object ?? "";
+  if (!finesOpen)
+    return (
+      <section className="lp-sec" id="fines" aria-label="Traffic fines">
+        <div className="wrap">
+          <OfficialSites />
+        </div>
+      </section>
+    );
   return (
     <section className="lp-sec" id="fines" aria-labelledby="h-fines">
       <div className="wrap">
@@ -495,28 +508,7 @@ function FinesBand() {
             </p>
           </li>
         </ol>
-        <section aria-labelledby="official-h" className="cx-official">
-          <h3 id="official-h">Prefer to check yourself?</h3>
-          <p>
-            You can check with the official sites directly. Type the address
-            yourself rather than following a link in a message.
-          </p>
-          <ul>
-            {OFFICIAL_LINKS.map((l) => (
-              <li key={l.href}>
-                <a href={l.href} rel="noopener noreferrer">
-                  {l.name}
-                </a>{" "}
-                <span className="type-caption">
-                  (official site, opens {new URL(l.href).hostname})
-                </span>
-                <p className="type-body-sm">{l.runBy}</p>
-                <p className="type-body-sm">{l.use}</p>
-                <p className="type-caption">Link checked {l.checked}.</p>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <OfficialSites />
         <div className="biz-cta">
           <a className="pill" href="/sign-in?returnTo=%2Ffines%2Fmine">
             <span>Sign in to see your fines</span>
@@ -524,6 +516,38 @@ function FinesBand() {
           <small>Free to check. You pay only the fine.</small>
         </div>
       </div>
+    </section>
+  );
+}
+
+/** The official fines sites: always here, also where My fines is not (D-003). */
+function OfficialSites() {
+  return (
+    <section aria-labelledby="official-h" className="cx-official">
+      <h3 id="official-h">
+        {useFinesOpen()
+          ? "Prefer to check yourself?"
+          : "Check your traffic fines"}
+      </h3>
+      <p>
+        You can check with the official sites directly. Type the address
+        yourself rather than following a link in a message.
+      </p>
+      <ul>
+        {OFFICIAL_LINKS.map((l) => (
+          <li key={l.href}>
+            <a href={l.href} rel="noopener noreferrer">
+              {l.name}
+            </a>{" "}
+            <span className="type-caption">
+              (official site, opens {new URL(l.href).hostname})
+            </span>
+            <p className="type-body-sm">{l.runBy}</p>
+            <p className="type-body-sm">{l.use}</p>
+            <p className="type-caption">Link checked {l.checked}.</p>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

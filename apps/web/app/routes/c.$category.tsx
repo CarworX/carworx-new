@@ -11,6 +11,7 @@ import { cardHours } from "../server/catalogue/card-hours";
 import { ListingCard } from "../sites/ListingCard";
 import { SITES_LINKS, SitesShell } from "../sites/SitesShell";
 import { SERVICES } from "../ui/services";
+import { useFinesOpen } from "../ui/site/useSiteViewer";
 import type { Route } from "./+types/c.$category";
 
 export async function loader({ params, request, context }: Route.LoaderArgs) {
@@ -113,9 +114,7 @@ export default function CategoryPage({ loaderData }: Route.ComponentProps) {
             {c.label}
           </a>
         ))}
-        <a className="chip" href="/fines">
-          Fines &amp; Vehicle Admin
-        </a>
+        <FinesChip />
       </div>
       <form className="card" method="get" action="/search" id="location-form">
         <label htmlFor="location">
@@ -187,4 +186,13 @@ export default function CategoryPage({ loaderData }: Route.ComponentProps) {
       ) : null}
     </SitesShell>
   );
+}
+
+/** Fines beside the service categories, where My fines is open. */
+function FinesChip() {
+  return useFinesOpen() ? (
+    <a className="chip" href="/fines">
+      Fines &amp; Vehicle Admin
+    </a>
+  ) : null;
 }

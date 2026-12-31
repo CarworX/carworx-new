@@ -100,8 +100,11 @@ describe("public pages without JavaScript", () => {
       "/services/tyres-and-wheel-alignment",
     ])
       expect(reply.body).toContain(`href="${href}"`);
-    // The fifth tile opens the fines band on this page (handoff §2), not /fines.
-    expect(reply.body).toContain('href="#fines"');
+    // My fines is off in this environment, so nothing leads to it; the
+    // official sites stay (D-003).
+    expect(reply.body).not.toContain('href="#fines"');
+    expect(reply.body).not.toContain("/fines/mine");
+    expect(reply.body).toContain('href="https://rtmc.co.za/"');
   });
 
   it("old addresses forward for good, in one step", async () => {

@@ -5,6 +5,8 @@ import type { Viewer } from "./viewer";
 export interface SiteData {
   viewer: Viewer | null;
   csrf: string;
+  /** My fines works here. False hides every link that leads to it. */
+  finesOpen?: boolean;
 }
 
 /**
@@ -16,6 +18,11 @@ export const SiteDataContext = createContext<SiteData>({
   viewer: null,
   csrf: "",
 });
+
+/** The root loader always says; a page on its own (a test) shows the links. */
+export function useFinesOpen(): boolean {
+  return useContext(SiteDataContext).finesOpen ?? true;
+}
 
 export function useSiteViewer(): SiteData {
   return useContext(SiteDataContext);

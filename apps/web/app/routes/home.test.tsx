@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { pickCards, type HomeCatalogue } from "../server/catalogue/home";
 import type { PublicListing } from "../server/catalogue/public";
+import { SiteDataContext } from "../ui/site/useSiteViewer";
 import Home, { headers, links } from "./home";
 
 const listing = (
@@ -51,7 +52,7 @@ const catalogue: HomeCatalogue = {
   ],
 };
 
-function render(data: { catalogue: HomeCatalogue | null }) {
+function render(data: { catalogue: HomeCatalogue | null }, finesOpen = true) {
   const Page = Home as unknown as (p: {
     loaderData: unknown;
   }) => React.JSX.Element;
@@ -63,7 +64,11 @@ function render(data: { catalogue: HomeCatalogue | null }) {
       ),
     },
   ]);
-  return renderToStaticMarkup(<Stub />).replace(/&#x27;/g, "'");
+  return renderToStaticMarkup(
+    <SiteDataContext value={{ viewer: null, csrf: "t", finesOpen }}>
+      <Stub />
+    </SiteDataContext>,
+  ).replace(/&#x27;/g, "'");
 }
 
 const html = render({ catalogue });
@@ -162,6 +167,15 @@ describe("/ home: browse first (D-097)", () => {
     expect(html).toContain('href="https://rtmc.co.za/"');
     expect(html).toContain('href="https://www.rtia.co.za/"');
     expect(html).toContain("Link checked 2026-11-11.");
+  });
+
+  it("offers only the official sites where My fines is off", () => {
+    const off = render({ catalogue }, false);
+    expect(off).toContain('href="https://rtmc.co.za/"');
+    expect(off).toContain("Check your traffic fines");
+    expect(off).not.toContain('href="#fines"');
+    expect(off).not.toContain("Sign in to see your fines");
+    expect(off).not.toContain("pay them in one");
   });
 
   it("uses the free-to-list copy: no pilot, R0 or CarworX fee wording (B-12)", () => {

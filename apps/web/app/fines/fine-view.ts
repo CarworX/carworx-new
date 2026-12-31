@@ -20,7 +20,23 @@ export interface FineRow {
   discounted: boolean;
   payable: boolean;
   reasonNotPayable: string | null;
+  kind: NonNullable<Fine["kind"]>;
+  notice: string | null;
+  location: string | null;
+  vehicle: string | null;
+  speed: string | null;
+  demeritPoints: number | null;
+  due: string | null;
+  discountUntil: string | null;
+  issuerContact: string | null;
+  court: { name: string; on: string } | null;
+  /** Our payment for it, when it is paid or waits for the issuer. */
+  settled: { payment: string; paid: boolean } | null;
 }
+
+/** Paid and waiting notices, by notice number. */
+export type Settled = ReadonlyMap<string, { payment: string; paid: boolean }>;
+const NOTHING_SETTLED: Settled = new Map();
 
 export type FinesView =
   | { kind: "unavailable" }
@@ -29,6 +45,8 @@ export type FinesView =
       kind: "list";
       payable: FineRow[];
       notPayable: FineRow[];
+      /** Paid here already, or waiting for the issuer: never payable again. */
+      settled: FineRow[];
       /** Every payable fine, paid at once. */
       totalCents: number;
       checkedAt: string;
@@ -42,10 +60,42 @@ const SAST_DATE = new Intl.DateTimeFormat("en-ZA", {
   timeZone: "Africa/Johannesburg",
 });
 
+const SAST_LONG_DATE = new Intl.DateTimeFormat("en-ZA", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "Africa/Johannesburg",
+});
+
+function format(iso: string, how: Intl.DateTimeFormat): string {
+  const time = Date.parse(iso.length === 10 ? `${iso}T00:00:00+02:00` : iso);
+  // en-ZA writes "02 Dec"; the designs say "2 Dec".
+  return Number.isNaN(time)
+    ? iso
+    : how.format(new Date(time)).replace(/^0/, "");
+}
+
 /** "2026-11-15" → "15 Nov" (the notice date, in SAST). */
 export function shortDate(iso: string): string {
-  const time = Date.parse(iso.length === 10 ? `${iso}T00:00:00+02:00` : iso);
-  return Number.isNaN(time) ? iso : SAST_DATE.format(new Date(time));
+  return format(iso, SAST_DATE);
+}
+
+/** "15 Nov 2026", in SAST. */
+export function longDate(iso: string): string {
+  return format(iso, SAST_LONG_DATE);
+}
+
+/** "15 Nov 2026, 07:48 SAST", or only the date when no time is known. */
+export function dateAndTime(iso: string): string {
+  return iso.length === 10
+    ? longDate(iso)
+    : `${longDate(iso)}, ${sastTime(iso)} SAST`;
+}
+
+/** A deadline names its year only when that isn't the current one. */
+export function deadline(iso: string, now = new Date()): string {
+  const year = (d: Date) => SAST_LONG_DATE.format(d).slice(-4);
+  return longDate(iso).endsWith(year(now)) ? shortDate(iso) : longDate(iso);
 }
 
 const SAST_TIME = new Intl.DateTimeFormat("en-GB", {
@@ -94,7 +144,26 @@ export function shownCents(value: FormDataEntryValue | null): number {
 export const PRICE_CHANGED_TEXT =
   "The amount changed after you opened this page. Nothing was charged. Check the new amount and try again.";
 
-function rowOf(fine: Fine): FineRow {
+export const ALREADY_PAID_TEXT =
+  "You've already paid one of these fines here. Nothing was charged again.";
+
+/** "50% off", from the full and the discounted amount. */
+export function percentOff(fine: FineRow): string {
+  return `${String(Math.round((1 - fine.payCents / fine.amountCents) * 100))}% off`;
+}
+
+/** What paying now, or later, means for this fine. */
+export function plainWords(fine: FineRow): string {
+  const start =
+    fine.discounted && fine.discountUntil !== null
+      ? `Pay by ${deadline(fine.discountUntil)} and you pay ${rand(fine.payCents)}. After that it's ${rand(fine.amountCents)}. `
+      : fine.due !== null
+        ? `Pay by ${deadline(fine.due)}. `
+        : "";
+  return `${start}If you think it's wrong, you can make a representation to the issuer instead of paying.`;
+}
+
+function rowOf(fine: Fine, settled: Settled): FineRow {
   const price = priceOf(fine);
   return {
     id: fine.id,
@@ -106,31 +175,51 @@ function rowOf(fine: Fine): FineRow {
     discounted: price.discounted,
     payable: fine.payable,
     reasonNotPayable: fine.reasonNotPayable ?? null,
+    kind: fine.kind ?? "other",
+    notice: fine.notice ?? null,
+    location: fine.location ?? null,
+    vehicle: fine.vehicle ?? null,
+    speed: fine.speed ?? null,
+    demeritPoints: fine.demeritPoints ?? null,
+    due: fine.dueAt ?? null,
+    discountUntil: fine.discountUntil ?? null,
+    issuerContact: fine.issuerContact ?? null,
+    court: fine.court ?? null,
+    settled: settled.get(fine.id) ?? null,
   };
 }
 
 /** The screen for a lookup result. */
-export function finesView(result: LookupResult): FinesView {
+export function finesView(
+  result: LookupResult,
+  settled: Settled = NOTHING_SETTLED,
+): FinesView {
   if (result === "unavailable") return { kind: "unavailable" };
   if (result.fines.length === 0) return { kind: "none" };
-  const rows = result.fines.map(rowOf);
-  const payable = rows.filter((r) => r.payable);
-  const notPayable = rows.filter((r) => !r.payable);
+  const rows = result.fines.map((fine) => rowOf(fine, settled));
+  const open = rows.filter((r) => r.settled === null);
+  const payable = open.filter((r) => r.payable);
+  const notPayable = open.filter((r) => !r.payable);
   return {
     kind: "list",
     payable,
     notPayable,
+    settled: rows.filter((r) => r.settled !== null),
     totalCents: payable.reduce((sum, r) => sum + r.payCents, 0),
     checkedAt: result.checkedAt,
-    onlyNotPayable: payable.length === 0,
+    onlyNotPayable: payable.length === 0 && notPayable.length > 0,
   };
 }
 
 /** One fine by id, from the lookup, or null if it is not on this person's ID. */
-export function fineById(result: LookupResult, id: string): FineRow | null {
+export function fineById(
+  result: LookupResult,
+  id: string,
+  settled: Settled = NOTHING_SETTLED,
+): FineRow | null {
   if (result === "unavailable") return null;
   const fine = result.fines.find((f) => f.id === id);
-  return fine ? rowOf(fine) : null;
+  return fine ? rowOf(fine, settled) : null;
 }
 
 /** What a payment's status says to show. */

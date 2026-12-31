@@ -1,6 +1,6 @@
 import { ButtonLink, QuietLink } from "../Button";
 import { NavBar, type AccountInfo } from "../NavBar";
-import { useSiteViewer } from "./useSiteViewer";
+import { useFinesOpen, useSiteViewer } from "./useSiteViewer";
 
 /**
  * The site header on every public page and the auth pages (redesign A1,
@@ -47,10 +47,12 @@ function SignedOutSheet() {
 
 export function SiteHeader() {
   const { viewer, csrf } = useSiteViewer();
+  const finesOpen = useFinesOpen();
+  const nav = SITE_NAV.filter((l) => finesOpen || l.href !== "/#fines");
   if (viewer === null) {
     return (
       <NavBar
-        items={SITE_NAV}
+        items={nav}
         action={<SignedOutActions />}
         sheetActions={<SignedOutSheet />}
       />
@@ -65,12 +67,12 @@ export function SiteHeader() {
     csrf,
     links: [
       { href: "/account/enquiries", label: "My enquiries" },
-      { href: "/fines/mine", label: "My fines" },
+      ...(finesOpen ? [{ href: "/fines/mine", label: "My fines" }] : []),
       { href: "/account", label: "Account" },
       { href: "/my-business", label: "My business" },
     ],
   };
   // The account section (links and sign-out) comes from NavBar itself, in the
   // menu and in the sheet, so nothing is listed twice.
-  return <NavBar items={SITE_NAV} account={account} />;
+  return <NavBar items={nav} account={account} />;
 }

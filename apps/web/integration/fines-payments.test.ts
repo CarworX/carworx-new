@@ -60,7 +60,7 @@ describe("staging fines payments", () => {
     const verify = await browser.send("/fines/confirm-id");
     expect(verify.status).toBe(200);
     expectNeutralCopy(verify.body);
-    expect(verify.body).not.toContain("Speeding notice");
+    expect(verify.body).not.toContain("Speeding, 72 km/h in a 60 zone");
     const refused = await browser.send(path, checkout);
     expect(
       refused.status,
@@ -69,7 +69,7 @@ describe("staging fines payments", () => {
 
     approve(user.id);
     const results = (await browser.send(path)).body;
-    expect(results).toContain("Speeding notice");
+    expect(results).toContain("Speeding, 72 km/h in a 60 zone");
     expect(results).toContain("GP-2026-118452");
     expect(results).toContain("GP-2026-123817");
     expect(results).toContain("Highveld Metro Traffic");
@@ -110,6 +110,23 @@ describe("staging fines payments", () => {
     expect((await simulate("failed")).status).toBe(302);
     expect((await browser.send(location)).body).toContain(receipt);
     expect(sqlRows(record)).toEqual([`paid|45000|${receipt}`]);
+
+    // A paid fine can't be paid again, from the list or from its own page.
+    const after = (await browser.send(path)).body;
+    expect(after).toContain("Already paid here");
+    expect(after).not.toContain('value="GP-2026-118452"');
+    const again = await browser.send(path, checkout);
+    expect(again.status).toBe(409);
+    expect(again.body).toContain("already paid");
+    const single = await browser.send(`${path}/GP-2026-118452`, {
+      form: { shown: "45000" },
+    });
+    expect(single.status).toBe(409);
+    expect(
+      sqlRows(
+        `select count(*) from public.fines_payments where user_id='${user.id}'`,
+      ),
+    ).toEqual(["1"]);
 
     const other = await createConfirmedUser("fines-other");
     approve(other.id);

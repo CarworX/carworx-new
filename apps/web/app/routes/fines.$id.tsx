@@ -1,7 +1,8 @@
 /**
- * /fines/:id: one notice on this ID (A6). Its details, and a single payment
+ * /fines/mine/:id: one notice on this ID (A6). Its details, and a single payment
  * when the issuer takes payment here. Staging only, like the list it comes from.
  */
+import { Fragment } from "react";
 import {
   data,
   Form,
@@ -13,15 +14,21 @@ import {
 import { throwRedirect, throwStatus } from "../auth/http.server";
 import { requireSignedIn } from "../auth/session.server";
 import { CsrfField } from "../auth/ui";
-import { FINES_HOME, VERIFY } from "../fines/fine-links";
+import { FINES_HOME, VERIFY, paymentHref } from "../fines/fine-links";
 import {
+  dateAndTime,
   fineById,
-  PRICE_CHANGED_TEXT,
+  percentOff,
+  deadline,
+  plainWords,
   rand,
-  shortDate,
   shownCents,
 } from "../fines/fine-view";
-import { PRICE_CHANGED } from "../server/fines/adapter";
+import { FineBadge, WhatToDo } from "../fines/FineParts";
+import {
+  settledNotices,
+  startFinesCheckout,
+} from "../server/fines/checkout.server";
 import {
   hasApprovedIdentity,
   parseScenario,
@@ -47,8 +54,13 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
   const scenario = parseScenario(
     new URL(request.url).searchParams.get("scenario"),
   );
-  const result = await sandboxAdapter(env, auth, scenario).lookup(auth.user.id);
-  const fine = fineById(result, params.id);
+  const [result, settled] = await Promise.all([
+    sandboxAdapter(env, auth, scenario).lookup(auth.user.id),
+    settledNotices(auth),
+  ]);
+  // Without our own payment records a paid fine would look unpaid.
+  if (settled === null) throwStatus(503, auth.headers);
+  const fine = fineById(result, params.id, settled);
   if (fine === null) throwStatus(404, auth.headers);
   return data(
     { csrf: context.security.csrfToken, fine },
@@ -70,24 +82,15 @@ export async function action({ request, context, params }: Route.ActionArgs) {
       { problem: "This notice can't be paid online. Contact the issuer." },
       { status: 400, headers: auth.headers },
     );
-  try {
-    const { url } = await sandboxAdapter(env, auth).startCheckout(
-      auth.user.id,
-      [fine.id],
-      shownCents(form.get("shown")),
-    );
-    return redirect(url, { headers: auth.headers });
-  } catch (error) {
-    if (error instanceof Error && error.message === PRICE_CHANGED)
-      return data(
-        { problem: PRICE_CHANGED_TEXT },
-        { status: 409, headers: auth.headers },
-      );
-    return data(
-      { problem: "We couldn't start the payment. Nothing was charged." },
-      { status: 409, headers: auth.headers },
-    );
-  }
+  const started = await startFinesCheckout(
+    env,
+    auth,
+    [fine.id],
+    shownCents(form.get("shown")),
+  );
+  return "url" in started
+    ? redirect(started.url, { headers: auth.headers })
+    : data(started, { status: 409, headers: auth.headers });
 }
 
 /** A refused payment (409) reloads the prices; by default it would not. */
@@ -111,6 +114,18 @@ export default function FineDetail({
   actionData,
 }: Route.ComponentProps) {
   const { csrf, fine } = loaderData;
+  // Only what the issuer gave: a missing field has no row.
+  const details = [
+    ["Type", fine.notice ?? fine.offence],
+    ["When", dateAndTime(fine.issued)],
+    ["Where", fine.location],
+    ["Vehicle", fine.vehicle],
+    ["Speed", fine.speed],
+    [
+      "Demerit points",
+      fine.demeritPoints === null ? null : String(fine.demeritPoints),
+    ],
+  ].filter((row): row is [string, string] => row[1] !== null);
   return (
     <PublicShell signedIn>
       <section
@@ -121,12 +136,12 @@ export default function FineDetail({
           {fine.offence}
         </h1>
         <div className="cx-actions">
-          <span className={fine.payable ? "cx-badge warn" : "cx-badge err"}>
-            {fine.payable ? "Payable" : "Not payable online"}
-          </span>
-          {fine.discounted ? (
-            <span className="cx-badge info">Discount</span>
+          {fine.settled === null ? (
+            <span className={fine.payable ? "cx-badge warn" : "cx-badge err"}>
+              {fine.payable ? "Payable" : "Not payable online"}
+            </span>
           ) : null}
+          <FineBadge fine={fine} />
           <span className="cx-small">
             <Link to={FINES_HOME}>All my fines</Link>
           </span>
@@ -137,33 +152,61 @@ export default function FineDetail({
           </StatusNote>
         ) : null}
         <div className="cx-fine-grid">
-          <div className="cx-card">
+          <div className="cx-card cx-flow">
             <dl className="cx-kv">
               <dt>Issuer</dt>
               <dd>{fine.issuer}</dd>
               <dt>Notice number</dt>
               <dd>{fine.id}</dd>
-              <dt>Type</dt>
-              <dd>{fine.offence}</dd>
-              <dt>When</dt>
-              <dd>{shortDate(fine.issued)}</dd>
+              {details.map(([label, value]) => (
+                <Fragment key={label}>
+                  <dt>{label}</dt>
+                  <dd>{value}</dd>
+                </Fragment>
+              ))}
             </dl>
+            {fine.payable && fine.settled === null ? (
+              <StatusNote title="In plain words.">
+                {plainWords(fine)}
+              </StatusNote>
+            ) : null}
           </div>
-          {fine.payable ? (
+          {fine.settled !== null ? (
+            <div className="cx-card cx-pay-box">
+              <p>
+                {fine.settled.paid
+                  ? "You paid this fine here."
+                  : "You paid this fine here. It shows as paid once the issuer confirms."}
+              </p>
+              <Link
+                className="cx-btn outlined"
+                to={paymentHref(fine.settled.payment)}
+              >
+                {fine.settled.paid ? "See the receipt" : "See the payment"}
+              </Link>
+            </div>
+          ) : fine.payable ? (
             <Form method="post" className="cx-card cx-pay-box">
               <CsrfField token={csrf} />
               <input type="hidden" name="shown" value={fine.payCents} />
               <p className="cx-eyebrow">To pay</p>
-              {fine.discounted ? (
-                <>
-                  <p>
-                    <s className="sum">{rand(fine.amountCents)}</s>
-                  </p>
-                  <p>{rand(fine.payCents)} with the discount</p>
-                </>
-              ) : (
-                <p className="sum">{rand(fine.amountCents)}</p>
-              )}
+              <p className="sum">{rand(fine.payCents)}</p>
+              {fine.discounted && fine.discountUntil !== null ? (
+                <p>
+                  <s>{rand(fine.amountCents)}</s>{" "}
+                  <span className="cx-badge info">
+                    {percentOff(fine)} to {deadline(fine.discountUntil)}
+                  </span>
+                </p>
+              ) : null}
+              <dl className="cx-kv">
+                <dt>Fine</dt>
+                <dd>{rand(fine.payCents)}</dd>
+                <dt>Partner fee</dt>
+                <dd>{rand(0)}</dd>
+                <dt className="tot">Total</dt>
+                <dd className="tot">{rand(fine.payCents)}</dd>
+              </dl>
               <Button type="submit" variant="primary" block>
                 Pay {rand(fine.payCents)}
               </Button>
@@ -172,10 +215,13 @@ export default function FineDetail({
               </p>
             </Form>
           ) : (
-            <StatusNote tone="warn" title="Not payable here.">
-              {fine.reasonNotPayable ??
-                "Contact the issuer to settle this notice."}
-            </StatusNote>
+            <div className="cx-flow">
+              <StatusNote tone="warn" title="Not payable here.">
+                {fine.reasonNotPayable ??
+                  "Contact the issuer to settle this notice."}
+              </StatusNote>
+              <WhatToDo fine={fine} />
+            </div>
           )}
         </div>
       </section>

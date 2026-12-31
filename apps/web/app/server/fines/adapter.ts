@@ -2,7 +2,15 @@ export interface Fine {
   id: string;
   issuer: string;
   offence: string;
+  /** Picks the row's picture; "other" when the partner does not say. */
+  kind?: "speed" | "parking" | "camera" | "other";
+  /** The kind of notice, as the issuer names it. */
+  notice?: string;
   location?: string;
+  vehicle?: string;
+  speed?: string;
+  demeritPoints?: number;
+  /** A date, or a date and time. */
   issuedAt: string;
   dueAt?: string;
   discountUntil?: string;
@@ -10,6 +18,9 @@ export interface Fine {
   discountedCents?: number;
   payable: boolean;
   reasonNotPayable?: string;
+  /** The issuer's office and hours, for a notice that is settled there. */
+  issuerContact?: string;
+  court?: { name: string; on: string };
 }
 
 export type PaymentCallback = {
@@ -19,6 +30,9 @@ export type PaymentCallback = {
 
 /** Thrown by startCheckout when a price moved after the page was opened. */
 export const PRICE_CHANGED = "fines_price_changed";
+
+/** Thrown when a fine is already paid, or its payment waits for the issuer. */
+export const ALREADY_PAID = "fines_already_paid";
 
 export interface FinesAdapter {
   lookup(

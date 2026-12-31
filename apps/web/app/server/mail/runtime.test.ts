@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import type { DecisionMailDatabase } from "./decisions.server";
 import type { EnquiryMailDatabase } from "./enquiries.server";
 import type { MailDatabase } from "./outbox.server";
 import {
@@ -10,7 +11,12 @@ import {
 
 function fixture() {
   const seen: string[] = [];
-  const db: MailDatabase & EnquiryMailDatabase = {
+  const db: MailDatabase & EnquiryMailDatabase & DecisionMailDatabase = {
+    decisionMailDue: () => {
+      seen.push("decisions");
+      return Promise.resolve([]);
+    },
+    queueDecisionMail: () => Promise.resolve(true),
     enquiryMailDue: () => {
       seen.push("enquiries");
       return Promise.resolve([]);
@@ -73,11 +79,12 @@ describe("mail Worker integration", () => {
   it("purges then drains only one job when fully configured", async () => {
     const f = fixture();
     await drainScheduledMail(f.env, f.dependencies);
-    expect(f.seen).toEqual(["purge", "enquiries", "claim"]);
+    expect(f.seen).toEqual(["purge", "enquiries", "decisions", "claim"]);
   });
-  it("still sends other mail when enquiry emails fail", async () => {
+  it("still sends other mail when enquiry and decision emails fail", async () => {
     const f = fixture();
     f.db.enquiryMailDue = () => Promise.reject(new Error("synthetic"));
+    f.db.decisionMailDue = () => Promise.reject(new Error("synthetic"));
     await drainScheduledMail(f.env, f.dependencies);
     expect(f.seen).toEqual(["purge", "claim"]);
   });

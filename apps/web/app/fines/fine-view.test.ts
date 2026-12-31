@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import type { Fine } from "../server/fines/adapter";
+import { testFine } from "./test-fine";
 import {
+  dateAndTime,
+  deadline,
+  percentOff,
+  plainWords,
   fineById,
   finesView,
   paymentView,
@@ -75,6 +80,43 @@ describe("finesView", () => {
     const b = finesView(ok([ended]));
     expect(a.kind === "list" && a.totalCents).toBe(22500);
     expect(b.kind === "list" && b.totalCents).toBe(45000);
+  });
+});
+
+describe("a fine paid here", () => {
+  const settled = new Map([[payable.id, { payment: "p", paid: true }]]);
+  it("leaves the payable list and the total, and keeps its payment", () => {
+    const view = finesView(ok([payable, notPayable]), settled);
+    if (view.kind !== "list") throw new Error("list");
+    expect(view.payable).toEqual([]);
+    expect(view.totalCents).toBe(0);
+    expect(view.settled.map((r) => r.settled?.payment)).toEqual(["p"]);
+    expect(view.onlyNotPayable).toBe(true);
+    const all = finesView(ok([payable]), settled);
+    expect(all.kind === "list" && all.onlyNotPayable).toBe(false);
+  });
+});
+
+describe("plain words", () => {
+  const now = new Date("2026-12-31T10:00:00+02:00");
+  it("names the year of a deadline only when it isn't this year", () => {
+    expect(deadline("2026-12-02", now)).toBe("2 Dec");
+    expect(deadline("2027-01-15", now)).toBe("15 Jan 2027");
+  });
+  it("says the discount, its end and the full price", () => {
+    const row = testFine({
+      cents: 60000,
+      discountedCents: 30000,
+      discountUntil: "2999-12-31",
+    });
+    expect(percentOff(row)).toBe("50% off");
+    expect(plainWords(row)).toContain(
+      "Pay by 31 Dec 2999 and you pay R 300,00. After that it's R 600,00.",
+    );
+    expect(dateAndTime("2026-11-15T07:48:00+02:00")).toBe(
+      "15 Nov 2026, 07:48 SAST",
+    );
+    expect(dateAndTime("2026-11-15")).toBe("15 Nov 2026");
   });
 });
 
