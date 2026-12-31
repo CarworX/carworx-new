@@ -16,7 +16,11 @@ export interface MailConfig extends MailEnvelopeConfig {
 export const ENQUIRY_MAIL_EVENTS = ["sent", "new", "reply", "answer"] as const;
 export type EnquiryMailEvent = (typeof ENQUIRY_MAIL_EVENTS)[number];
 /** Plan step A4. Never the reason or anything from the ID. */
-export const FINES_MAIL_EVENTS = ["id_approved", "id_declined"] as const;
+export const FINES_MAIL_EVENTS = [
+  "id_approved",
+  "id_declined",
+  "fine_paid",
+] as const;
 export type FinesMailEvent = (typeof FINES_MAIL_EVENTS)[number];
 /** What an admin decided (plan step C1). */
 export const DECISION_MAIL_EVENTS = [
@@ -423,7 +427,7 @@ function decisionWords(
 }
 const FINES_WORDS: Record<
   FinesMailEvent,
-  { subject: string; line: string; path: string }
+  { subject: string; line: string; path: string; foot?: string }
 > = {
   id_approved: {
     subject: "Your ID is confirmed",
@@ -435,15 +439,27 @@ const FINES_WORDS: Record<
     line: "Your ID check is done, but we couldn't confirm your ID. Nothing is wrong with your account. See why, and what you can do next:",
     path: "/fines/confirm-id",
   },
+  // Never which fine, or for how much: an email can be read by others.
+  fine_paid: {
+    subject: "Your fine payment is confirmed",
+    line: "The issuer confirmed your payment. Your receipt is on CarworX, to read or to download:",
+    path: "/fines/mine/payments",
+    foot: "We never ask for card details or a password by email. If you didn't make this payment, tell us at",
+  },
 };
 function rendered(config: MailConfig, m: MailMessage) {
   if (m.kind === "fines") {
-    const { subject, line, path } = FINES_WORDS[m.event];
+    const {
+      subject,
+      line,
+      path,
+      foot = "We never ask for your ID, a photo or a password by email. If you didn't start this check, tell us at",
+    } = FINES_WORDS[m.event];
     return {
       from: config.from,
       to: [m.to],
       subject,
-      text: `${line}\n\n${config.origin}${path}\n\nWe never ask for your ID, a photo or a password by email. If you didn't start this check, tell us at ${config.origin}/support.`,
+      text: `${line}\n\n${config.origin}${path}\n\n${foot} ${config.origin}/support.`,
     };
   }
   if (m.kind === "enquiry") {

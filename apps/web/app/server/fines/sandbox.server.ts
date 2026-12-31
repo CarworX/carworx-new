@@ -1,6 +1,7 @@
 import { Client } from "pg";
 
 import type { SignedIn } from "../../auth/session.server";
+import { paymentHref } from "../../fines/fine-links";
 import { priceOf } from "../../fines/fine-view";
 import { parseIdentityRow } from "../../fines/identity-view";
 import {
@@ -240,12 +241,25 @@ export function sandboxAdapter(
       try {
         await db.connect();
         const { rows } = await db.query<{ id: string }>(
-          "select private.start_fines_payment($1, $2, $3) as id",
-          [userId, requested, cents],
+          "select private.start_fines_payment($1, $2, $3, $4::jsonb) as id",
+          [
+            userId,
+            requested,
+            cents,
+            // Kept with the payment, so the receipt says what was paid.
+            JSON.stringify(
+              payable.map((fine) => ({
+                id: fine.id,
+                issuer: fine.issuer,
+                offence: fine.offence,
+                cents: priceOf(fine).cents,
+              })),
+            ),
+          ],
         );
         const paymentId = rows[0]?.id;
         if (!paymentId) throw new Error("fines_unavailable");
-        return { url: "/fines/mine?payment=" + paymentId, paymentId };
+        return { url: paymentHref(paymentId), paymentId };
       } finally {
         await db.end().catch(() => undefined);
       }

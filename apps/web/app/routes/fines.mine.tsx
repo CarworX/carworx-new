@@ -14,23 +14,25 @@ import {
 } from "react-router";
 
 import sentIll from "../../../../planning/design/brand/exports/studio/illustrations/carworx-ill-sent.svg?url";
-import errorIll from "../../../../planning/design/brand/exports/studio/illustrations/carworx-ill-error.svg?url";
 import { throwRedirect, throwStatus } from "../auth/http.server";
-import { requireSignedIn, type SignedIn } from "../auth/session.server";
+import { requireSignedIn } from "../auth/session.server";
 import { CsrfField } from "../auth/ui";
-import { dispatchFinesCallback } from "./api.fines.callback";
-import { FINES_HOME, VERIFY, fineHref, paymentHref } from "../fines/fine-links";
+import {
+  FINES_HOME,
+  PAYMENTS,
+  VERIFY,
+  fineHref,
+  paymentHref,
+} from "../fines/fine-links";
 import { FineTile, FineWhat, WhatToDo } from "../fines/FineParts";
 import {
   finesView,
-  paymentView,
   rand,
   deadline,
   shownCents,
   sastTime,
   type FineRow,
   type FinesView,
-  type PaymentView,
 } from "../fines/fine-view";
 import {
   settledNotices,
@@ -41,13 +43,10 @@ import {
   hasApprovedIdentity,
   PAYMENT_ID,
   parseScenario,
-  paymentStatus,
   sandboxAdapter,
-  sandboxCallbackRequest,
   sandboxEnabled,
 } from "../server/fines/sandbox.server";
 import { PublicShell } from "../ui/public/PublicShell";
-import { Lockup } from "../ui/brand/Lockup";
 import { Button } from "../ui/Button";
 import { StatusNote } from "../ui/Note";
 import type { Route } from "./+types/fines.mine";
@@ -57,36 +56,18 @@ export const meta: Route.MetaFunction = () => [
   { name: "robots", content: "noindex" },
 ];
 
-type Payment = {
-  id: string;
-  cents: number;
-  status: string;
-  receipt_number: string | null;
-};
-
-async function readPayment(
-  auth: SignedIn,
-  id: string | null,
-): Promise<Payment | null> {
-  if (!id || !PAYMENT_ID.test(id)) return null;
-  const result: { data: unknown; error: unknown } = await auth.supabase
-    .from("fines_payments")
-    .select("id,cents,status,receipt_number")
-    .eq("id", id)
-    .eq("user_id", auth.user.id)
-    .maybeSingle();
-  if (result.error) throwStatus(503);
-  return result.data as Payment | null;
-}
-
 export async function loader({ request, context }: Route.LoaderArgs) {
   const env = context.cloudflare.env;
   if (!sandboxEnabled(env)) throwStatus(404);
   const auth = await requireSignedIn(request, context.security);
   auth.headers.set("Cache-Control", "private, no-store");
+  const params = new URL(request.url).searchParams;
+  // Where a payment used to show. It isn't behind the ID check: it's a receipt.
+  const old = params.get("payment");
+  if (old !== null && PAYMENT_ID.test(old))
+    throwRedirect(paymentHref(old), auth.headers);
   const identity = await approvedIdentity(auth);
   if (identity === null) throwRedirect(VERIFY, auth.headers);
-  const params = new URL(request.url).searchParams;
   const scenario = parseScenario(params.get("scenario"));
   const [found, settled] = await Promise.all([
     sandboxAdapter(env, auth, scenario).lookup(auth.user.id),
@@ -94,20 +75,12 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   ]);
   // Without our own payment records a paid fine would look unpaid.
   const result = settled === null ? "unavailable" : found;
-  const payment = await readPayment(auth, params.get("payment"));
   return data(
     {
       csrf: context.security.csrfToken,
       view: finesView(result, settled ?? undefined),
       last4: identity.last4,
       checkedAt: result === "unavailable" ? null : result.checkedAt,
-      payment: payment
-        ? {
-            id: payment.id,
-            amount: rand(payment.cents),
-            view: paymentView(payment.status, payment.receipt_number),
-          }
-        : null,
     },
     { headers: auth.headers },
   );
@@ -144,32 +117,10 @@ export async function action({ request, context }: Route.ActionArgs) {
       ? redirect(started.url, { headers: auth.headers })
       : data(started, { status: 409, headers: auth.headers });
   }
-  if (intent !== "simulate")
-    return data(
-      { problem: "That action isn't available." },
-      { status: 400, headers: auth.headers },
-    );
-  // Staging only: drive the signed callback the way the payment partner would.
-  const paymentId = form.get("payment");
-  const status = form.get("status");
-  if (typeof paymentId !== "string" || !paymentStatus(status))
-    return data(
-      { problem: "Choose a valid outcome." },
-      { status: 400, headers: auth.headers },
-    );
-  const payment = await readPayment(auth, paymentId);
-  if (!payment) throwStatus(404);
-  if (payment.status === "created" || payment.status === "pending_issuer") {
-    const event = await sandboxCallbackRequest(env, auth.config.appOrigin, {
-      paymentId,
-      status,
-    });
-    const response = await dispatchFinesCallback(event, env);
-    if (!response.ok) throwStatus(503);
-  }
-  return redirect(`${FINES_HOME}?payment=${paymentId}`, {
-    headers: auth.headers,
-  });
+  return data(
+    { problem: "That action isn't available." },
+    { status: 400, headers: auth.headers },
+  );
 }
 
 /** A refused payment (409) reloads the prices; by default it would not. */
@@ -188,114 +139,11 @@ export function headers({ loaderHeaders, actionHeaders }: Route.HeadersArgs) {
   return headers;
 }
 
-/** A payment's state, in plain words. Only a confirmed payment says "Paid". */
-function PaymentBlock({
-  payment,
-  csrf,
-}: {
-  payment: NonNullable<Route.ComponentProps["loaderData"]["payment"]>;
-  csrf: string;
-}) {
-  const view: PaymentView = payment.view;
-  const paid = view.kind === "paid";
-  return (
-    <section
-      aria-labelledby="payment-h"
-      className="cx-payment cx-narrow cx-flow"
-    >
-      {view.kind === "paid" ? (
-        <>
-          <h2 id="payment-h" className="cx-h1">
-            Paid <span className="grey">Here&apos;s your receipt.</span>
-          </h2>
-          <div className="cx-receipt-torn">
-            <Lockup />
-            <span className="stamp" aria-hidden="true">
-              PAID
-            </span>
-            <dl className="cx-kv">
-              <dt>Total paid</dt>
-              <dd>{payment.amount}</dd>
-            </dl>
-          </div>
-          <StatusNote tone="ok" title="Payment confirmed by the issuer.">
-            Receipt {view.receipt}. Keep it for your records.
-          </StatusNote>
-        </>
-      ) : null}
-      {!paid ? (
-        <div className="cx-status">
-          <img
-            src={view.kind === "stopped" ? errorIll : sentIll}
-            alt=""
-            width={180}
-            height={128}
-          />
-          <div>
-            <h2 id="payment-h">Your payment</h2>
-            <p>{payment.amount}</p>
-          </div>
-          <div className="more">
-            {view.kind === "checkout" ? (
-              <StatusNote
-                tone="info"
-                title="Checkout started. Waiting for the payment outcome."
-              >
-                Nothing has been paid yet. Finish on the payment partner&apos;s
-                page; this page updates once the outcome is in.
-              </StatusNote>
-            ) : view.kind === "awaiting" ? (
-              <StatusNote
-                tone="info"
-                title="Payment received. Waiting for the issuer."
-              >
-                The issuer usually confirms within 1 to 3 business days. We mark
-                the fine &quot;Paid&quot; only once it does.
-              </StatusNote>
-            ) : (
-              <StatusNote tone="err" title="The payment didn't go through.">
-                {view.text}
-              </StatusNote>
-            )}
-            {view.kind === "awaiting" || view.kind === "checkout" ? (
-              // Staging only: this form exists where the sandbox provider is on.
-              <Form method="post" className="cx-simulate">
-                <CsrfField token={csrf} />
-                <input type="hidden" name="intent" value="simulate" />
-                <input type="hidden" name="payment" value={payment.id} />
-                <label className="cx-field">
-                  Outcome (staging only)
-                  <select name="status" className="cx-input wide">
-                    <option value="paid">Issuer confirms settlement</option>
-                    <option value="pending_issuer">
-                      Still waiting for the issuer
-                    </option>
-                    <option value="cancelled">Checkout cancelled</option>
-                    <option value="failed">Checkout failed</option>
-                  </select>
-                </label>
-                <Button type="submit" variant="outline" size="sm">
-                  Apply outcome
-                </Button>
-              </Form>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
-      <div className="cx-actions">
-        <Link className="cx-btn outlined" to={FINES_HOME}>
-          Back to my fines
-        </Link>
-      </div>
-    </section>
-  );
-}
-
 export default function MyFines({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { csrf, view, checkedAt, payment, last4 } = loaderData;
+  const { csrf, view, checkedAt, last4 } = loaderData;
   return (
     <PublicShell signedIn>
       <section
@@ -309,9 +157,7 @@ export default function MyFines({
           <span className="cx-badge ok">
             ID verified{last4 === null ? "" : ` · ending ${last4}`}
           </span>
-          {payment === null &&
-          view.kind !== "unavailable" &&
-          checkedAt !== null ? (
+          {view.kind !== "unavailable" && checkedAt !== null ? (
             <span className="cx-small">
               Last checked today, {sastTime(checkedAt)} SAST.{" "}
               <a href={FINES_HOME}>Check again</a>
@@ -323,11 +169,10 @@ export default function MyFines({
             {actionData.problem}
           </StatusNote>
         ) : null}
-        {payment !== null ? (
-          <PaymentBlock payment={payment} csrf={csrf} />
-        ) : (
-          <FinesBody view={view} csrf={csrf} />
-        )}
+        <FinesBody view={view} csrf={csrf} />
+        <p className="cx-small">
+          <Link to={PAYMENTS}>Your payments and receipts</Link>
+        </p>
         <p className="cx-small">
           Fines come from the issuers&apos; records through our payment partner.
           If something looks wrong, <a href="/support">tell us</a>.
@@ -370,26 +215,28 @@ function FinesBody({ view, csrf }: { view: FinesView; csrf: string }) {
     until !== null && discounts.every((fine) => fine.discountUntil === until);
   return (
     <>
-      <dl className="cx-fsum cx-fines-stats">
-        <div className="cx-stat">
-          <dt>To settle</dt>
-          <dd>{rand(view.totalCents)}</dd>
-        </div>
-        <div className="cx-stat">
-          <dt>Open fines</dt>
-          <dd>{view.payable.length + view.notPayable.length}</dd>
-        </div>
-        {saving > 0 ? (
+      {view.payable.length > 0 ? (
+        <dl className="cx-fsum cx-fines-stats">
           <div className="cx-stat">
-            <dt>
-              {oneDeadline
-                ? `Saving if paid by ${deadline(until)}`
-                : "Discount saving"}
-            </dt>
-            <dd>{rand(saving)}</dd>
+            <dt>To settle</dt>
+            <dd>{rand(view.totalCents)}</dd>
           </div>
-        ) : null}
-      </dl>
+          <div className="cx-stat">
+            <dt>Open fines</dt>
+            <dd>{view.payable.length + view.notPayable.length}</dd>
+          </div>
+          {saving > 0 ? (
+            <div className="cx-stat">
+              <dt>
+                {oneDeadline
+                  ? `Saving if paid by ${deadline(until)}`
+                  : "Discount saving"}
+              </dt>
+              <dd>{rand(saving)}</dd>
+            </div>
+          ) : null}
+        </dl>
+      ) : null}
       {view.onlyNotPayable ? (
         <StatusNote
           tone="warn"

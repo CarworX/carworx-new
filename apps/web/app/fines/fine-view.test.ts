@@ -9,7 +9,6 @@ import {
   plainWords,
   fineById,
   finesView,
-  paymentView,
   rand,
   shortDate,
   sastTime,
@@ -120,6 +119,20 @@ describe("plain words", () => {
   });
 });
 
+describe("plainWords", () => {
+  it("says a due date has passed instead of asking to pay by it", () => {
+    const words = (dueAt: string) => {
+      const row = fineById(ok([{ ...payable, dueAt }]), payable.id);
+      return row === null ? "" : plainWords(row);
+    };
+    expect(words("2020-01-15")).toContain(
+      "The due date, 15 Jan 2020, has passed.",
+    );
+    expect(words("2020-01-15")).not.toContain("Pay by");
+    expect(words("2999-01-15")).toContain("Pay by 15 Jan 2999.");
+  });
+});
+
 describe("fineById", () => {
   it("finds a fine on the ID, and nothing else", () => {
     expect(fineById(ok([payable]), payable.id)?.amountCents).toBe(45000);
@@ -140,34 +153,5 @@ describe("dates and money", () => {
   it("rand from cents", () => {
     expect(rand(45000)).toBe("R 450,00");
     expect(rand(0)).toBe("R 0,00");
-  });
-});
-
-describe("paymentView", () => {
-  it("paid only with a receipt, and only when the issuer has confirmed it", () => {
-    expect(paymentView("paid", "CXF-ABC12345")).toEqual({
-      kind: "paid",
-      receipt: "CXF-ABC12345",
-    });
-    expect(paymentView("paid", null)).toEqual({
-      kind: "stopped",
-      text: "No payment was confirmed.",
-    });
-  });
-
-  it("waits while the payment or the issuer is pending", () => {
-    expect(paymentView("created", null)).toEqual({ kind: "checkout" });
-    expect(paymentView("pending_issuer", null)).toEqual({ kind: "awaiting" });
-  });
-
-  it("says so when a checkout was cancelled or failed", () => {
-    expect(paymentView("cancelled", null)).toEqual({
-      kind: "stopped",
-      text: "The checkout was cancelled. No payment was made.",
-    });
-    expect(paymentView("failed", null)).toEqual({
-      kind: "stopped",
-      text: "No payment was confirmed.",
-    });
   });
 });
