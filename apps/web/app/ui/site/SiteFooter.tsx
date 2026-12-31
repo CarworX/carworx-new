@@ -1,8 +1,10 @@
 import { Lockup } from "../brand/Lockup";
 import { GET_LISTED } from "./SiteHeader";
+import { useFinesOpen } from "./useSiteViewer";
 
 /** The site footer on every public page (redesign A1). One set of links. */
 export function SiteFooter() {
+  const finesOpen = useFinesOpen();
   return (
     <footer className="cx-footer">
       <div className="in">
@@ -11,7 +13,7 @@ export function SiteFooter() {
         </a>
         <nav aria-label="Footer">
           <a href="/#services">Find a service</a>
-          <a href="/#fines">Fines</a>
+          {finesOpen ? <a href="/#fines">Fines</a> : null}
           <a href="/#business">For businesses</a>
           <a href={GET_LISTED}>List your business</a>
           <a href="/support">Contact support</a>

@@ -3,6 +3,7 @@ import { createRoutesStub } from "react-router";
 import { describe, expect, it } from "vitest";
 
 import type { FinesView, PaymentView } from "../fines/fine-view";
+import { testFine } from "../fines/test-fine";
 import MyFines from "./fines.mine";
 
 type Loader = {
@@ -12,28 +13,14 @@ type Loader = {
   payment: { id: string; amount: string; view: PaymentView } | null;
 };
 
-const payableRow = {
-  id: "GP-2026-118452",
-  issuer: "Highveld Metro Traffic",
-  offence: "Speeding notice",
-  issued: "2026-11-15",
-  amountCents: 45000,
-  payCents: 45000,
-  discounted: false,
-  payable: true,
-  reasonNotPayable: null,
-};
-const notPayableRow = {
+const payableRow = testFine({});
+const notPayableRow = testFine({
   id: "GP-2026-123817",
-  issuer: "Highveld Metro Traffic",
   offence: "Parking notice",
-  issued: "2026-11-18",
-  amountCents: 25000,
-  payCents: 25000,
-  discounted: false,
+  cents: 25000,
   payable: false,
   reasonNotPayable: "Contact the issuing authority.",
-};
+});
 
 function render(loaderData: Partial<Loader> & Pick<Loader, "view">): string {
   const Page = MyFines as unknown as (p: {
@@ -68,6 +55,7 @@ describe("/fines/mine", () => {
         kind: "list",
         payable: [payableRow],
         notPayable: [],
+        settled: [],
         totalCents: 45000,
         checkedAt: "2026-11-25T06:15:00Z",
         onlyNotPayable: false,
@@ -90,6 +78,7 @@ describe("/fines/mine", () => {
         kind: "list",
         payable: [payableRow],
         notPayable: [notPayableRow],
+        settled: [],
         totalCents: 45000,
         checkedAt: "2026-11-25T06:15:00Z",
         onlyNotPayable: false,
@@ -101,12 +90,41 @@ describe("/fines/mine", () => {
     expect(html).not.toContain('value="GP-2026-123817"');
   });
 
+  it("a fine paid here is apart, linked to its payment, and can't be ticked", () => {
+    const paid = testFine(
+      { id: "GP-2026-1" },
+      new Map([["GP-2026-1", { payment: "pay-1", paid: true }]]),
+    );
+    const waiting = testFine(
+      { id: "GP-2026-2" },
+      new Map([["GP-2026-2", { payment: "pay-2", paid: false }]]),
+    );
+    const html = render({
+      view: {
+        kind: "list",
+        payable: [],
+        notPayable: [],
+        settled: [paid, waiting],
+        totalCents: 0,
+        checkedAt: "2026-11-25T06:15:00Z",
+        onlyNotPayable: false,
+      },
+    });
+    expect(html).toContain("Nothing left to pay.");
+    expect(html).toContain("Already paid here");
+    expect(html).toContain("payment=pay-1");
+    expect(html).toContain("Waiting for the issuer");
+    expect(html).not.toContain('type="checkbox"');
+    expect(html).not.toContain("secure checkout");
+  });
+
   it("only not payable: a warning and no pay button", () => {
     const html = render({
       view: {
         kind: "list",
         payable: [],
         notPayable: [notPayableRow],
+        settled: [],
         totalCents: 0,
         checkedAt: "2026-11-25T06:15:00Z",
         onlyNotPayable: true,
@@ -154,6 +172,7 @@ describe("/fines/mine", () => {
         kind: "list",
         payable: [payableRow],
         notPayable: [],
+        settled: [],
         totalCents: 45000,
         checkedAt: "2026-11-25T06:15:00Z",
         onlyNotPayable: false,

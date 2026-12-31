@@ -19,20 +19,23 @@ import { throwRedirect, throwStatus } from "../auth/http.server";
 import { requireSignedIn, type SignedIn } from "../auth/session.server";
 import { CsrfField } from "../auth/ui";
 import { dispatchFinesCallback } from "./api.fines.callback";
-import { FINES_HOME, VERIFY, fineHref } from "../fines/fine-links";
+import { FINES_HOME, VERIFY, fineHref, paymentHref } from "../fines/fine-links";
+import { FineTile, FineWhat, WhatToDo } from "../fines/FineParts";
 import {
   finesView,
   paymentView,
-  PRICE_CHANGED_TEXT,
   rand,
-  shortDate,
+  deadline,
   shownCents,
   sastTime,
   type FineRow,
   type FinesView,
   type PaymentView,
 } from "../fines/fine-view";
-import { PRICE_CHANGED } from "../server/fines/adapter";
+import {
+  settledNotices,
+  startFinesCheckout,
+} from "../server/fines/checkout.server";
 import {
   hasApprovedIdentity,
   PAYMENT_ID,
@@ -45,12 +48,11 @@ import {
 import { PublicShell } from "../ui/public/PublicShell";
 import { Lockup } from "../ui/brand/Lockup";
 import { Button } from "../ui/Button";
-import { Icon } from "../ui/Icon";
 import { StatusNote } from "../ui/Note";
 import type { Route } from "./+types/fines.mine";
 
 export const meta: Route.MetaFunction = () => [
-  { title: "Your fines · CarworX" },
+  { title: "My fines · CarworX" },
   { name: "robots", content: "noindex" },
 ];
 
@@ -84,12 +86,17 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   if (!(await hasApprovedIdentity(auth))) throwRedirect(VERIFY, auth.headers);
   const params = new URL(request.url).searchParams;
   const scenario = parseScenario(params.get("scenario"));
-  const result = await sandboxAdapter(env, auth, scenario).lookup(auth.user.id);
+  const [found, settled] = await Promise.all([
+    sandboxAdapter(env, auth, scenario).lookup(auth.user.id),
+    settledNotices(auth),
+  ]);
+  // Without our own payment records a paid fine would look unpaid.
+  const result = settled === null ? "unavailable" : found;
   const payment = await readPayment(auth, params.get("payment"));
   return data(
     {
       csrf: context.security.csrfToken,
-      view: finesView(result),
+      view: finesView(result, settled ?? undefined),
       checkedAt: result === "unavailable" ? null : result.checkedAt,
       payment: payment
         ? {
@@ -122,28 +129,17 @@ export async function action({ request, context }: Route.ActionArgs) {
         { problem: "Choose at least one fine to pay." },
         { status: 400, headers: auth.headers },
       );
-    try {
-      const { url } = await sandboxAdapter(env, auth).startCheckout(
-        auth.user.id,
-        notices as string[],
-        // The amounts the page showed, so a changed price stops the payment.
-        [...new Set(notices as string[])].reduce(
-          (sum, id) => sum + shownCents(form.get(`shown:${id}`)),
-          0,
-        ),
-      );
-      return redirect(url, { headers: auth.headers });
-    } catch (error) {
-      if (error instanceof Error && error.message === PRICE_CHANGED)
-        return data(
-          { problem: PRICE_CHANGED_TEXT },
-          { status: 409, headers: auth.headers },
-        );
-      return data(
-        { problem: "We couldn't start the payment. Nothing was charged." },
-        { status: 409, headers: auth.headers },
-      );
-    }
+    const ids = [...new Set(notices as string[])];
+    const started = await startFinesCheckout(
+      env,
+      auth,
+      ids,
+      // The amounts the page showed, so a changed price stops the payment.
+      ids.reduce((sum, id) => sum + shownCents(form.get(`shown:${id}`)), 0),
+    );
+    return "url" in started
+      ? redirect(started.url, { headers: auth.headers })
+      : data(started, { status: 409, headers: auth.headers });
   }
   if (intent !== "simulate")
     return data(
@@ -304,7 +300,7 @@ export default function MyFines({
         aria-labelledby="fines-h"
       >
         <h1 id="fines-h" className="cx-h1">
-          Your fines
+          My fines
         </h1>
         <div className="cx-actions">
           <span className="cx-badge ok">ID verified</span>
@@ -336,28 +332,6 @@ export default function MyFines({
   );
 }
 
-/** The words of one fine: offence, issuer and date, discount, and any reason. */
-function FineWhat({ fine }: { fine: FineRow }) {
-  return (
-    <span className="what">
-      <strong>{fine.offence}</strong>
-      <span>
-        {fine.issuer} · {shortDate(fine.issued)}
-      </span>
-      {fine.discounted ? <span className="cx-badge info">Discount</span> : null}
-      {fine.reasonNotPayable ? <span>{fine.reasonNotPayable}</span> : null}
-    </span>
-  );
-}
-
-function FineTile() {
-  return (
-    <span className="tile" aria-hidden="true">
-      <Icon name="alert" />
-    </span>
-  );
-}
-
 function FinesBody({ view, csrf }: { view: FinesView; csrf: string }) {
   if (view.kind === "unavailable")
     return (
@@ -385,6 +359,10 @@ function FinesBody({ view, csrf }: { view: FinesView; csrf: string }) {
     (sum, fine) => sum + (fine.amountCents - fine.payCents),
     0,
   );
+  const discounts = view.payable.filter((fine) => fine.discounted);
+  const until = discounts[0]?.discountUntil ?? null;
+  const oneDeadline =
+    until !== null && discounts.every((fine) => fine.discountUntil === until);
   return (
     <>
       <dl className="cx-fsum cx-fines-stats">
@@ -398,7 +376,11 @@ function FinesBody({ view, csrf }: { view: FinesView; csrf: string }) {
         </div>
         {saving > 0 ? (
           <div className="cx-stat">
-            <dt>Discount saving</dt>
+            <dt>
+              {oneDeadline
+                ? `Saving if paid by ${deadline(until)}`
+                : "Discount saving"}
+            </dt>
             <dd>{rand(saving)}</dd>
           </div>
         ) : null}
@@ -412,6 +394,11 @@ function FinesBody({ view, csrf }: { view: FinesView; csrf: string }) {
           {view.notPayable.length === 1 ? "it" : "them"}.
         </StatusNote>
       ) : null}
+      {view.payable.length + view.notPayable.length === 0 ? (
+        <StatusNote tone="ok" title="Nothing left to pay.">
+          Every fine on your ID has a payment.
+        </StatusNote>
+      ) : null}
       {view.payable.length > 0 ? (
         <PayForm fines={view.payable} csrf={csrf} />
       ) : null}
@@ -423,21 +410,51 @@ function FinesBody({ view, csrf }: { view: FinesView; csrf: string }) {
           <p className="cx-small">These need you to contact the issuer.</p>
           <ul className="cx-fine-list muted">
             {view.notPayable.map((fine) => (
-              <li key={fine.id} className="cx-fine">
-                <span className="pick">
-                  <FineTile />
-                  <FineWhat fine={fine} />
-                </span>
-                <span className="amt">
-                  <b>{rand(fine.payCents)}</b>
-                  <Link to={fineHref(fine.id)}>Details</Link>
-                </span>
-              </li>
+              <FineItem key={fine.id} fine={fine} />
+            ))}
+          </ul>
+          {view.onlyNotPayable
+            ? view.notPayable.map((fine) => (
+                <WhatToDo key={fine.id} fine={fine} />
+              ))
+            : null}
+        </section>
+      ) : null}
+      {view.settled.length > 0 ? (
+        <section aria-labelledby="settled-h" className="cx-flow">
+          <h2 id="settled-h" className="cx-h3">
+            Already paid here
+          </h2>
+          <ul className="cx-fine-list muted">
+            {view.settled.map((fine) => (
+              <FineItem key={fine.id} fine={fine} />
             ))}
           </ul>
         </section>
       ) : null}
     </>
+  );
+}
+
+/** A fine with nothing to tick: its details, or the payment already made. */
+function FineItem({ fine }: { fine: FineRow }) {
+  return (
+    <li className="cx-fine">
+      <span className="pick">
+        <FineTile fine={fine} />
+        <FineWhat fine={fine} />
+      </span>
+      <span className="amt">
+        <b>{rand(fine.payCents)}</b>
+        {fine.settled !== null ? (
+          <Link to={paymentHref(fine.settled.payment)}>
+            {fine.settled.paid ? "Receipt" : "Payment"}
+          </Link>
+        ) : (
+          <Link to={fineHref(fine.id)}>Details</Link>
+        )}
+      </span>
+    </li>
   );
 }
 
@@ -477,7 +494,7 @@ function PayForm({ fines, csrf }: { fines: FineRow[]; csrf: string }) {
                 name={`shown:${fine.id}`}
                 value={fine.payCents}
               />
-              <FineTile />
+              <FineTile fine={fine} />
               <FineWhat fine={fine} />
             </label>
             <span className="amt">

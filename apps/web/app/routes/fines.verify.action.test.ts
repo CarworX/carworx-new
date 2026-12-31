@@ -29,7 +29,7 @@ vi.mock("../auth/session.server", () => ({
 const { action, headers, loader } = await import("./fines.verify");
 const context = {
   security: { csrfToken: "t" },
-  cloudflare: { env: {} },
+  cloudflare: { env: { CARWORX_ENV: "staging", FINES_PROVIDER: "sandbox" } },
 };
 const post = async (fields: Record<string, string>) => {
   const request = new Request("https://test.example/fines/verify", {
@@ -65,7 +65,7 @@ describe("/fines/confirm-id start and continue", () => {
     expect(response.status).toBe(302);
     expect(response.headers.get("Location")).toBe("/fines/confirm-id");
     expect(response.headers.get("Set-Cookie")).toContain(IDENTITY_COOKIE);
-    expect(start).toHaveBeenCalledWith({}, USER);
+    expect(start).toHaveBeenCalledWith(context.cloudflare.env, USER);
   });
 
   it("starts nothing without the consent tick", async () => {

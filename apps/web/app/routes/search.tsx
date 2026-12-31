@@ -1,3 +1,4 @@
+import { useFinesOpen } from "../ui/site/useSiteViewer";
 import { data } from "react-router";
 
 import { CATEGORIES, findCategory } from "../catalogue/taxonomy";
@@ -101,9 +102,7 @@ export default function SearchPage({ loaderData: m }: Route.ComponentProps) {
             {t.label}
           </a>
         ))}
-        <a className="chip" href="/fines">
-          Fines &amp; Vehicle Admin
-        </a>
+        <FinesChip />
       </div>
       <div className="layout">
         <div className="stack">
@@ -481,4 +480,13 @@ function Summary({ m }: { m: PageModel }) {
       </p>
     </aside>
   );
+}
+
+/** Fines beside the service categories, where My fines is open. */
+function FinesChip() {
+  return useFinesOpen() ? (
+    <a className="chip" href="/fines">
+      Fines &amp; Vehicle Admin
+    </a>
+  ) : null;
 }

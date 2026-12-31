@@ -5,23 +5,14 @@ import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { testFine } from "../fines/test-fine";
 import MyFines from "./fines.mine";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
-const fine = (id: string, cents: number) => ({
-  id,
-  issuer: "Highveld Metro Traffic",
-  offence: "Speeding notice",
-  issued: "2026-11-15",
-  amountCents: cents,
-  payCents: cents,
-  discounted: false,
-  payable: true,
-  reasonNotPayable: null,
-});
+const fine = (id: string, cents: number) => testFine({ id, cents });
 
 const loaderData = {
   csrf: "t",
@@ -31,6 +22,7 @@ const loaderData = {
     kind: "list",
     payable: [fine("GP-1", 45000), fine("GP-2", 25000)],
     notPayable: [],
+    settled: [],
     totalCents: 70000,
     checkedAt: "2026-11-25T06:15:00Z",
     onlyNotPayable: false,
