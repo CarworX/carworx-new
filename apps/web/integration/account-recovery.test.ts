@@ -141,6 +141,11 @@ describe("every sign-in for someone with an authenticator app", () => {
       "two_step_required",
     ]);
 
+    // Google sign-in records the accepted terms before the code page.
+    const terms = await api.rpc("accept_account_terms", {
+      p_version: "account-terms-v1",
+    });
+    expect(terms.error).toBeNull();
     expect((await next.send(STEP)).status).toBe(200);
     const done = await next.send(STEP, {
       form: { intent: "verify", factorId, code: totp(secret), returnTo: "" },

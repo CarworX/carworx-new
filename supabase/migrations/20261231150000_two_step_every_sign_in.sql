@@ -44,9 +44,11 @@ begin
   -- Nested on purpose: visitors have no access to the private schema.
   if auth.jwt()->>'role' = 'authenticated'
      -- What the app needs to reach the code page, and the ways in from there.
+     -- A Google sign-in also records the accepted terms before the code page.
      and coalesce(current_setting('request.path', true), '') not in
        ('/rpc/account_closure_status', '/rpc/my_terms_status', '/rpc/second_step_missing',
-        '/rpc/redeem_recovery_code', '/rpc/my_org_memberships', '/rpc/caller_is_listed_admin') then
+        '/rpc/redeem_recovery_code', '/rpc/my_org_memberships', '/rpc/caller_is_listed_admin',
+        '/rpc/accept_account_terms') then
     if private.second_step_missing() then
       raise sqlstate 'PT403' using message = 'two_step_required';
     end if;

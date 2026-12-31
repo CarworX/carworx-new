@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
-select plan(11);
+select plan(13);
 
 select ok((select 'pgrst.db_pre_request=public.two_step_gate' = any(rolconfig) from pg_roles where rolname = 'authenticator'), 'the API runs the check first');
 
@@ -34,6 +34,8 @@ select throws_ok($$select pg_temp.ask('d7600000-0000-4000-8000-000000000001','aa
 select throws_ok($$select pg_temp.ask('d7600000-0000-4000-8000-000000000001','aal1','/rpc/create_recovery_codes')$$, 'PT403', 'two_step_required', 'and calls nothing');
 select lives_ok($$select pg_temp.ask('d7600000-0000-4000-8000-000000000001','aal2','/profiles')$$, 'the code opens it');
 select lives_ok($$select pg_temp.ask('d7600000-0000-4000-8000-000000000001','aal1','/rpc/redeem_recovery_code')$$, 'a backup code still works');
+select lives_ok($$select pg_temp.ask('d7600000-0000-4000-8000-000000000001','aal1','/rpc/accept_account_terms')$$, 'a Google sign-in records the terms');
+select throws_ok($$select pg_temp.ask('d7600000-0000-4000-8000-000000000001','aal1','/rpc/decline_terms_and_close')$$, 'PT403', 'two_step_required', 'but cannot close the account');
 select lives_ok($$select pg_temp.ask('d7600000-0000-4000-8000-000000000001','aal1','/rpc/account_closure_status')$$, 'so does the sign-in itself');
 select lives_ok($$select pg_temp.ask('d7600000-0000-4000-8000-000000000002','aal1','/profiles')$$, 'an unfinished set-up asks for nothing');
 reset role;
