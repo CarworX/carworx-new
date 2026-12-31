@@ -2159,7 +2159,7 @@
   text-underline-offset: 3px;
 }
 
-/* Sites pages (/p/:id) also draw the reviews: the preview's content defaults in
+/* Sites pages (/business/:id) also draw the reviews: the preview's content defaults in
  * sites/app.css are unlayered, so these parts say their own spacing here. */
 .sites .cx-reviews :is(p, h2, h3, ul, li),
 .sites .cx-report :is(p, fieldset) {

@@ -1,5 +1,5 @@
 /**
- * /provider/enquiries: what customers asked the businesses the signed-in
+ * /my-business/enquiries: what customers asked the businesses the signed-in
  * member owns or manages, by whose turn it is (D-103). RLS decides which rows
  * exist for them; the sender's email address is never read here.
  */
@@ -54,7 +54,7 @@ function tabHref(tab: Tab, before?: string): string {
   const query = new URLSearchParams();
   if (tab !== "reply") query.set("tab", tab);
   if (before !== undefined) query.set("before", before);
-  return `/provider/enquiries${query.size > 0 ? `?${query}` : ""}`;
+  return `/my-business/enquiries${query.size > 0 ? `?${query}` : ""}`;
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {
@@ -179,7 +179,7 @@ export default function ProviderEnquiries({
             <div>
               <ButtonLink
                 size="sm"
-                href="/auth/mfa?returnTo=%2Fprovider%2Fenquiries"
+                href="/sign-in/security-code?returnTo=%2Fmy-business%2Fenquiries"
               >
                 Two-step sign-in
               </ButtonLink>
@@ -208,7 +208,7 @@ export default function ProviderEnquiries({
           <ul className="cx-card cx-enq-list" data-enquiries>
             {enquiries.map((e) => (
               <li key={e.id} data-enquiry={e.id}>
-                <Link to={`/provider/enquiries/${e.id}`}>
+                <Link to={`/my-business/enquiries/${e.id}`}>
                   <span className="cx-av" aria-hidden="true">
                     {e.initials}
                   </span>

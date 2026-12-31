@@ -379,7 +379,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     });
     if (result.error !== null) return fail(teamProblem(result.error));
   } else return fail("invalid_input");
-  return throwRedirect("/provider?done=1", signedIn.headers);
+  return throwRedirect("/my-business?done=1", signedIn.headers);
 }
 
 export default function TeamSetup({
@@ -394,7 +394,7 @@ export default function TeamSetup({
           <h1 className="cx-h1">{TITLES[d.task]}</h1>
           <p className="cx-sub">
             {org.name} ·{" "}
-            <a href={`/provider#business-${org.id}`}>All setup tasks</a>
+            <a href={`/my-business#business-${org.id}`}>All setup tasks</a>
           </p>
         </header>
         <div className="cx-setup-card">

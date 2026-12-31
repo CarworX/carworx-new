@@ -136,7 +136,7 @@ describe("production downstream decisions stay closed (P-3)", () => {
     const config = readServerConfig(PROD);
     expect(
       emailDecision(
-        new Request("https://carworx.example/auth/sign-up"),
+        new Request("https://carworx.example/sign-up"),
         config,
         "tester@example.test",
       ),

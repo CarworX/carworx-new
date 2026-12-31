@@ -23,7 +23,7 @@ describe("signed-in destination (B-14)", () => {
       data: [{ id: "synthetic-membership" }],
       error: null,
     });
-    expect(await signedInDestination(client)).toBe("/provider");
+    expect(await signedInDestination(client)).toBe("/my-business");
   });
 
   it("sends a customer with no membership to the home page", async () => {

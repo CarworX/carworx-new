@@ -1,5 +1,5 @@
 /**
- * /p/:publicId/reviews/:reviewId/report: report a review (A8). The reviewer is
+ * /business/:name/reviews/:reviewId/report: report a review (A8). The reviewer is
  * never told who reported it. Signed out, the visitor goes to sign-in first.
  */
 import { data, Link } from "react-router";
@@ -18,14 +18,14 @@ import type { Route } from "./+types/p.$publicId.reviews.$reviewId.report";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function loader({ params }: Route.LoaderArgs) {
-  throwRedirect(`/p/${params.publicId}#reviews`);
+  throwRedirect(`/business/${params.name}#reviews`);
 }
 
 export async function action({ request, params, context }: Route.ActionArgs) {
-  const here = `/p/${params.publicId}/reviews/${params.reviewId}/report`;
+  const here = `/business/${params.name}/reviews/${params.reviewId}/report`;
   const signedIn = await getSignedIn(request, context.security);
   if (signedIn === null)
-    throwRedirect(`/auth/sign-in?returnTo=${encodeURIComponent(here)}`);
+    throwRedirect(`/sign-in?returnTo=${encodeURIComponent(here)}`);
   const form = await request.formData();
   const choice = form.get("reason");
   const note = form.get("note");
@@ -44,7 +44,10 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       { problem: reviewFailureText(saved.reason) },
       { status: 409, headers: signedIn.headers },
     );
-  throwRedirect(`/p/${params.publicId}?reported=1#reviews`, signedIn.headers);
+  throwRedirect(
+    `/business/${params.name}?reported=1#reviews`,
+    signedIn.headers,
+  );
 }
 
 /** A failed report comes back here: say why, and let the visitor go back and correct it. */
@@ -64,7 +67,7 @@ export default function ReportProblem({
         <div className="cx-actions">
           <Link
             className="cx-btn outlined"
-            to={`/p/${params.publicId}#reviews`}
+            to={`/business/${params.name}#reviews`}
           >
             Back to the reviews
           </Link>

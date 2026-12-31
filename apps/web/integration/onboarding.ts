@@ -2,11 +2,11 @@ import type { Browser } from "./harness";
 
 /** Exercise the real server-saved onboarding routes with synthetic answers. */
 export async function apply(browser: Browser, form: Record<string, string>) {
-  const base = "/provider/get-listed";
+  const base = "/list-your-business";
   const mode = form["mode"] ?? "fixed";
   const steps: [string, Record<string, string | string[]>][] = [
     [
-      "business",
+      "details",
       {
         intent: "save",
         businessName: form["businessName"] ?? "",

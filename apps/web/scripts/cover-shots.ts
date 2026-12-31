@@ -202,7 +202,7 @@ async function signedIn(
 ) {
   const context = await browser.newContext({ viewport: { width, height } });
   const p = await context.newPage();
-  await p.goto(`${ORIGIN}/auth/sign-in`);
+  await p.goto(`${ORIGIN}/sign-in`);
   await p.getByLabel("Email").fill(email);
   await p.getByLabel("Password").fill(PASSWORD);
   await p.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -291,7 +291,7 @@ const browser = await chromium.launch();
 try {
   // Upload once through the real form, as the owner would.
   const setup = await signedIn(browser, owner.email, 1280, 800);
-  await setup.goto(`${ORIGIN}/provider/setup/cover/start?org=${org}`);
+  await setup.goto(`${ORIGIN}/my-business/setup/cover/start?org=${org}`);
   await setup.setInputFiles('input[name="photo"]', PHOTO);
   await setup.getByRole("button", { name: "Save cover photo" }).click();
   await setup.waitForLoadState("networkidle");
@@ -310,8 +310,8 @@ try {
       const ours = await signedIn(browser, owner.email, w.width, w.height);
       await ours.goto(
         screen === "cover"
-          ? `${ORIGIN}/provider/setup/cover/start?org=${org}`
-          : `${ORIGIN}/p/${listing}`,
+          ? `${ORIGIN}/my-business/setup/cover/start?org=${org}`
+          : `${ORIGIN}/business/${listing}`,
       );
       await ours.waitForLoadState("networkidle");
       const oursFile = join(OUT, `ours-${screen}-${w.name}.png`);

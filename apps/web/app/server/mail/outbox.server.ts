@@ -315,13 +315,13 @@ function enquiryWords(
       return {
         subject: `New enquiry for ${business}`,
         line: `A customer sent ${business} an enquiry on CarworX. Read it and reply here:`,
-        path: "/provider/enquiries/",
+        path: "/my-business/enquiries/",
       };
     case "answer":
       return {
         subject: `A customer answered ${business}`,
         line: `A customer added to their enquiry to ${business} on CarworX. Read it and reply here:`,
-        path: "/provider/enquiries/",
+        path: "/my-business/enquiries/",
       };
   }
 }

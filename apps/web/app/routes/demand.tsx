@@ -19,7 +19,7 @@ export const meta: Route.MetaFunction = () => [
 ];
 
 /**
- * /demand (P2-5, A13): private "need a provider here" capture from an empty
+ * /notify-me (P2-5, A13): private "need a provider here" capture from an empty
  * search. Email only, plus the service and province; never the search point
  * or the place typed (A17). Kept 12 months; read only by an admin at aal2.
  */
@@ -52,7 +52,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   );
   if (problem) return problem;
   // eslint-disable-next-line @typescript-eslint/only-throw-error -- React Router control flow
-  throw redirect("/demand?sent=1");
+  throw redirect("/notify-me?sent=1");
 }
 
 export default function Demand({

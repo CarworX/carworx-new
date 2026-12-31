@@ -1,5 +1,6 @@
 import "./cover.css";
 import "./listing-card.css";
+import { businessHref } from "../addresses";
 import { cardStatus, hoursChip, statusLabel } from "../catalogue/card-status";
 import { localClock, type HoursRow } from "../catalogue/hours";
 import { topCategoryOf } from "../catalogue/taxonomy";
@@ -250,7 +251,7 @@ export function ListingCard({
         <span className="body">
           <span className="nm">
             <h3>
-              <a className="cx-lcard-link" href={`/p/${listing.public_id}`}>
+              <a className="cx-lcard-link" href={businessHref(listing)}>
                 {listing.display_name}
               </a>
             </h3>

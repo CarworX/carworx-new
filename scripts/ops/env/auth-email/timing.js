@@ -238,7 +238,7 @@ async function collect(config, send, trace) {
             }),
           };
         } else {
-          url = `${config.app_origin}/auth/${{ signup: "sign-up", resend: "check-email", recovery: "forgot-password" }[c.flow]}`;
+          url = `${config.app_origin}${{ signup: "/sign-up", resend: "/sign-in/check-email", recovery: "/sign-in/forgot-password" }[c.flow]}`;
           const page = await request(url);
           const cookie = page.headers
             .getSetCookie()

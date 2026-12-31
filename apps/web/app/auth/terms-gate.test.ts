@@ -21,16 +21,16 @@ function fakeSupabase(
 
 describe("termsGateAllows", () => {
   it("blocks only a pending account, and only outside the exempt pages", () => {
-    expect(termsGateAllows("/provider", "pending")).toBe(false);
+    expect(termsGateAllows("/my-business", "pending")).toBe(false);
     expect(termsGateAllows("/account/profile", "pending")).toBe(false);
-    expect(termsGateAllows("/auth/terms", "pending")).toBe(true);
-    expect(termsGateAllows("/auth/sign-out", "pending")).toBe(true);
+    expect(termsGateAllows("/sign-up/accept-terms", "pending")).toBe(true);
+    expect(termsGateAllows("/sign-out", "pending")).toBe(true);
     expect(termsGateAllows("/account/closing", "pending")).toBe(true);
   });
 
   it("never blocks an accepted account or an unreadable status (fail open)", () => {
-    expect(termsGateAllows("/provider", "accepted")).toBe(true);
-    expect(termsGateAllows("/provider", "unknown")).toBe(true);
+    expect(termsGateAllows("/my-business", "accepted")).toBe(true);
+    expect(termsGateAllows("/my-business", "unknown")).toBe(true);
   });
 });
 
@@ -88,7 +88,7 @@ describe("readTermsState", () => {
       log,
     );
     expect(state).toBe("unknown");
-    expect(termsGateAllows("/provider", state)).toBe(true);
+    expect(termsGateAllows("/my-business", state)).toBe(true);
     expect(log).toHaveBeenCalledWith("terms status unavailable");
   });
 
@@ -121,7 +121,7 @@ describe("termsUrl (where a pending person is sent)", () => {
       new Request("https://carworx.app/provider?tab=1"),
       origin,
     );
-    expect(url).toBe("/auth/terms?returnTo=%2Fprovider%3Ftab%3D1");
+    expect(url).toBe("/sign-up/accept-terms?returnTo=%2Fmy-business%3Ftab%3D1");
   });
 
   it("sends a POST to the consent page with no returnTo", () => {
@@ -129,7 +129,7 @@ describe("termsUrl (where a pending person is sent)", () => {
       new Request("https://carworx.app/account/photo", { method: "POST" }),
       origin,
     );
-    expect(url).toBe("/auth/terms");
+    expect(url).toBe("/sign-up/accept-terms");
   });
 
   it("uses an explicit returnTo for a POST (an invite returns to /join)", () => {
@@ -138,6 +138,6 @@ describe("termsUrl (where a pending person is sent)", () => {
       origin,
       "/join",
     );
-    expect(url).toBe("/auth/terms?returnTo=%2Fjoin");
+    expect(url).toBe("/sign-up/accept-terms?returnTo=%2Fjoin");
   });
 });

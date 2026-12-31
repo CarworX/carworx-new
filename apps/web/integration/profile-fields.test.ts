@@ -103,7 +103,7 @@ describe("Account › Profile", () => {
 
     const signedOut = await new Browser().send(PATH);
     expect(signedOut.status).toBe(302);
-    expect(signedOut.location).toContain("/auth/sign-in");
+    expect(signedOut.location).toContain("/sign-in");
   });
 
   it("adds a profile photo with its GPS removed, visible only to its owner", async () => {

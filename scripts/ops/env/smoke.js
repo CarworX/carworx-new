@@ -94,14 +94,14 @@ export async function smoke(
   });
   await check("publishable_binding", async () => bindingCheck(settings));
   await check("anonymous_personal_cache", async () => {
-    for (const path of ["/account", "/account.data", "/auth/sign-in"]) {
+    for (const path of ["/account", "/account.data", "/sign-in"]) {
       const response = await send(path);
       noStore(response);
       requireCondition(
-        path === "/auth/sign-in"
+        path === "/sign-in"
           ? response.status === 200
           : path === "/account.data" && response.status === 202
-            ? (await response.text()).includes("/auth/sign-in")
+            ? (await response.text()).includes("/sign-in")
             : [302, 401, 403].includes(response.status),
         "Anonymous route failed",
       );
@@ -115,7 +115,7 @@ export async function smoke(
         jar.has("__Host-cx-csrf"),
       "Owner synthetic identity missing",
     );
-    const response = await send("/auth/sign-in", {
+    const response = await send("/sign-in", {
       method: "POST",
       headers: {
         Origin: origin,
@@ -166,9 +166,13 @@ export async function smoke(
         typeof afterNegative === "function",
       "Provider counter evidence missing",
     );
-    for (const path of ["sign-up", "check-email", "forgot-password"]) {
+    for (const path of [
+      "/sign-up",
+      "/sign-in/check-email",
+      "/sign-in/forgot-password",
+    ]) {
       const before = await beforeNegative();
-      const response = await send(`/auth/${path}`, {
+      const response = await send(path, {
         method: "POST",
         headers: {
           Origin: origin,
@@ -183,7 +187,7 @@ export async function smoke(
       });
       noStore(response);
       requireCondition(
-        response.status === (path === "sign-up" ? 302 : 200),
+        response.status === (path === "/sign-up" ? 302 : 200),
         "Application negative response failed",
       );
       const after = await afterNegative();
@@ -194,7 +198,7 @@ export async function smoke(
     }
   });
   await check("logout", async () => {
-    const response = await send("/auth/sign-out", {
+    const response = await send("/sign-out", {
       method: "POST",
       headers: {
         Origin: origin,

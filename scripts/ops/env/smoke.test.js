@@ -29,7 +29,7 @@ function fixture(fault) {
     let body = "synthetic";
     if (path === "/healthz")
       body = JSON.stringify({ status: "ok", service: "carworx-web" });
-    if (path === "/auth/sign-in") {
+    if (path === "/sign-in") {
       headers.append(
         "Set-Cookie",
         `__Host-cx-csrf=${"a".repeat(43)}; Path=/; Secure; HttpOnly; SameSite=Lax`,
@@ -42,18 +42,18 @@ function fixture(fault) {
     }
     if (path.startsWith("/account") && !signedIn) {
       status = path === "/account.data" ? 202 : 302;
-      if (status === 202) body = "synthetic encoded redirect /auth/sign-in";
-      headers.set("Location", "/auth/sign-in");
+      if (status === 202) body = "synthetic encoded redirect /sign-in";
+      headers.set("Location", "/sign-in");
     }
     if (path === "/_dev/components") {
       status = fault === "dev" ? 404 : 200;
       headers.set("X-Robots-Tag", "noindex, nofollow");
     }
-    if (path === "/auth/sign-up" && init.method === "POST") {
+    if (path === "/sign-up" && init.method === "POST") {
       status = 302;
-      headers.set("Location", "/auth/check-email?sent=signup");
+      headers.set("Location", "/sign-in/check-email?sent=signup");
     }
-    if (path === "/auth/sign-out") {
+    if (path === "/sign-out") {
       signedIn = false;
       status = 302;
       headers.set("Location", "/");

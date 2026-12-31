@@ -3,6 +3,7 @@ import { describe, expect, it, onTestFinished } from "vitest";
 import { apply } from "./onboarding";
 
 import {
+  address,
   attr,
   Browser,
   createConfirmedUser,
@@ -46,15 +47,15 @@ describe("provider applications", () => {
   it("needs a signed-in person", async () => {
     const anon = new Browser();
     for (const path of [
-      "/provider",
-      "/provider/apply",
-      "/provider/claim/0b0b5f4e-2f8c-4b55-9a52-6a5f3c7d1e20",
+      "/my-business",
+      "/list-your-business",
+      "/list-your-business/claim/0b0b5f4e-2f8c-4b55-9a52-6a5f3c7d1e20",
     ]) {
       const reply = await anon.send(path);
       expect(reply.status).toBe(302);
       // Sign-in brings the person back to the page they asked for.
       expect(reply.location).toBe(
-        `/auth/sign-in?returnTo=${encodeURIComponent(path)}`,
+        `/sign-in?returnTo=${encodeURIComponent(path)}`,
       );
     }
   });
@@ -64,19 +65,19 @@ describe("provider applications", () => {
     const browser = await signIn(user.email);
     const page = await browser.send("/account");
     expect(page.status).toBe(200);
-    expect(page.body).toContain('href="/provider"');
-    expect(page.body).toContain('href="/provider/apply"');
+    expect(page.body).toContain('href="/my-business"');
+    expect(page.body).toContain('href="/list-your-business"');
   });
 
   it("resumes a saved both-mode draft and requires the final acknowledgements", async () => {
     const user = await createConfirmedUser("onboarding-resume");
     const browser = await signIn(user.email);
-    const premature = await browser.send("/provider/get-listed/check");
-    expect(premature.location).toBe("/provider/get-listed/business");
-    await browser.send("/provider/get-listed/business");
+    const premature = await browser.send("/list-your-business/check");
+    expect(premature.location).toBe("/list-your-business/details");
+    await browser.send("/list-your-business/details");
     expect(
       (
-        await browser.send("/provider/get-listed/business", {
+        await browser.send("/list-your-business/details", {
           form: {
             intent: "save",
             businessName: "Resumed Motors (synthetic)",
@@ -84,14 +85,14 @@ describe("provider applications", () => {
           },
         })
       ).location,
-    ).toBe("/provider/get-listed/service");
+    ).toBe("/list-your-business/service");
     const resumed = await signIn(user.email);
-    const servicePage = await resumed.send("/provider/get-listed/service");
+    const servicePage = await resumed.send("/list-your-business/service");
     expect(servicePage.status).toBe(200);
     expect(servicePage.body).toContain("Resumed Motors (synthetic)");
     expect(
       (
-        await resumed.send("/provider/get-listed/service", {
+        await resumed.send("/list-your-business/service", {
           form: {
             intent: "save",
             services: ["wash", "service"],
@@ -100,12 +101,12 @@ describe("provider applications", () => {
           },
         })
       ).location,
-    ).toBe("/provider/get-listed/location");
-    await resumed.send("/provider/get-listed/location");
+    ).toBe("/list-your-business/location");
+    await resumed.send("/list-your-business/location");
     // The submitted mode is deliberately wrong: the saved draft remains authoritative.
     expect(
       (
-        await resumed.send("/provider/get-listed/location", {
+        await resumed.send("/list-your-business/location", {
           form: {
             intent: "save",
             mode: "mobile",
@@ -118,16 +119,16 @@ describe("provider applications", () => {
           },
         })
       ).location,
-    ).toBe("/provider/get-listed/about");
+    ).toBe("/list-your-business/about");
     expect(
       sqlRows(
         `select mode || '|' || public_address from public.provider_applications where user_id = '${user.id}' and submitted_at is null`,
       ),
     ).toEqual(["both|12 Synthetic Street"]);
-    await resumed.send("/provider/get-listed/about");
+    await resumed.send("/list-your-business/about");
     expect(
       (
-        await resumed.send("/provider/get-listed/about", {
+        await resumed.send("/list-your-business/about", {
           form: {
             intent: "save",
             description: "Synthetic resumed business",
@@ -140,25 +141,25 @@ describe("provider applications", () => {
           },
         })
       ).location,
-    ).toBe("/provider/get-listed/check");
-    await resumed.send("/provider/get-listed/check");
+    ).toBe("/list-your-business/check");
+    await resumed.send("/list-your-business/check");
     expect(
       (
-        await resumed.send("/provider/get-listed/check", {
+        await resumed.send("/list-your-business/check", {
           form: { intent: "submit", probing: "on" },
         })
       ).status,
     ).toBe(400);
     expect(
       (
-        await resumed.send("/provider/get-listed/check", {
+        await resumed.send("/list-your-business/check", {
           form: { intent: "submit", adult: "on", consent: "on" },
         })
       ).status,
     ).toBe(400);
     expect(
       (
-        await resumed.send("/provider/get-listed/check", {
+        await resumed.send("/list-your-business/check", {
           form: { intent: "submit", adult: "on", probing: "on" },
         })
       ).status,
@@ -168,10 +169,10 @@ describe("provider applications", () => {
         `select count(*) from public.listings l join public.memberships m on m.organisation_id = l.organisation_id where m.user_id = '${user.id}'`,
       ),
     ).toEqual(["0"]);
-    const sent = await resumed.send("/provider/get-listed/check", {
+    const sent = await resumed.send("/list-your-business/check", {
       form: { intent: "submit", adult: "on", consent: "on", probing: "on" },
     });
-    expect(sent.location).toBe("/provider/get-listed/submitted");
+    expect(sent.location).toBe("/list-your-business/submitted");
     expect(
       sqlRows(
         `select (adult_attested_at is not null and probing_notice_ack_at is not null)::text from public.provider_applications where user_id = '${user.id}' and submitted_at is not null`,
@@ -203,11 +204,11 @@ describe("provider applications", () => {
 
     const sent = await apply(browser, fixed);
     expect(sent.status).toBe(302);
-    expect(sent.location).toBe("/provider/get-listed/submitted");
+    expect(sent.location).toBe("/list-your-business/submitted");
 
-    const submitted = await browser.send("/provider/get-listed/submitted");
+    const submitted = await browser.send("/list-your-business/submitted");
     expect(submitted.body).toContain("Application sent");
-    const page = await browser.send("/provider");
+    const page = await browser.send("/my-business");
     expect(page.status).toBe(200);
     expect(page.headers.get("Cache-Control")).toMatch(/no-store/);
     expect(page.body).toContain('data-status="submitted"');
@@ -220,12 +221,16 @@ describe("provider applications", () => {
     expect(again.status).toBe(400);
     expect(again.body).toContain("already waiting for review");
 
-    expect((await new Browser().send(`/p/${publicId}`)).status).toBe(404);
+    expect(
+      (await new Browser().send(`/business/${address(publicId)}`)).status,
+    ).toBe(404);
     setLive(publicId);
-    const listing = await new Browser().send(`/p/${publicId}`);
+    const listing = await new Browser().send(`/business/${address(publicId)}`);
     expect(listing.status).toBe(200);
     expect(listing.body).toContain("Integration Motors (synthetic)");
-    expect(listing.body).toContain(`/provider/claim/${publicId}`);
+    expect(listing.body).toContain(
+      `/list-your-business/claim/${address(publicId)}`,
+    );
   });
 
   it("a multi-line description is accepted and keeps its line break", async () => {
@@ -258,7 +263,7 @@ describe("provider applications", () => {
       radiusKm: "37",
     });
     expect(sent.status).toBe(302);
-    const page = await browser.send("/provider");
+    const page = await browser.send("/my-business");
     expect(page.body).toContain("Your base and distance stay private");
     for (const secret of [
       "-26.0517",
@@ -278,14 +283,16 @@ describe("provider applications", () => {
       ...fixed,
       businessName: "Resubmit Motors (synthetic)",
     });
-    const [publicId = ""] = listingIds((await browser.send("/provider")).body);
+    const [publicId = ""] = listingIds(
+      (await browser.send("/my-business")).body,
+    );
     sql(`update public.listings set status = 'draft' where public_id = '${publicId}';
       insert into public.listing_decisions(listing_public_id, organisation_id, decision, reason, decided_by)
       select public_id, organisation_id, 'rejected', 'Synthetic: add your opening hours', '${user.id}'
       from public.listings where public_id = '${publicId}'`);
-    const page = await browser.send("/provider");
+    const page = await browser.send("/my-business");
     expect(page.body).toContain("Synthetic: add your opening hours");
-    const sent = await browser.send("/provider", {
+    const sent = await browser.send("/my-business", {
       form: {
         intent: "resubmit",
         listing: publicId,
@@ -294,7 +301,7 @@ describe("provider applications", () => {
       },
     });
     expect(sent.status).toBe(302);
-    expect((await browser.send("/provider")).body).toContain(
+    expect((await browser.send("/my-business")).body).toContain(
       'data-status="submitted"',
     );
   });
@@ -309,41 +316,52 @@ describe("claims, disputes and former staff", () => {
       businessName: "Claimed Motors (synthetic)",
     });
     const [publicId = ""] = listingIds(
-      (await ownerBrowser.send("/provider")).body,
+      (await ownerBrowser.send("/my-business")).body,
     );
     setLive(publicId);
 
     const claimant = await createConfirmedUser("claimant");
     const claimBrowser = await signIn(claimant.email);
-    const form = await claimBrowser.send(`/provider/claim/${publicId}`);
+    const form = await claimBrowser.send(
+      `/list-your-business/claim/${address(publicId)}`,
+    );
     expect(form.status).toBe(200);
     expect(form.body).toContain("example.test");
-    const noRef = await claimBrowser.send(`/provider/claim/${publicId}`, {
-      form: { evidence: "document" },
-    });
+    const noRef = await claimBrowser.send(
+      `/list-your-business/claim/${address(publicId)}`,
+      {
+        form: { evidence: "document" },
+      },
+    );
     expect(noRef.body).toContain('data-problem="invalid_input"');
     const proof = await claimBrowser.send(
-      `/provider/claim/${publicId}?step=proof`,
+      `/list-your-business/claim/${address(publicId)}?step=proof`,
     );
     expect(proof.status).toBe(200);
     expect(proof.body).not.toContain('type="text"');
     expect(proof.body).not.toContain("<textarea");
-    const docReview = await claimBrowser.send(`/provider/claim/${publicId}`, {
-      form: {
-        intent: "review",
-        evidence: "document",
-        documentType: "utility",
-        documentYear: "2020",
-        documentMonth: "10",
-        documentDay: "31",
+    const docReview = await claimBrowser.send(
+      `/list-your-business/claim/${address(publicId)}`,
+      {
+        form: {
+          intent: "review",
+          evidence: "document",
+          documentType: "utility",
+          documentYear: "2020",
+          documentMonth: "10",
+          documentDay: "31",
+        },
       },
-    });
+    );
     expect(docReview.status).toBe(200);
     expect(docReview.body).toContain("Utility bill");
     expect(docReview.body).toContain("2020-10-31");
-    const review = await claimBrowser.send(`/provider/claim/${publicId}`, {
-      form: { intent: "review", evidence: "business_email" },
-    });
+    const review = await claimBrowser.send(
+      `/list-your-business/claim/${address(publicId)}`,
+      {
+        form: { intent: "review", evidence: "business_email" },
+      },
+    );
     expect(review.status).toBe(200);
     expect(review.body).toContain("Is this right?");
     expect(
@@ -351,24 +369,30 @@ describe("claims, disputes and former staff", () => {
         `select count(*) from public.listing_claims where claimant_id = '${claimant.id}'`,
       ),
     ).toEqual(["0"]);
-    const claimed = await claimBrowser.send(`/provider/claim/${publicId}`, {
-      form: { intent: "submit", evidence: "business_email" },
-    });
+    const claimed = await claimBrowser.send(
+      `/list-your-business/claim/${address(publicId)}`,
+      {
+        form: { intent: "submit", evidence: "business_email" },
+      },
+    );
     expect(claimed.status).toBe(302);
-    expect(claimed.location).toBe("/provider?claimed=1");
-    const mine = await claimBrowser.send("/provider");
+    expect(claimed.location).toBe("/my-business?claimed=1");
+    const mine = await claimBrowser.send("/my-business");
     expect(mine.body).toContain('data-claim-status="submitted"');
 
     // The owner can't claim their own listing.
-    const own = await ownerBrowser.send(`/provider/claim/${publicId}`, {
-      form: { evidence: "business_email" },
-    });
+    const own = await ownerBrowser.send(
+      `/list-your-business/claim/${address(publicId)}`,
+      {
+        form: { evidence: "business_email" },
+      },
+    );
     expect(own.body).toContain('data-problem="already_member"');
 
-    const ownerPage = await ownerBrowser.send("/provider");
+    const ownerPage = await ownerBrowser.send("/my-business");
     const claimId = attr(ownerPage.body, "data-claim") ?? "";
     expect(claimId).toMatch(/^[0-9a-f-]{36}$/);
-    const disputed = await ownerBrowser.send("/provider", {
+    const disputed = await ownerBrowser.send("/my-business", {
       form: {
         intent: "dispute",
         claim: claimId,
@@ -376,7 +400,7 @@ describe("claims, disputes and former staff", () => {
       },
     });
     expect(disputed.status).toBe(302);
-    expect((await ownerBrowser.send("/provider")).body).toContain(
+    expect((await ownerBrowser.send("/my-business")).body).toContain(
       'data-claim-status="disputed"',
     );
     // Control has not moved.
@@ -394,7 +418,7 @@ describe("claims, disputes and former staff", () => {
       businessName: "History Motors (synthetic)",
     });
     const [publicId = ""] = listingIds(
-      (await ownerBrowser.send("/provider")).body,
+      (await ownerBrowser.send("/my-business")).body,
     );
     setLive(publicId);
     // One older pending claim, then 55 newer rejected ones by other people.
@@ -411,7 +435,7 @@ describe("claims, disputes and former staff", () => {
       insert into public.listing_claims(listing_public_id, organisation_id, claimant_id, evidence_kind, document_reference, status, review_note)
       select l.public_id, l.organisation_id, u.id, 'document', 'Synthetic newer ref', 'rejected', 'Synthetic: not the owner'
       from public.listings l, u where l.public_id = '${publicId}' returning id`);
-    const page = await ownerBrowser.send("/provider");
+    const page = await ownerBrowser.send("/my-business");
     expect(page.body).toContain(`data-claim="${pending ?? ""}"`);
     expect(page.body).toContain("Dispute this claim");
     expect(page.body).not.toContain('data-claim-status="rejected"');
@@ -425,7 +449,7 @@ describe("claims, disputes and former staff", () => {
       businessName: "Paged Motors (synthetic)",
     });
     const [publicId = ""] = listingIds(
-      (await ownerBrowser.send("/provider")).body,
+      (await ownerBrowser.send("/my-business")).body,
     );
     setLive(publicId);
     // 1,105 pending claims on the owner's business (more than PostgREST's
@@ -475,7 +499,7 @@ describe("claims, disputes and former staff", () => {
       select l.public_id, l.organisation_id, c.id, 'document', 'Synthetic stranger ref' from l, c returning id`);
 
     const seen: string[] = [];
-    let path: string | null = "/provider";
+    let path: string | null = "/my-business";
     let displacedPage: string | null = null;
     for (let pages = 0; path !== null; pages++) {
       expect(pages).toBeLessThan(40);
@@ -500,7 +524,7 @@ describe("claims, disputes and former staff", () => {
       new RegExp(`data-claim="${displaced}"[\\s\\S]*?Dispute this claim`),
     );
 
-    const disputed = await ownerBrowser.send("/provider", {
+    const disputed = await ownerBrowser.send("/my-business", {
       form: {
         intent: "dispute",
         claim: displaced,
@@ -515,7 +539,7 @@ describe("claims, disputes and former staff", () => {
     ).toEqual(["disputed"]);
 
     expect(
-      (await ownerBrowser.send("/provider?claims=not-a-cursor")).status,
+      (await ownerBrowser.send("/my-business?claims=not-a-cursor")).status,
     ).toBe(404);
   });
 
@@ -527,17 +551,17 @@ describe("claims, disputes and former staff", () => {
       businessName: "Staffed Motors (synthetic)",
     });
     const [publicId = ""] = listingIds(
-      (await ownerBrowser.send("/provider")).body,
+      (await ownerBrowser.send("/my-business")).body,
     );
     const staff = await createConfirmedUser("staff");
     sql(`insert into public.memberships(organisation_id, user_id, role, status)
       select organisation_id, '${staff.id}', 'staff', 'active' from public.listings where public_id = '${publicId}'`);
     const staffBrowser = await signIn(staff.email);
-    expect(listingIds((await staffBrowser.send("/provider")).body)).toContain(
-      publicId,
-    );
+    expect(
+      listingIds((await staffBrowser.send("/my-business")).body),
+    ).toContain(publicId);
 
-    const ownerPage = await ownerBrowser.send("/provider");
+    const ownerPage = await ownerBrowser.send("/my-business");
     const members = [
       ...ownerPage.body.matchAll(/data-member="([0-9a-f-]{36})"/g),
     ].map((m) => m[1] ?? "");
@@ -548,27 +572,27 @@ describe("claims, disputes and former staff", () => {
     expect(members).toContain(staffMembership);
 
     // Staff can't revoke anyone; the owner can.
-    const denied = await staffBrowser.send("/provider", {
+    const denied = await staffBrowser.send("/my-business", {
       form: {
         intent: "revoke",
         membership: members.find((m) => m !== staffMembership) ?? "",
       },
     });
     expect(denied.body).toContain('data-problem="not_allowed"');
-    const revoked = await ownerBrowser.send("/provider", {
+    const revoked = await ownerBrowser.send("/my-business", {
       form: { intent: "revoke", membership: staffMembership ?? "" },
     });
     expect(revoked.status).toBe(302);
     expect(
-      listingIds((await staffBrowser.send("/provider")).body),
+      listingIds((await staffBrowser.send("/my-business")).body),
     ).not.toContain(publicId);
   });
 
   it("refuses a cross-site post", async () => {
     const user = await createConfirmedUser("csrf");
     const browser = await signIn(user.email);
-    await browser.send("/provider/get-listed/business");
-    const reply = await browser.send("/provider/get-listed/business", {
+    await browser.send("/list-your-business/details");
+    const reply = await browser.send("/list-your-business/details", {
       form: { intent: "save", businessName: fixed.businessName, role: "owner" },
       origin: "https://evil.example",
     });

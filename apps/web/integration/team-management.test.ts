@@ -42,7 +42,7 @@ async function fixture() {
         `select role || ':' || status from public.memberships where organisation_id='${org}' and user_id='${userId}'`,
       )[0],
     path: (task = "team", step = "start") =>
-      `/provider/setup/${task}/${step}?org=${org}`,
+      `/my-business/setup/${task}/${step}?org=${org}`,
   };
 }
 
@@ -70,7 +70,7 @@ describe("team management through the Worker", () => {
     expect(team.body).toContain("Max Manager Synthetic");
     expect(team.body).toContain("Name not set yet");
     expect(team.body).not.toContain("Team member ");
-    const home = await owner.send("/provider");
+    const home = await owner.send("/my-business");
     expect(home.body).toContain("Max Manager Synthetic");
     expect(home.body).not.toContain("Team member ");
 
@@ -80,7 +80,7 @@ describe("team management through the Worker", () => {
     expect(denied.body).not.toContain("Max Manager Synthetic");
     const anonymous = await new Browser().send(f.path());
     expect(anonymous.status).toBe(302);
-    expect(anonymous.location).toContain("/auth/sign-in");
+    expect(anonymous.location).toContain("/sign-in");
   });
 
   it("lets owners change roles, never the last owner, and applies at once", async () => {

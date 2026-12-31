@@ -1,6 +1,7 @@
 import { describe, expect, it, onTestFinished } from "vitest";
 
 import {
+  address,
   Browser,
   createConfirmedUser,
   createOrganisation,
@@ -147,13 +148,15 @@ describe("Account › Business", () => {
     const visitor = new Browser();
     const signedOut = await visitor.send(PATH);
     expect(signedOut.status).toBe(302);
-    expect(signedOut.location).toContain("/auth/sign-in");
+    expect(signedOut.location).toContain("/sign-in");
   });
 
   it("closes a listing: out of search at once, history kept", async () => {
     const b = await business("close");
     const owner = await signIn(b.owner.email);
-    expect((await new Browser().send(`/p/${b.live}`)).status).toBe(200);
+    expect(
+      (await new Browser().send(`/business/${address(b.live)}`)).status,
+    ).toBe(200);
     await owner.send(PATH);
 
     const unticked = await owner.send(PATH, {
@@ -187,13 +190,15 @@ describe("Account › Business", () => {
     expect(
       sqlRows(`select status from public.listings where public_id='${b.live}'`),
     ).toEqual(["draft"]);
-    expect((await new Browser().send(`/p/${b.live}`)).status).toBe(404);
+    expect(
+      (await new Browser().send(`/business/${address(b.live)}`)).status,
+    ).toBe(404);
     expect(
       sqlRows(
         `select details->>'event' from public.audit_log where target_table='listing_closures' and target_id='${b.live}'`,
       ),
     ).toEqual(["closed_by_owner"]);
-    const provider = await owner.send("/provider");
+    const provider = await owner.send("/my-business");
     expect(provider.body).toContain("You closed this listing");
   });
 });

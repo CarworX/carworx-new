@@ -430,6 +430,13 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 - The staging sample gained a third made-up fine, R600 with a R300 discount until the end of 2027, so the discount can be checked there. No migration.
 - **Before real payments:** `private.start_fines_payment` hands back an existing unfinished checkout for the same fines at its original amount, even if the price has changed since. The payment page shows that original amount. Decide with the payment partner when an unfinished checkout should expire; it needs a migration.
 
+## 2026-12-31 — Claude, page addresses (D-105)
+
+- PR #224 added the stored business addresses (`listings.slug`, `former_slugs`, `private.listing_slugs`). Its first version had a foreign key that broke the backup restore check; the approved one keeps an address reserved without it.
+- The pages follow in the next PR. **Order on staging: migration `listing_addresses` first, then the Worker**, because the new code reads `slug`.
+- Checked in Chromium on the production build: old links, category to business page, sign-in with a return address, terms, `/my-business` and recently viewed.
+- Earlier merges not recorded here before: PR #219 (`5c18cb3`, migration `enquiry_private_sender`, Worker `0840d89b`), PR #220 (`ac88e37`, Worker `6d5e41ac`), PR #221 (`b10137e`, Worker `d54b52ed`, 01:37 SAST).
+
 ## 2026-12-31 — Claude, fine price fix on staging
 
 - Main `99bd4f7` (PR #222) deployed directly to `carworx-web-staging` at 01:59 SAST. Worker version `c84a14df-c9e0-42fc-b27d-f84f57f43ac1`; previous `d54b52ed-7269-4306-88d1-20a13889b985`. No migration. 3 new asset files, uploaded through a temporary R2 folder that was removed.

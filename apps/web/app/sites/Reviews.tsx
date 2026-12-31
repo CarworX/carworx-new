@@ -291,7 +291,7 @@ export function ReviewsSection({
         ) : null}
         {eligibility === "sign_in" ? (
           <p className="cx-small">
-            <a href={`/auth/sign-in?returnTo=${encodeURIComponent(pathname)}`}>
+            <a href={`/sign-in?returnTo=${encodeURIComponent(pathname)}`}>
               Sign in
             </a>{" "}
             to write a review once you have messaged {business}.

@@ -1,3 +1,5 @@
+import { movedPath } from "../addresses";
+
 /**
  * Redirect allowlist for `returnTo` / `next` parameters (PLAN §4).
  *
@@ -7,7 +9,7 @@
  */
 /**
  * Where sign-in lands when no safe returnTo was asked for: the home page for
- * customers, /provider for business members (signedInDestination). B-14.
+ * customers, /my-business for business members (signedInDestination). B-14.
  */
 export const DEFAULT_AFTER_SIGN_IN = "/";
 
@@ -15,23 +17,23 @@ const ALLOWED = [
   /^\/$/,
   /^\/account(?:[/?#]|$)/,
   /^\/admin(?:[/?#]|$)/,
-  /^\/org\/[^/?#]+(?:[?#]|$)/,
-  /^\/provider(?:\/apply)?(?:[?#]|$)/,
-  /^\/provider\/claim\/[0-9a-f-]{36}(?:[?#]|$)/i,
-  // D-097: back to a business page after signing in to send an enquiry.
-  /^\/p\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:#enquiry|\/enquiry)?$/,
-  /^\/provider\/get-listed\/(?:business|service|location|about|check|submitted)$/,
+  /^\/my-business(?:\/organisation\/[^/?#]+)?(?:[?#]|$)/,
+  /^\/list-your-business(?:[?#]|$)/,
+  /^\/list-your-business\/claim\/[a-z0-9-]{1,90}(?:[?#]|$)/,
+  // D-097: back to a business page after signing in to send an enquiry or
+  // write a review.
+  /^\/business\/[a-z0-9-]{1,90}(?:#enquiry|\/enquiry|\/review)?$/,
+  /^\/list-your-business\/(?:details|service|location|about|check|submitted)$/,
   // Setup links carry the organisation as exactly one UUID query (setupHref).
-  /^\/provider\/setup\/[a-z-]+\/[a-z-]+(?:\?org=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$/,
+  /^\/my-business\/setup\/[a-z-]+\/[a-z-]+(?:\?org=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?$/,
   // Invite secrets stay in a short-lived HttpOnly cookie, never in returnTo.
   /^\/join$/,
   // Signed-in pages a visitor may be sent to sign in from: they come back to
   // the page they asked for, with its query, as /admin does.
-  /^\/fines\/(?:mine|verify)(?:[?#]|$)/,
-  /^\/fines\/[A-Za-z0-9-]+(?:[?#]|$)/,
-  /^\/provider\/reviews(?:[?#]|$)/,
-  /^\/provider\/enquiries(?:\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?(?:[?#]|$)/,
-  /^\/auth\/terms(?:[?#]|$)/,
+  /^\/fines\/(?:mine(?:\/[A-Za-z0-9-]+)?|confirm-id)(?:[?#]|$)/,
+  /^\/my-business\/reviews(?:[?#]|$)/,
+  /^\/my-business\/enquiries(?:\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?(?:[?#]|$)/,
+  /^\/sign-up\/accept-terms(?:[?#]|$)/,
 ];
 
 export function safeReturnTo(
@@ -59,7 +61,8 @@ export function safeReturnTo(
     return fallback;
   }
   if (url.origin !== appOrigin) return fallback;
-  const path = `${url.pathname}${url.search}${url.hash}`;
+  // A sign-in link from before the addresses changed still comes back right.
+  const path = `${movedPath(url.pathname)}${url.search}${url.hash}`;
   return ALLOWED.some((re) => re.test(path)) ? path : fallback;
 }
 

@@ -10,6 +10,8 @@ import {
   type HoursRow,
 } from "../catalogue/hours";
 import { topCategoryOf } from "../catalogue/taxonomy";
+import { businessHref } from "../addresses";
+import { toRealAddress } from "../server/catalogue/address";
 import { createRequestSupabase } from "../auth/supabase.server";
 import { getSignedIn, hasSessionCookie } from "../auth/session.server";
 import {
@@ -19,7 +21,10 @@ import {
   sortReviews,
 } from "../server/reviews/reviews.server";
 import { ReviewsSection } from "../sites/Reviews";
-import { CatalogueUnavailable, listingById } from "../server/catalogue/public";
+import {
+  CatalogueUnavailable,
+  listingByAddress,
+} from "../server/catalogue/public";
 import { siteKeyFor, type FormsEnv } from "../server/forms/submit";
 import { UUID } from "../server/providers/forms";
 import coverCss from "../sites/cover.css?url";
@@ -58,9 +63,8 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   const config = context.security.config;
   if (!config) unavailable();
   let listing;
-  const hours = hoursFor(context.cloudflare.env, params.publicId);
   try {
-    listing = await listingById(config, params.publicId);
+    listing = await listingByAddress(config, params.name);
   } catch (error) {
     if (error instanceof CatalogueUnavailable) unavailable();
     throw error;
@@ -69,6 +73,8 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     // eslint-disable-next-line @typescript-eslint/only-throw-error -- React Router control flow
     throw data(null, { status: 404 });
   }
+  toRealAddress(request, context, params.name, listing);
+  const hours = hoursFor(context.cloudflare.env, listing.public_id);
   // The page carries a CSRF token in its review forms, so it is never cached,
   // and the open-now line is worked out fresh, in South African time.
   const now = new Date();
@@ -82,12 +88,12 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   const sort = parseReviewSort(new URL(request.url).searchParams.get("sort"));
   const reviewClient =
     signedIn?.supabase ?? createRequestSupabase(request, config).supabase;
-  const loaded = await listReviews(reviewClient, params.publicId, sort);
+  const loaded = await listReviews(reviewClient, listing.public_id, sort);
   const reviews = loaded.ok ? sortReviews(loaded.value, sort) : null;
   let eligibility: "write" | "message_first" | "sign_in" | "unavailable" =
     "sign_in";
   if (signedIn) {
-    const can = await canReview(signedIn.supabase, params.publicId);
+    const can = await canReview(signedIn.supabase, listing.public_id);
     eligibility = can.ok
       ? can.value
         ? "write"
@@ -164,6 +170,7 @@ export default function ListingPage({ loaderData }: Route.ComponentProps) {
     <SitesShell>
       <RecordView
         id={listing.public_id}
+        slug={listing.slug ?? undefined}
         name={listing.display_name}
         service={listing.service_name}
       />
@@ -171,7 +178,7 @@ export default function ListingPage({ loaderData }: Route.ComponentProps) {
       <p className="cx-sub cx-place">
         {category ? (
           <>
-            <a href={`/c/${category.slug}`}>{category.label}</a>
+            <a href={`/services/${category.slug}`}>{category.label}</a>
             {" · "}
           </>
         ) : null}
@@ -330,7 +337,9 @@ export default function ListingPage({ loaderData }: Route.ComponentProps) {
             </p>
           </article>
           <p className="small">
-            <a href={`/provider/claim/${listing.public_id}`}>
+            <a
+              href={`/list-your-business/claim/${listing.slug ?? listing.public_id}`}
+            >
               Is this your business? Claim this listing
             </a>
           </p>
@@ -346,7 +355,7 @@ export default function ListingPage({ loaderData }: Route.ComponentProps) {
               aggregate={aggregate}
               business={listing.display_name}
               sort={sort}
-              pathname={`/p/${listing.public_id}`}
+              pathname={businessHref(listing)}
               eligibility={eligibility}
               canMessage={canMessage}
             />
@@ -361,7 +370,7 @@ export default function ListingPage({ loaderData }: Route.ComponentProps) {
                 Say what you need. They reply on CarworX with a price range or a
                 question.
               </p>
-              <a className="btn" href={`/p/${listing.public_id}/enquiry`}>
+              <a className="btn" href={`${businessHref(listing)}/enquiry`}>
                 Send an enquiry →
               </a>
               <p className="small muted">
@@ -383,15 +392,17 @@ export default function ListingPage({ loaderData }: Route.ComponentProps) {
 /** Notes this listing in "Recently viewed" (this browser only, C3). */
 function RecordView({
   id,
+  slug,
   name,
   service,
 }: {
   id: string;
+  slug: string | undefined;
   name: string;
   service: string;
 }) {
   useEffect(() => {
-    rememberView({ id, name, service });
-  }, [id, name, service]);
+    rememberView({ id, slug, name, service });
+  }, [id, slug, name, service]);
   return null;
 }

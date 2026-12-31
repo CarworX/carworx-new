@@ -155,10 +155,10 @@ describe("404", () => {
     expect(html).toMatch(/Error 404/i);
     expect(html).toContain('href="/search"');
     for (const href of [
-      "/c/wash-and-detailing",
-      "/c/repairs-and-maintenance",
-      "/c/glass-repair-and-replacement",
-      "/c/tyres-and-wheel-alignment",
+      "/services/wash-and-detailing",
+      "/services/repairs-and-maintenance",
+      "/services/glass-repair-and-replacement",
+      "/services/tyres-and-wheel-alignment",
       "/fines",
     ])
       expect(html).toContain(`href="${href}"`);

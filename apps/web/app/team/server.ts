@@ -72,7 +72,10 @@ export async function loadTeam(signedIn: SignedIn, org: string | null) {
   )
     throwStatus(503, signedIn.headers);
   if (!row["mfa_satisfied"])
-    throwRedirect("/auth/mfa?returnTo=%2Fprovider", signedIn.headers);
+    throwRedirect(
+      "/sign-in/security-code?returnTo=%2Fmy-business",
+      signedIn.headers,
+    );
   const membership: TeamMembership = {
     id,
     organisation_id: organisationId,

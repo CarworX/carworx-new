@@ -101,7 +101,7 @@ beforeEach(() => {
 });
 
 describe("claim lists name the business", () => {
-  it("/provider: one public read; an unreadable listing keeps its short ID", async () => {
+  it("/my-business: one public read; an unreadable listing keeps its short ID", async () => {
     const supabase = database({
       listing_claims: (filters) =>
         filters.some(([name]) => name === "neq")
@@ -110,7 +110,7 @@ describe("claim lists name the business", () => {
       listing_public: readable,
     });
     mocks.requireSignedIn.mockResolvedValue(session(supabase));
-    const reply = await providerLoader(args("/provider"));
+    const reply = await providerLoader(args("/my-business"));
     const h = render(ProviderPage, reply.data);
     expect(h).toContain("<b>Shine Studio</b>");
     expect(h).toContain("<b>listing ab12cd34</b>");
@@ -138,19 +138,19 @@ describe("claim lists name the business", () => {
   });
 });
 
-describe("/provider/claim/:publicId: posting to a listing that isn't there", () => {
+describe("/list-your-business/claim/:name: posting to a listing that isn't there", () => {
   const post = (publicId: string) =>
     claimAction(
       args(
-        `/provider/claim/${publicId}`,
-        { publicId },
+        `/list-your-business/claim/${publicId}`,
+        { name: publicId },
         { intent: "submit", evidence: "business_email" },
       ),
     );
-  const catalogue = (response: Response) => {
+  const catalogue = (response: () => Response) => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(() => Promise.resolve(response)),
+      vi.fn(() => Promise.resolve(response())),
     );
     const rpc = vi.fn(() =>
       Promise.resolve({ data: [], error: { code: "22P02" } }),
@@ -162,7 +162,7 @@ describe("/provider/claim/:publicId: posting to a listing that isn't there", () 
   };
 
   it.each(["not-a-listing", HIDDEN])("%s is a 404", async (publicId) => {
-    const rpc = catalogue(Response.json([]));
+    const rpc = catalogue(() => Response.json([]));
     await expect(post(publicId)).rejects.toMatchObject({
       init: { status: 404 },
     });
@@ -170,18 +170,18 @@ describe("/provider/claim/:publicId: posting to a listing that isn't there", () 
   });
 
   it("stays a 503 when the catalogue can't be read", async () => {
-    catalogue(new Response(null, { status: 500 }));
+    catalogue(() => new Response(null, { status: 500 }));
     await expect(post(LIVE)).rejects.toMatchObject({ init: { status: 503 } });
   });
 });
 
-describe("/provider/get-listed/check: both boxes are checked by the server", () => {
+describe("/list-your-business/check: both boxes are checked by the server", () => {
   const send = async (form: Record<string, string>) => {
     const rpc = vi.fn(() => Promise.resolve({ data: [], error: null }));
     mocks.requireSignedIn.mockResolvedValue(session(database({}, rpc)));
     const reply = await getListedAction(
       args(
-        "/provider/get-listed/check",
+        "/list-your-business/check",
         { step: "check" },
         { intent: "submit", ...form },
       ),

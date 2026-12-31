@@ -5,7 +5,12 @@ import { CLAIM_DOCUMENTS, claimDocumentReference } from "../onboarding/claim";
 import { throwRedirect, throwStatus } from "../auth/http.server";
 import { requireSignedIn } from "../auth/session.server";
 import { CsrfField } from "../auth/ui";
-import { CatalogueUnavailable, listingById } from "../server/catalogue/public";
+import { businessHref } from "../addresses";
+import { toRealAddress } from "../server/catalogue/address";
+import {
+  CatalogueUnavailable,
+  listingByAddress,
+} from "../server/catalogue/public";
 import {
   parseClaim,
   PROBLEM_TEXT,
@@ -25,12 +30,12 @@ export const meta: Route.MetaFunction = () => [
 ];
 
 async function liveListing(
-  config: Parameters<typeof listingById>[0],
-  publicId: string,
+  config: Parameters<typeof listingByAddress>[0],
+  address: string,
   headers: Headers,
 ) {
   try {
-    const listing = await listingById(config, publicId);
+    const listing = await listingByAddress(config, address);
     if (!listing) throwStatus(404, headers);
     return listing;
   } catch (error) {
@@ -40,16 +45,17 @@ async function liveListing(
 }
 
 /**
- * /provider/claim/:publicId: a signed-in person asks for control of a live
+ * /list-your-business/claim/:name: a signed-in person asks for control of a live
  * listing. Nothing transfers until an admin reviews it (Claude 17 §3).
  */
 export async function loader({ request, params, context }: Route.LoaderArgs) {
   const signedIn = await requireSignedIn(request, context.security);
   const listing = await liveListing(
     signedIn.config,
-    params.publicId,
+    params.name,
     signedIn.headers,
   );
+  toRealAddress(request, context, params.name, listing);
   const domain = (signedIn.user.email ?? "").split("@")[1] ?? "";
   const step =
     new URL(request.url).searchParams.get("step") === "proof"
@@ -59,7 +65,11 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   return data(
     {
       csrf: context.security.csrfToken,
-      listing: { public_id: listing.public_id, name: listing.display_name },
+      listing: {
+        public_id: listing.public_id,
+        slug: listing.slug ?? null,
+        name: listing.display_name,
+      },
       domain,
       step,
     },
@@ -71,7 +81,11 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   const signedIn = await requireSignedIn(request, context.security);
   signedIn.headers.set("Cache-Control", "private, no-store");
   // A malformed or unknown ID is a 404 here too, never a failed claim.
-  await liveListing(signedIn.config, params.publicId, signedIn.headers);
+  const listing = await liveListing(
+    signedIn.config,
+    params.name,
+    signedIn.headers,
+  );
   const form = await request.formData();
   const intent = field(form, "intent");
   const fail = (problem: Problem) =>
@@ -97,11 +111,11 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       { headers: signedIn.headers },
     );
   const { error } = await signedIn.supabase.rpc("claim_listing", {
-    p_listing: params.publicId,
+    p_listing: listing.public_id,
     ...claim,
   });
   if (error) return fail(problemFrom(error));
-  return throwRedirect("/provider?claimed=1", signedIn.headers);
+  return throwRedirect("/my-business?claimed=1", signedIn.headers);
 }
 
 const CLAIM_RAIL: readonly RailStep[] = [
@@ -120,7 +134,7 @@ export default function Claim({
   const review = actionData?.review;
   const step = review ? "check" : loaderData.step;
   const current = step === "business" ? 0 : step === "proof" ? 1 : 2;
-  const href = `/provider/claim/${loaderData.listing.public_id}`;
+  const href = `/list-your-business/claim/${loaderData.listing.slug ?? loaderData.listing.public_id}`;
   const year = new Date().getUTCFullYear();
   return (
     <PublicShell signedIn>
@@ -160,11 +174,11 @@ export default function Claim({
                 Choose how we can verify that you are authorised to manage it.
                 You won't need to type or upload a document.
               </p>
-              <QuietLink href={`/p/${loaderData.listing.public_id}`}>
+              <QuietLink href={businessHref(loaderData.listing)}>
                 View the listing
               </QuietLink>
               <div className="flex flex-wrap justify-between gap-3">
-                <QuietLink href="/provider/get-listed/claim">
+                <QuietLink href="/list-your-business/claim">
                   Find a different business
                 </QuietLink>
                 <QuietLink href={`${href}?step=proof`}>

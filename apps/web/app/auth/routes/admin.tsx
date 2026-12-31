@@ -11,7 +11,7 @@ export const meta: Route.MetaFunction = () => [{ title: "Admin · CarworX" }];
  * /admin: platform admins only, and only with an aal2 (TOTP-verified)
  * session.
  *   - not listed in private.platform_admins → 404 (nothing to discover);
- *   - listed but aal1 → sent to /auth/mfa, no admin data is read;
+ *   - listed but aal1 → sent to /sign-in/security-code, no admin data is read;
  *   - aal2 → counts read with the user's JWT, so RLS checks aal2 again.
  */
 export async function loader({ request, context }: Route.LoaderArgs) {
@@ -20,7 +20,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     throwStatus(404, signedIn.headers);
   }
   if (signedIn.aal !== "aal2") {
-    throwRedirect("/auth/mfa?returnTo=%2Fadmin", signedIn.headers);
+    throwRedirect("/sign-in/security-code?returnTo=%2Fadmin", signedIn.headers);
   }
   const [orgs, audit] = await Promise.all([
     signedIn.supabase

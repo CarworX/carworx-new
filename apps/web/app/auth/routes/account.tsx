@@ -57,7 +57,7 @@ export default function Account({ loaderData }: Route.ComponentProps) {
         <ul data-organisations="list">
           {loaderData.organisations.map((org) => (
             <li key={org.id}>
-              <Link to={`/org/${org.id}`}>{org.name}</Link>
+              <Link to={`/my-business/organisation/${org.id}`}>{org.name}</Link>
             </li>
           ))}
         </ul>
@@ -68,10 +68,10 @@ export default function Account({ loaderData }: Route.ComponentProps) {
         <Link to="/account/security">Security</Link>
       </p>
       <p>
-        <Link to="/provider">See your listings, decisions and claims</Link> or{" "}
-        <Link to="/provider/apply">apply to list a business</Link>.
+        <Link to="/my-business">See your listings, decisions and claims</Link>{" "}
+        or <Link to="/list-your-business">apply to list a business</Link>.
       </p>
-      <Form method="post" action="/auth/sign-out" reloadDocument>
+      <Form method="post" action="/sign-out" reloadDocument>
         <CsrfField token={loaderData.csrf} />
         <Button type="submit" variant="outline">
           Sign out

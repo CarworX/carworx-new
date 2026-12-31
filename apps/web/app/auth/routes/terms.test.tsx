@@ -14,21 +14,25 @@ function render(
   }) => React.JSX.Element;
   const Stub = createRoutesStub([
     {
-      path: "/auth/terms",
+      path: "/sign-up/accept-terms",
       Component: () => <Page loaderData={loaderData} actionData={actionData} />,
     },
   ]);
-  return renderToStaticMarkup(<Stub initialEntries={["/auth/terms"]} />);
+  return renderToStaticMarkup(
+    <Stub initialEntries={["/sign-up/accept-terms"]} />,
+  );
 }
 
-describe("/auth/terms", () => {
+describe("/sign-up/accept-terms", () => {
   it("offers accept and decline, both posting the csrf token and returnTo", () => {
-    const html = render({ csrf: "tok-1", returnTo: "/provider" });
+    const html = render({ csrf: "tok-1", returnTo: "/my-business" });
     expect(html).toMatch(/<button[^>]*value="accept"[^>]*name="intent"/);
     expect(html).toContain("Accept and continue");
     expect(html).toMatch(/<button[^>]*value="decline"[^>]*name="intent"/);
     expect(html).toContain("Decline and close my account");
-    expect(html.match(/name="returnTo" value="\/provider"/g)).toHaveLength(2);
+    expect(html.match(/name="returnTo" value="\/my-business"/g)).toHaveLength(
+      2,
+    );
     expect(html.match(/value="tok-1"/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
   });
 

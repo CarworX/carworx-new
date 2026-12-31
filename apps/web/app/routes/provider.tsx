@@ -2,6 +2,7 @@ import { SetupHub } from "../team/Hub";
 import { teamMembers } from "../team/server";
 import { data, Link } from "react-router";
 
+import { businessHref } from "../addresses";
 import { field } from "../auth/forms";
 import { throwRedirect, throwStatus } from "../auth/http.server";
 import { requireSignedIn } from "../auth/session.server";
@@ -38,6 +39,7 @@ interface Membership {
 }
 interface Listing {
   public_id: string;
+  slug: string | null;
   organisation_id: string;
   display_name: string;
   description: string;
@@ -65,7 +67,7 @@ const CLAIM_COLUMNS =
   "id, listing_public_id, organisation_id, claimant_id, status, evidence_kind, email_domain, created_at";
 
 function pageHref(claims: string): string {
-  return `/provider?${new URLSearchParams({ claims })}`;
+  return `/my-business?${new URLSearchParams({ claims })}`;
 }
 
 const STATUS_COPY: Record<Listing["status"], string> = {
@@ -76,7 +78,7 @@ const STATUS_COPY: Record<Listing["status"], string> = {
 };
 
 /**
- * /provider: the signed-in person's businesses. Every read uses their own
+ * /my-business: the signed-in person's businesses. Every read uses their own
  * JWT, so RLS decides what appears, and a revoked membership disappears on
  * the next request. Never selects or shows a mobile base or radius (A10).
  */
@@ -111,7 +113,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     db
       .from("listings")
       .select(
-        "public_id, organisation_id, display_name, description, status, mode",
+        "public_id, slug, organisation_id, display_name, description, status, mode",
       )
       .in("organisation_id", orgIds)
       .order("created_at")
@@ -276,9 +278,9 @@ export async function loader({ request, context }: Route.LoaderArgs) {
             m.status === "active" &&
             m.role !== "owner",
         ),
-        hoursListing: liveListings.find(
-          (listing) => listing.organisation_id === o.id,
-        )?.public_id,
+        hoursListing: ((live) => live?.slug ?? live?.public_id)(
+          liveListings.find((listing) => listing.organisation_id === o.id),
+        ),
         configuredHours:
           configuredHours === null
             ? null
@@ -357,7 +359,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     return fail("invalid_input");
   }
   if (result.error !== null) return fail(problemFrom(result.error));
-  return throwRedirect("/provider?done=1", signedIn.headers);
+  return throwRedirect("/my-business?done=1", signedIn.headers);
 }
 
 const NOTICE = {
@@ -418,7 +420,7 @@ export default function Provider({
         </div>
       ) : null}
       <div className="mt-6">
-        <ButtonLink href="/provider/apply" arrow>
+        <ButtonLink href="/list-your-business" arrow>
           List a business
         </ButtonLink>
       </div>
@@ -497,13 +499,13 @@ export default function Provider({
               ) : null}
               <div className="flex flex-wrap gap-4">
                 {l.status === "live" ? (
-                  <a className="cx-tlink" href={`/p/${l.public_id}`}>
+                  <a className="cx-tlink" href={businessHref(l)}>
                     View your public listing
                   </a>
                 ) : null}
                 <a
                   className="cx-tlink"
-                  href={`/provider/hours/${l.public_id}`}
+                  href={`/my-business/hours/${l.slug ?? l.public_id}`}
                   data-hours-link
                 >
                   Opening hours
@@ -625,7 +627,7 @@ export default function Provider({
           ))}
           <nav className="mt-4 flex flex-wrap gap-4" aria-label="More claims">
             {claimsPaged ? (
-              <Link to="/provider" data-claims-newest>
+              <Link to="/my-business" data-claims-newest>
                 Back to the newest claims
               </Link>
             ) : null}
@@ -648,7 +650,7 @@ export default function Provider({
                 ? "1 enquiry is waiting for your reply."
                 : `${String(loaderData.enquiriesWaiting)} enquiries are waiting for your reply.`}
           </p>
-          <ButtonLink href="/provider/enquiries" size="sm" className="mt-3">
+          <ButtonLink href="/my-business/enquiries" size="sm" className="mt-3">
             Open enquiries
           </ButtonLink>
         </section>

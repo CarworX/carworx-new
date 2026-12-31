@@ -110,7 +110,7 @@ export default function Closing({
               </form>
             </>
           )}
-          <form method="post" action="/auth/sign-out">
+          <form method="post" action="/sign-out">
             <CsrfField token={loaderData.csrf} />
             <Button type="submit" variant="outline">
               Keep it closed and sign out

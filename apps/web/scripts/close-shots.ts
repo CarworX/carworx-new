@@ -189,7 +189,7 @@ async function signedIn(
 ) {
   const context = await browser.newContext({ viewport: { width, height } });
   const p = await context.newPage();
-  await p.goto(`${ORIGIN}/auth/sign-in`);
+  await p.goto(`${ORIGIN}/sign-in`);
   await p.getByLabel("Email").fill(email);
   await p.getByLabel("Password").fill(PASSWORD);
   await p.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -296,7 +296,7 @@ try {
         await ours.getByRole("button", { name: "Delete my account" }).click();
         await ours.waitForURL(/\/account\/closed/);
         if (screen === "closing") {
-          await ours.goto(`${ORIGIN}/auth/sign-in`);
+          await ours.goto(`${ORIGIN}/sign-in`);
           await ours.getByLabel("Email").fill(owner.email);
           await ours.getByLabel("Password").fill(PASSWORD);
           await ours

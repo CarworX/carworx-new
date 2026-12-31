@@ -271,7 +271,7 @@ async function phone(browser: Browser): Promise<Page> {
 }
 
 async function signIn(p: Page, email: string) {
-  await p.goto(`${ORIGIN}/auth/sign-in`);
+  await p.goto(`${ORIGIN}/sign-in`);
   await p.getByLabel("Email").fill(email);
   await p.getByLabel("Password").fill(PASSWORD);
   await p.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -299,7 +299,7 @@ try {
   // 1. Enquiry: written signed out, kept through sign-in, then sent.
   const customer = await user("customer");
   const visitor = await phone(browser);
-  await visitor.goto(`${ORIGIN}/p/${listing}`);
+  await visitor.goto(`${ORIGIN}/business/${listing}`);
   await visitor.getByRole("link", { name: "Send an enquiry" }).click();
   await visitor.waitForURL(/\/enquiry$/);
   await visitor.getByLabel("Your car (optional)").fill("2019 Volkswagen Polo");
@@ -353,7 +353,9 @@ try {
   );
   await shot(visitor, "03-empty-search");
   await visitor.getByRole("link", { name: "Tell me when one joins" }).click();
-  await visitor.waitForURL(/\/demand\?category=glass-repair-and-replacement/);
+  await visitor.waitForURL(
+    /\/notify-me\?category=glass-repair-and-replacement/,
+  );
   check(
     "demand form keeps the service",
     (await visitor.getByLabel("Service", { exact: true }).inputValue()) ===
@@ -371,7 +373,7 @@ try {
   await visitor.locator('[data-human-check="demand"] p').waitFor();
   await shot(visitor, "04-demand-form");
   await visitor.getByRole("button", { name: "Save my request" }).click();
-  await visitor.waitForURL(/\/demand\?sent=1/);
+  await visitor.waitForURL(/\/notify-me\?sent=1/);
   check(
     "demand stored privately",
     psql(
@@ -409,7 +411,7 @@ try {
   // 5. The provider reads the enquiry.
   const provider = await page(browser);
   await signIn(provider, owner.email);
-  await provider.goto(`${ORIGIN}/provider/enquiries`);
+  await provider.goto(`${ORIGIN}/my-business/enquiries`);
   check(
     "provider sees the enquiry",
     (await provider.locator("[data-enquiry]").count()) === 1,
@@ -446,7 +448,10 @@ try {
   const admin = await page(browser);
   await signIn(admin, adminUser.email);
   await admin.goto(`${ORIGIN}/admin/demand`);
-  check("aal1 admin is sent to TOTP", admin.url().includes("/auth/mfa"));
+  check(
+    "aal1 admin is sent to TOTP",
+    admin.url().includes("/sign-in/security-code"),
+  );
   await admin
     .getByRole("button", { name: "Set up an authenticator app" })
     .click();

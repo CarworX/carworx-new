@@ -73,7 +73,9 @@ export default function ResetPassword({
           </span>
         </Notice>
         <p>
-          <Link to="/auth/forgot-password">Send a new password reset link</Link>
+          <Link to="/sign-in/forgot-password">
+            Send a new password reset link
+          </Link>
         </p>
       </AuthPage>
     );
