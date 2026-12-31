@@ -4,14 +4,24 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { LOGIN_SQL, assertReadOnly, exportProject } from "./export.js";
+import {
+  LOGIN_SQL,
+  assertReadOnly,
+  connection,
+  exportProject,
+  objectPath,
+  tools,
+} from "./export.js";
 
 const reader = {
   super: false,
   createrole: false,
   createdb: false,
+  replication: false,
   bypassrls: true,
+  roles: [],
   writes: [],
+  creates: [],
 };
 const env = {
   BACKUP_DB_URL: "postgresql://reader@db.example.test/postgres",
@@ -41,10 +51,13 @@ test("a login that could change data, or miss rows, is refused", () => {
     { super: true },
     { createrole: true },
     { bypassrls: false },
+    { replication: true },
+    { roles: ["postgres"] },
     { writes: ["public.listings"] },
+    { creates: ["public"] },
   ])
     assert.throws(() => assertReadOnly({ ...reader, ...bad }), /refusing/);
-  assert.match(LOGIN_SQL, /insert, update, delete, truncate/);
+  assert.match(LOGIN_SQL, /pg_has_role\(current_user, m\.oid, 'MEMBER'\)/);
 });
 
 test("exports rows and object bytes, with the manifest last", async () => {
@@ -84,4 +97,22 @@ test("a missing object or a writing login leaves no manifest", async () => {
   const used = folder();
   writeFileSync(join(used, "old"), "");
   await assert.rejects(exportProject(env, used, fake()), /not empty/);
+});
+
+test("the password and the Storage key stay where they belong", () => {
+  assert.deepEqual(
+    connection("postgresql://r:p%40ss@db.example.test/postgres"),
+    {
+      url: "postgresql://r@db.example.test/postgres",
+      password: "p@ss",
+    },
+  );
+  const io = tools({ BACKUP_DB_URL: "postgresql://r:secret@x.test/postgres" });
+  assert.ok(![...io.psqlArgs, io.dbUrl].join(" ").includes("secret"));
+  for (const name of ["../../../auth/v1/x", "a/./b", "a//b"])
+    assert.throws(() => objectPath("covers", name), /safely/);
+  assert.equal(
+    objectPath("covers", "a b.png"),
+    "/storage/v1/object/covers/a%20b.png",
+  );
 });

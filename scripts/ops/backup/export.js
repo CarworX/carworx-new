@@ -35,16 +35,25 @@ const schemas = SCHEMAS.map((s) => `'${s}'`).join(", ");
 
 /**
  * What the login can do. A backup login must read every row (RLS included)
- * and change nothing.
+ * and change nothing, also not after `set role`: the only role it may belong
+ * to is pg_read_all_data.
  */
 export const LOGIN_SQL = `select jsonb_build_object(
   'super', r.rolsuper, 'createrole', r.rolcreaterole, 'createdb', r.rolcreatedb,
-  'bypassrls', r.rolbypassrls,
+  'replication', r.rolreplication, 'bypassrls', r.rolbypassrls,
+  'roles', (select coalesce(jsonb_agg(m.rolname order by 1), '[]') from pg_roles m
+    where m.rolname not in (current_user, 'pg_read_all_data')
+      and pg_has_role(current_user, m.oid, 'MEMBER')),
   'writes', (select coalesce(jsonb_agg(n.nspname || '.' || c.relname order by 1), '[]')
     from pg_class c join pg_namespace n on n.oid = c.relnamespace
-    where c.relkind in ('r', 'p') and n.nspname in (${schemas})
-      and (has_table_privilege(c.oid, 'insert, update, delete, truncate')
-        or has_any_column_privilege(c.oid, 'insert, update'))))
+    where n.nspname in (${schemas}) and case
+      when c.relkind in ('r', 'p', 'v', 'm', 'f') then
+        has_table_privilege(c.oid, 'insert, update, delete, truncate')
+        or has_any_column_privilege(c.oid, 'insert, update')
+      when c.relkind = 'S' then has_sequence_privilege(c.oid, 'update')
+      else false end),
+  'creates', (select coalesce(jsonb_agg(n.nspname order by 1), '[]') from pg_namespace n
+    where n.nspname in (${schemas}) and has_schema_privilege(n.oid, 'create')))
   from pg_roles r where r.rolname = current_user;`;
 
 export function assertReadOnly(login) {
@@ -52,14 +61,34 @@ export function assertReadOnly(login) {
     login.super && "it is a superuser",
     login.createrole && "it can create roles",
     login.createdb && "it can create databases",
+    login.replication && "it can replicate",
     !login.bypassrls && "row security would hide rows from it",
+    login.roles.length > 0 &&
+      "it belongs to " + login.roles.slice(0, 5).join(", "),
     login.writes.length > 0 &&
       "it can change " + login.writes.slice(0, 5).join(", "),
+    login.creates.length > 0 && "it can create in " + login.creates.join(", "),
   ].filter(Boolean);
   if (problems.length > 0)
     throw new Error(
       "BK-1: refusing this database login: " + problems.join("; "),
     );
+}
+
+/** The password goes through the environment, never the process list. */
+export function connection(url) {
+  const parsed = new URL(url);
+  const password = decodeURIComponent(parsed.password);
+  parsed.password = "";
+  return { url: parsed.href, password };
+}
+
+/** A name with dot segments would take the Storage key to another address. */
+export function objectPath(bucket, name) {
+  const parts = [bucket, ...name.split("/")];
+  if (parts.some((p) => p === "" || p === "." || p === ".."))
+    throw new Error("BK-1: an object name that can't be fetched safely");
+  return "/storage/v1/object/" + parts.map(encodeURIComponent).join("/");
 }
 
 const OBJECTS_SQL = `select coalesce(jsonb_agg(jsonb_build_object('bucket', bucket_id, 'name', name,
@@ -70,11 +99,18 @@ const OBJECTS_SQL = `select coalesce(jsonb_agg(jsonb_build_object('bucket', buck
 
 /** Errors name the stage only: database output can hold personal data. */
 export function tools(env) {
+  const db = connection(env.BACKUP_DB_URL);
   const options = {
-    env: { ...env, PGOPTIONS: "-c default_transaction_read_only=on" },
+    env: {
+      ...env,
+      BACKUP_DB_URL: "",
+      BACKUP_STORAGE_KEY: "",
+      PGPASSWORD: db.password,
+      PGOPTIONS: "-c default_transaction_read_only=on",
+    },
   };
   const bin = (name) => (env.PG_BIN ? join(env.PG_BIN, name) : name);
-  const psqlArgs = ["-XAtq", "-v", "ON_ERROR_STOP=1", env.BACKUP_DB_URL];
+  const psqlArgs = ["-XAtq", "-v", "ON_ERROR_STOP=1", db.url];
   return {
     run(stage, tool, args, input) {
       const done = spawnSync(bin(tool), args, {
@@ -104,16 +140,18 @@ export function tools(env) {
       return { id: await id, close: () => holder.stdin.end("commit;\n") };
     },
     psqlArgs,
+    dbUrl: db.url,
   };
 }
 
-export async function exportProject(env, out, io = tools(env), get = fetch) {
+export async function exportProject(env, out, io, get = fetch) {
   for (const name of ["BACKUP_DB_URL", "BACKUP_API_URL", "BACKUP_STORAGE_KEY"])
     if (!env[name]) throw new Error("BK-1: " + name + " is not set");
   mkdirSync(out, { recursive: true, mode: 0o700 });
   if (readdirSync(out).length > 0)
     throw new Error("BK-1: the output folder is not empty");
   chmodSync(out, 0o700);
+  io ??= tools(env);
   const snapshot = await io.snapshot();
   try {
     const query = (stage, statement) =>
@@ -173,15 +211,12 @@ export async function exportProject(env, out, io = tools(env), get = fetch) {
         "--data-only",
         "--snapshot=" + snapshot.id,
         ...[...manifest.dumpedTables, ...sequences].flatMap((t) => ["-t", t]),
-        env.BACKUP_DB_URL,
+        io.dbUrl,
       ]),
     );
     for (const object of manifest.storageObjects) {
       const url = new URL(
-        "/storage/v1/object/" +
-          encodeURIComponent(object.bucket) +
-          "/" +
-          object.name.split("/").map(encodeURIComponent).join("/"),
+        objectPath(object.bucket, object.name),
         env.BACKUP_API_URL,
       );
       const response = await get(url, {
@@ -189,6 +224,7 @@ export async function exportProject(env, out, io = tools(env), get = fetch) {
           apikey: env.BACKUP_STORAGE_KEY,
           Authorization: "Bearer " + env.BACKUP_STORAGE_KEY,
         },
+        redirect: "error",
         signal: AbortSignal.timeout(180_000),
       });
       if (!response.ok)
