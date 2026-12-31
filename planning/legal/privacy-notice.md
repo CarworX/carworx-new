@@ -2,7 +2,7 @@
 
 > **Draft for owner approval.** 2026-11-10 (SAST). Not legal advice (D-045). The right-hand "Basis" notes are for the reviewer and are removed before publishing. Bracketed items wait on owner questions in the [README](README.md). Cross-checked on 2026-11-11 against the POPIA Regulations as amended with effect from 17 April 2025 (GN 6126, GG 52523); see the README's "Regulations cross-check".
 
-**Version:** draft 3 · **Applies from:** [launch date]
+**Version:** draft 4 · **Applies from:** [launch date]
 
 ## 1. Who we are
 
@@ -87,7 +87,7 @@ We don't use advertising or tracking cookies. *Basis: cookie names, lifetimes an
 We share only what each recipient needs:
 
 - **With the business you choose.** When you send an enquiry, that business's owners and managers see your name, your message and the details you added. They reply on CarworX. **They don't see your email address or mobile number**, unless you write them in your message. The business then uses what it sees as its own responsible party, under its own obligations.
-- **With the business you ask to come to you.** Its owners and managers see your name. Its team can see your **suburb** and roughly how far away it is, so the business can decide whether to accept. The people it puts on your job also see your first name, if the business allows it. Your **street address and how to get in** open only once you've paid and the booking is confirmed, and only to the team members the business puts on your job. They can open them until 7 days after the job is marked done. A CarworX admin can open them to sort out a problem. Each time anyone opens them, we record who and when. We send **only your suburb** to our map provider, to work out the distance. We never send it your street address, and we don't keep the map point.
+- **With the business you ask to come to you.** Its owners and managers see your name, your **suburb**, roughly how far away it is and any note you add to the booking, so they can decide whether to accept. The people it puts on your job can see the same, but only your first name, and only if the business allows it. The rest of its team can't see these details. Your **street address and how to get in** open only once you've paid and the booking is confirmed, and only to the team members the business puts on your job. They can open them until 7 days after the job is marked done. A CarworX admin can open them to sort out a problem. Each time anyone opens them, we record who and when. We send **only your suburb** to our map provider, to work out the distance. We never send it your street address, and we don't keep the map point.
 - **With everyone, if you write a review.** Your rating, your words, your first name and the first letter of your surname are public. The business can post a public reply.
 - **With the payment partner for fines**, once My fines opens: [partner's name, and exactly what we send them to find and pay your fines, to be confirmed]. You pay on their page.
 - **With companies that run parts of the service for us (operators)**, under their data processing terms:
@@ -181,6 +181,7 @@ We'll post any change here with a new version number and date, and email account
 
 ### Reviewer notes (remove before publishing)
 
+- **Draft 4 (2026-12-31):** who sees a mobile job's suburb, distance and booking note (owner's decision, 31 Dec). Replaces the "any active team member" fact under draft 3: since migration `20261231140000_booking_details_for_the_job.sql` (PR 248), `bookings_org_select` lets only owners, managers and the active staff assigned to the job read the booking. **Merge only after PR 248.** A note on a **quote** is separate: `quotes_org_select` still lets every active team member read it, and this notice doesn't cover quotes yet.
 - **Draft 3 (2026-12-31):** the street address for a mobile job (B4, PR 238, main `23b1133`). Facts from `p.$publicId.book.tsx` (suburb alone goes to Mapbox) and the latest `private.job_address` (confirmed, or done for up to 7 days; assigned active team members, or an admin; every read logged), `bookings_org_select` (any active team member can read suburb and distance, though the booking screens show them to owners and managers only), `private.my_jobs`, `private.purge_booking_addresses` (90 days, open dispute kept) and `private.finalize_account_deletion`. Bookings show locally and on staging only (`bookingsOpen`). **Still missing before bookings open:** the rest of a booking (time, service, note, price), payments and Paystack, and how long bookings are kept.
 - **Draft 2 (2026-12-31):** brought in line with the app at `b10137e`: enquiry replies on CarworX (D-103, `enquiry_private_sender`), reviews, mobile number, 14-day account closure (D-098), Didit ID check and fines (D-099), Resend, cookies and browser storage. My fines and the ID check run on staging only (`CARWORX_ENV`), so the notice says they aren't open yet.
 - **Not true yet, must be fixed or decided before launch:** see "Before My fines can open" in the [README](README.md) (OQ-L8 to OQ-L12). In particular, no job closes My fines when consent is withdrawn; support must do it by hand.
