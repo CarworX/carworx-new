@@ -109,6 +109,10 @@ insert into public.review_reports(review_id,reporter_id,reason)
 -- K4: a queued synthetic request survives restore until Didit has confirmed erasure.
 insert into private.didit_session_deletions(id,provider_session_id)
   values ('b2200000-0000-4000-8000-000000000001','b2210000-0000-4000-8000-000000000001');
+-- A5: and the synthetic person that request belongs to.
+insert into private.didit_user_deletions(id,provider_user_id,provider_session_ids)
+  values ('b2200000-0000-4000-8000-000000000002','b2210000-0000-4000-8000-000000000002',
+    array['b2210000-0000-4000-8000-000000000001']);
 
 -- Phase 3 bookings (#99): one synthetic row per bookings table.
 insert into public.resources(id, organisation_id, kind, name) values

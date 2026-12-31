@@ -68,4 +68,5 @@ delete from private.fines_mail where subject_id = 'b1900000-0000-4000-8000-00000
 delete from private.identity_checks where provider_session_id = 'b1900000-0000-4000-8000-000000000001';
 delete from public.fines_payments where id = 'b2000000-0000-4000-8000-000000000001';
 delete from public.reviews where id = 'b2100000-0000-4000-8000-000000000001';
+delete from private.didit_user_deletions where id = 'b2200000-0000-4000-8000-000000000002';
 delete from private.didit_session_deletions where id = 'b2200000-0000-4000-8000-000000000001';

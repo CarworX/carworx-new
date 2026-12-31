@@ -9,7 +9,9 @@ import { createRequestHandler } from "react-router";
 import { mediaBucket } from "../app/server/media/cover.server";
 import {
   makeDiditEraser,
+  makeDiditUserEraser,
   purgeDiditSessions,
+  purgeDiditUsers,
 } from "../app/server/retention/didit-erasure.server";
 import { finalEmailSender } from "../app/server/retention/final-email.server";
 import {
@@ -114,6 +116,14 @@ export default {
       await finalEmailSender(env),
     );
     console.log(JSON.stringify({ event: "retention_accounts", ...accounts }));
+    // The person first: Didit deletes their checks with them. What is left,
+    // for example when that didn't work today, goes check by check.
+    const people = await purgeDiditUsers(
+      binding,
+      pgClient,
+      makeDiditUserEraser(env),
+    );
+    console.log(JSON.stringify({ event: "retention_didit_people", ...people }));
     const didit = await purgeDiditSessions(
       binding,
       pgClient,
