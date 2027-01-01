@@ -239,24 +239,27 @@ export function finalizeResponse(
   const path = new URL(request.url).pathname;
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("X-Frame-Options", "DENY");
-  // Personal pages never send a referrer to another site. `same-origin`, not
-  // `no-referrer`: under no-referrer Chromium sends `Origin: null` on a
-  // native (no-JavaScript) form post, which check 1 above must refuse.
-  // The one URL that carries a secret, /join/<invite token>, only stores the
-  // token and redirects to /join, so it has no form and sends no referrer.
-  headers.set(
-    "Referrer-Policy",
-    TOKEN_PATHS.test(path)
-      ? "no-referrer"
-      : PERSONAL_PATHS.test(path)
-        ? "same-origin"
-        : "strict-origin-when-cross-origin",
-  );
   const googlePage =
     /^\/sign-(?:in|up)$/.test(path) &&
     headers
       .get("Content-Security-Policy")
       ?.includes("https://accounts.google.com/gsi/client");
+  // Personal pages never send a referrer to another site. `same-origin`, not
+  // `no-referrer`: under no-referrer Chromium sends `Origin: null` on a
+  // native (no-JavaScript) form post, which check 1 above must refuse.
+  // The one URL that carries a secret, /join/<invite token>, only stores the
+  // token and redirects to /join, so it has no form and sends no referrer.
+  // The two pages with Google's button send Google our origin (never the path
+  // or query): without it Google can't tell who is asking and refuses to draw
+  // the button.
+  headers.set(
+    "Referrer-Policy",
+    TOKEN_PATHS.test(path)
+      ? "no-referrer"
+      : PERSONAL_PATHS.test(path) && !googlePage
+        ? "same-origin"
+        : "strict-origin-when-cross-origin",
+  );
   headers.set(
     "Cross-Origin-Opener-Policy",
     googlePage ? "same-origin-allow-popups" : "same-origin",
