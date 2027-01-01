@@ -596,3 +596,8 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 
 - Not on staging yet. Migration 20261231150000 goes on staging before or with the Worker: until then the app still asks for the code, but the API does not refuse a password-only session, and an emailed code would not count.
 - Way back if the check ever stops API requests: `alter role authenticator reset pgrst.db_pre_request; notify pgrst, 'reload config';`
+
+## 1 January 2027 — emailed sign-in codes set up on staging (D-109)
+
+- The database login `auth_security_server` has its password (to 30 November 2027), held only by the new Hyperdrive config `carworx-auth-security-staging`. Staging binds it as `AUTH_SECURITY_DB` and sets `AUTH_SECURITY_ENABLED`; the Worker secret `AUTH_CODE_PEPPER` is set on the Worker, not in the repository.
+- Production has none of these.
