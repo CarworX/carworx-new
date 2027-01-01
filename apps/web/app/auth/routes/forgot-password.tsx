@@ -88,6 +88,7 @@ export default function ForgotPassword({
       <p>
         <Link
           to="/sign-in"
+          reloadDocument
           className="inline-flex min-h-11 items-center underline underline-offset-2"
         >
           Back to sign in
