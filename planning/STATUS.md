@@ -29,7 +29,7 @@ Updated 2026-11-13 (SAST) by Claude. **Launch order (D-093): the directory goes 
 - Directory notification settings implementation is in review. The account form stores an optional-email preference, and optional producers can use the recipient-scoped mail gate. Team-invite delivery and hosted acceptance follow separately.
 
 - **The full build plan** (31 Dec, approved by the owner) builds fines, bookings, accounts and launch preparation on staging. Nothing goes live from it.
-- **Merged but not on staging (31 Dec 12:20 SAST):** search near a place (C6), saved businesses and editing a live listing (C3, C2), sign-in recovery (C4), and the database steps for bookings, the ID check and fines. Staging's database waits for the owner to run the SQL files; the staging Worker is updated after that.
+- **On staging (1 Jan 2027, 16:57 SAST):** main `79b4522` (Worker `ead9e5bf-6819-486f-bbc8-cef3bc9bc23e`, rollback `34ab8ed8-0a00-4de3-96ab-83886ff0a3df`). All 74 migrations are applied and the structure matches a local build. Emailed sign-in codes are not set up yet; payments are off.
 
 ## Sites port: done on main
 
