@@ -603,3 +603,8 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 - Worker `34ab8ed8` (main `9ecb8c1`) was live from 31 Dec 18:46 SAST.
 - Google's sign-in button was refused (400) because the two pages sent `Referrer-Policy: same-origin`. Fixed in PR #251 and deployed as `79b4522` (Worker `ead9e5bf`); the button loads there. A real Google sign-in is still to be done by a person.
 - Still open: one enquiry from an approved inbox (no delivered email on record), an admin sign-in to see the authenticator prompt, the emailed-code login, and signed-in checks of the ID check and fines.
+
+## 1 January 2027 — emailed sign-in codes set up on staging (D-109)
+
+- The database login `auth_security_server` has its password (to 30 November 2027), held only by the new Hyperdrive config `carworx-auth-security-staging`. Staging binds it as `AUTH_SECURITY_DB` and sets `AUTH_SECURITY_ENABLED`; the Worker secret `AUTH_CODE_PEPPER` is set on the Worker, not in the repository.
+- Production has none of these.

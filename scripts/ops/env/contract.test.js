@@ -54,6 +54,7 @@ test("source config keeps local, staging and production separate without public 
   assert.deepEqual(Object.keys(config.env).sort(), ["production", "staging"]);
   assert.equal(config.env.staging.name, "carworx-web-staging");
   assert.deepEqual(config.env.staging.vars, {
+    AUTH_SECURITY_ENABLED: "1",
     CARWORX_ENV: "staging",
     CARWORX_DEV_PAGES: "1",
     FINES_PROVIDER: "sandbox",
@@ -94,9 +95,10 @@ test("staging and production bind every Hyperdrive config with distinct owner ID
   const { staging, production } = sourceConfig().env;
   const ids = [];
   const shared = ["CATALOGUE_DB", "FORMS_DB", "RETENTION_DB"];
+  // The emailed sign-in code's login is set up on staging only (D-109).
   assert.deepEqual(
     staging.hyperdrive.map((binding) => binding.binding),
-    [...shared, "MAIL_DB"],
+    [...shared, "MAIL_DB", "AUTH_SECURITY_DB"],
   );
   assert.deepEqual(
     production.hyperdrive.map((binding) => binding.binding),

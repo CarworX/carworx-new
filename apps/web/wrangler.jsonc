@@ -30,6 +30,7 @@
         "CARWORX_DEV_PAGES": "1",
         "FINES_PROVIDER": "sandbox",
         "DIDIT_WORKFLOW_ID": "0ccc342d-6da5-4a68-9c34-28101b2b727b",
+        "AUTH_SECURITY_ENABLED": "1",
         "MAIL_ENABLED": "1",
         "MAIL_DOMAIN_VERIFIED": "1",
         "MAIL_FROM": "no-reply@mail.staging.carworx.app",
@@ -59,6 +60,10 @@
         {
           "binding": "MAIL_DB",
           "id": "013f9baf14b948b4aea61d744aec2e20",
+        },
+        {
+          "binding": "AUTH_SECURITY_DB",
+          "id": "5c02f91d205b49969deab0d302f393f8",
         },
       ],
       "triggers": { "crons": ["17 1 * * *", "* * * * *"] },
