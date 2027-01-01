@@ -356,6 +356,24 @@ describe("response finalisation", () => {
     },
   );
 
+  it.each(["/sign-in", "/sign-up"])(
+    "%s with Google's button sends Google our origin, never the path",
+    (path) => {
+      const policy = finalizeResponse(
+        new Request(`${APP}${path}?returnTo=%2Faccount`),
+        new Response("x", {
+          headers: {
+            "Content-Security-Policy":
+              "script-src https://accounts.google.com/gsi/client",
+          },
+        }),
+        config,
+      ).headers.get("Referrer-Policy");
+      // Under `same-origin` Google sees no origin and answers the button 400.
+      expect(policy).toBe("strict-origin-when-cross-origin");
+    },
+  );
+
   it.each(["/", "/search", "/business/abc", "/fines"])(
     "%s keeps the public default referrer policy",
     (path) => {
