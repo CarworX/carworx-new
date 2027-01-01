@@ -42,3 +42,4 @@ One row per closed sub-session, so the owner can see what the model rules (D-101
 | 2026-12-31 | Booking emails, receipts and invoices (plan steps B6 and B7) | Opus low | – | – | – | – |
 | 2026-12-31 | Quotes from enquiries, earnings and history (plan steps B8 and B9) | Opus low | – | – | – | – |
 | 2026-12-31 | Review PR 242 | Opus medium | – | – | – | – |
+| 2027-01-01 | Review PR 253 | Opus medium | – | – | – | – |
