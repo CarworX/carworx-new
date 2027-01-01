@@ -29,7 +29,7 @@ Updated 2026-11-13 (SAST) by Claude. **Launch order (D-093): the directory goes 
 - Directory notification settings implementation is in review. The account form stores an optional-email preference, and optional producers can use the recipient-scoped mail gate. Team-invite delivery and hosted acceptance follow separately.
 
 - **The full build plan** (31 Dec, approved by the owner) builds fines, bookings, accounts and launch preparation on staging. Nothing goes live from it.
-- **On staging (1 Jan 2027, 16:57 SAST):** main `79b4522` (Worker `ead9e5bf-6819-486f-bbc8-cef3bc9bc23e`, rollback `34ab8ed8-0a00-4de3-96ab-83886ff0a3df`). All 74 migrations are applied and the structure matches a local build. Emailed sign-in codes are not set up yet; payments are off.
+- **On staging (1 Jan 2027, 17:22 SAST):** main `8ccdde0` (Worker `60101f43-2058-4c73-a8c3-ca8ebd2ec7c3`, rollback `ead9e5bf-6819-486f-bbc8-cef3bc9bc23e`). All 74 migrations are applied. Emailed sign-in codes are switched on for staging (approved addresses only) and not yet tried by a person; payments are off.
 
 ## Sites port: done on main
 

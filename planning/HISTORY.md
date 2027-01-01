@@ -608,3 +608,9 @@ Run by a separate Claude agent at main `84ec062` with the four synthetic account
 
 - The database login `auth_security_server` has its password (to 30 November 2027), held only by the new Hyperdrive config `carworx-auth-security-staging`. Staging binds it as `AUTH_SECURITY_DB` and sets `AUTH_SECURITY_ENABLED`; the Worker secret `AUTH_CODE_PEPPER` is set on the Worker, not in the repository.
 - Production has none of these.
+
+## 1 January 2027 — emailed sign-in codes switched on for staging
+
+- Main `8ccdde0` is on staging since 17:22 SAST, Worker `60101f43-2058-4c73-a8c3-ca8ebd2ec7c3` (rollback `ead9e5bf-6819-486f-bbc8-cef3bc9bc23e`). No migration.
+- The Hyperdrive config is limited to 5 connections, as the login allows. `AUTH_CODE_PEPPER` is set.
+- Checked: `/healthz`; `/sign-in` sends `strict-origin-when-cross-origin` and Google's button loads; `carworx.app` answers 200. Not checked: asking for a code, which needs a person with an authenticator app and an approved inbox.
